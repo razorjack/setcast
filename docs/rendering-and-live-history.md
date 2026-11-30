@@ -507,6 +507,24 @@ through the operator. The expanded evaluation corpus covers phase-continuous cha
 steps and missing beats. Validation: 521 tests and ready passed; the live beat browser check
 passed adoption, confidence loss, journal and capture restart.
 
+## Completed global visual effects
+
+Starting revision: 005a2c7. `effects:` (setcast.yaml, live.yaml and saved scenes) applies
+whole-frame treatments over any theme: grain, grade, crt, haze, glitch, vhs and signal. Strength
+is `amount` times the `fx-<name>` target; built-in reactions are default modulation routes
+between the theme's patch and the project's, including the new `in:<section>` source. Effects
+draw as layers inside the stage and/or an SVG filter on a wrapper outside `.setcast`, or on
+`.sc-bg` for `scope: art`. Noise comes from integer hashes drawn into canvas tiles once per
+document. Darkroom applies grain at 0.4 by default. Usage, rules and cost: [effects.md](effects.md).
+
+Validation: `vp run ready` passed 709 tests, lint/types, ban-check and smoke render. Both export
+acceptance suites passed, and browser resume recovery passed. Worker-frame comparisons of all
+seven effects were identical at one, two and four workers in landscape and portrait; a demo
+slice with every effect was identical at concurrency 1 and 4. A resumed export (180 frames
+reused, 900 captured) and cached re-exports matched fresh output, and changing `amount`
+invalidated the cache. Stills of every effect over the demo and two licensed real images were
+inspected. Live sessions, Linux, Windows and physical displays were not tested with effects.
+
 ## Completed branding and overlays
 
 Starting revision: ac48ad6. `branding:` (setcast.yaml and live.yaml) adds a logo, name, event

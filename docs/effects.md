@@ -254,3 +254,35 @@ The herringbone's stripes are 4 px apart at 1080p with 7% contrast, below the ba
 the eye. CSS: `--fx-signal-hum` (`rgb(0 0 0 / 0.5)`), `--fx-signal-herringbone-contrast` (0.07),
 `--fx-signal-blend` (`screen`), `--fx-signal-snow-level` (0.75). Elements: `.sc-fx-signal-hum`,
 `.sc-fx-signal-herringbone`, `.sc-fx-signal-snow`.
+
+## Cost
+
+Full-frame SVG filters are cheap in the browser exporter, unlike a full-frame `backdrop-filter`
+(see AGENTS.md). Measured on an M1 Pro with the browser exporter at the default concurrency: a
+10 s 1080p30 slice of the demo over its drop, sterile-tech, each effect at its default settings,
+the median of three runs. The machine carried other load, so differences below about 10% are
+noise.
+
+| effects                 | render (s) | output (MB) |
+| ----------------------- | ---------- | ----------- |
+| none                    | 8.1        | 5.0         |
+| `grain`                 | 8.8        | 9.3         |
+| `grade`                 | 7.0        | 3.6         |
+| `crt`                   | 9.9        | 4.1         |
+| `crt`, `mask: false`    | 9.5        | 3.9         |
+| `haze`                  | 8.0        | 6.5         |
+| `glitch`                | 7.5        | 5.2         |
+| `vhs`                   | 7.3        | 7.2         |
+| `signal`                | 8.0        | 6.4         |
+| `grade`, `vhs`, `grain` | 8.2        | 9.6         |
+
+`crt` costs most, about 20%: its glow blurs the whole frame. The Remotion exporter showed the same
+order (none 11.9–13.9 s, the three-effect stack 13.6–14.2 s, `crt` 14.2–15.0 s over two runs).
+
+Grain costs bitrate, not render time: noise that changes eight times a second is what an encoder
+compresses worst. At the default CRF it made the demo slice 1.86 times larger, because the demo's
+flat, nearly black art compresses very well, and a slice over real art (packard-plant) 1.39 times
+larger (12.2 MB to 17.0 MB). A lower `amount`, a larger `size` or a bitrate cap reduce it.
+
+A frame filter on `.sc-fx-frame` does not become the backdrop root of the panels inside it:
+sterile-tech's panels keep their `backdrop-filter` blur under every effect.
