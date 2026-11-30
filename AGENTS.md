@@ -728,7 +728,9 @@ and session instructions clearly distinguished from current work. Do not duplica
   schema and default routes; `@setcast/core/react` adds its drawing (`defineEffect`). Strength is
   `amount` times the `fx-<name>` target. Default routes on `fx-<name>-<reaction>` targets sit
   between the theme's patch and the project's, and `in:<section>` lets them hold a section.
-  Mix state is read directly only where no route source exists (glitch entrances). Layers are
+  Glitch reads drops and entrances from the mix document, so one 0.6 s spacing rule covers every
+  trigger; a route sampled at an earlier moment (glitch's slots, signal's eased lock) is evaluated
+  with the mix at that moment through a `Timeline` memoized per document (`effects/routes.ts`). Layers are
   stage children whose root is not a stacking context, so blend modes reach the scene; the frame
   filter wraps `.setcast` from outside, and an art filter reaches `.sc-bg` through
   `--fx-art-filter`, with an identity filter between bursts so stacking stays constant. Noise
