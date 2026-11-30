@@ -23,22 +23,22 @@ import { routeAt, timelineOf } from './routes.ts';
 const DROP_BURST_SECONDS = 0.2;
 const ENTRANCE_BURST_SECONDS = 0.13;
 
-/** One burst: a pattern id and how hard it hits, 0..1. */
+/** One burst: a pattern id and how hard it hits, its trigger times the strength, 0..1. */
 interface Burst {
   id: number;
-  level: number;
+  force: number;
 }
 
 /**
  * Digital breakup in short bursts: rows shifted by whole pixels, the channels split and a band
  * posterized. A burst holds one pattern; between bursts there is no filter at all.
  */
-export function glitchFilter({ config, strength, frame }: EffectFrame<GlitchConfig>): ReactNode {
-  const burst = burstAt(frame, config, strength);
+export function glitchFilter({ config, frame }: EffectFrame<GlitchConfig>): ReactNode {
+  const burst = burstAt(frame, config);
   if (!burst) return null;
   const { width, height } = frame.composition;
   const scale = Math.min(width, height) / 1080;
-  const force = strength * burst.level;
+  const { force } = burst;
   const rows = tornRows(burst.id, 3 + Math.round(force * 7), height, (16 + 64 * force) * scale);
   const split = Math.max(1, Math.round((3 + 12 * force) * scale));
   const side = random(burst.id, 1) < 0.5 ? -1 : 1;
@@ -92,22 +92,34 @@ interface GlitchEvent {
  * quiet slots. Every burst starts at least 0.6 s after the one before it, so no second holds more
  * than two, and every frame of a burst agrees.
  */
-export function burstAt(frame: RenderFrame, config: GlitchConfig, strength: number): Burst | null {
+export function burstAt(frame: RenderFrame, config: GlitchConfig): Burst | null {
   const { mix, timeSeconds } = frame;
   const events = glitchEvents(frame.composition.project.mix, config.on);
   const event = events.findLast((candidate) => candidate.from <= mix.time);
-  if (event && mix.time < event.until)
-    return { id: hash(config.seed, event.id), level: event.level };
+  if (event && mix.time < event.until) {
+    const force = event.level * strengthAt(frame, config, event.at);
+    return { id: hash(config.seed, event.id), force };
+  }
   if (!config.on.includes('onset')) return null;
 
   const slot = slotAt(timeSeconds, 1 / BURST_SLOT_SECONDS);
   const start = slot * BURST_SLOT_SECONDS;
   if (timeSeconds - start >= ONSET_BURST_SECONDS || crowds(events, start)) return null;
-  const trigger = (index: number) => triggerAt(frame, index * BURST_SLOT_SECONDS);
-  const fires = (index: number) =>
-    trigger(index) * strength > 0.3 + 0.7 * random(config.seed, index, 0x0b);
+  const force = (index: number) =>
+    Math.min(1, triggerAt(frame, index * BURST_SLOT_SECONDS)) *
+    strengthAt(frame, config, index * BURST_SLOT_SECONDS);
+  const fires = (index: number) => force(index) > 0.3 + 0.7 * random(config.seed, index, 0x0b);
   if (!startsBurst(slot, fires)) return null;
-  return { id: hash(config.seed, slot), level: Math.min(1, trigger(slot)) };
+  return { id: hash(config.seed, slot), force: force(slot) };
+}
+
+/**
+ * The effect's strength at `time`, as the stage computes it for the current frame, so a route on
+ * `fx-glitch` cannot reopen a slot that was quiet when it passed.
+ */
+function strengthAt(frame: RenderFrame, config: GlitchConfig, time: number): number {
+  const strength = config.amount * (routeAt(frame, 'fx-glitch', time) ?? 1);
+  return Math.min(1, Math.max(0, strength));
 }
 
 /** Whether a drop or an entrance burst starts within the burst spacing of `time`. */

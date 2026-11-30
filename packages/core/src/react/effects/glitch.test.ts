@@ -21,15 +21,22 @@ const mix = normalizeMix(
       at,
     })),
   },
-  10,
+  30,
 );
 const timeline = new Timeline(mix);
 const analyzer: AudioAnalyzer = {
-  featuresAt: (time) => ({ ...SILENCE, onset: random(7, Math.round(time * 5)) }),
+  featuresAt: (time) => ({
+    ...SILENCE,
+    onset: random(7, Math.round(time * 5)),
+    highs: random(8, Math.round(time * 30)),
+  }),
 };
 const project = {
   mix,
-  modulation: [ModRouteSchema.parse({ source: 'onset', target: 'fx-glitch-trigger' })],
+  modulation: [
+    ModRouteSchema.parse({ source: 'onset', target: 'fx-glitch-trigger' }),
+    ModRouteSchema.parse({ source: 'highs', target: 'fx-glitch' }),
+  ],
   bpm: null,
   beatOffset: 0,
 };
@@ -47,12 +54,12 @@ function frameAt(frame: number): RenderFrame {
   } as unknown as RenderFrame;
 }
 
-test('glitch bursts start at least 0.6 s apart, whether a drop, an entrance or an onset starts them', () => {
-  const config = GlitchConfigSchema.parse({ name: 'glitch', seed: 0 });
+test('glitch bursts start at least 0.6 s apart, whether a drop, an entrance or an onset starts them, as strength moves', () => {
+  const config = GlitchConfigSchema.parse({ name: 'glitch', seed: 0, amount: 1 });
   const starts: number[] = [];
   let previous: number | undefined;
-  for (let frame = 0; frame < 10 * FPS; frame++) {
-    const burst = burstAt(frameAt(frame), config, 1);
+  for (let frame = 0; frame < 30 * FPS; frame++) {
+    const burst = burstAt(frameAt(frame), config);
     if (burst && burst.id !== previous) starts.push(frame / FPS);
     previous = burst?.id;
   }
@@ -60,7 +67,7 @@ test('glitch bursts start at least 0.6 s apart, whether a drop, an entrance or a
   const startFrames = starts.map((start) => Math.round(start * FPS));
   expect(startFrames).toContain(31);
   expect(startFrames).toContain(87);
-  expect(starts.length).toBeGreaterThan(4);
+  expect(starts.length).toBeGreaterThan(8);
   for (const [index, start] of starts.entries()) {
     if (index > 0) expect(start - starts[index - 1]!).toBeGreaterThanOrEqual(0.6 - 1e-6);
   }
