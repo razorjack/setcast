@@ -12,7 +12,8 @@ effects:
   - name: grain
 ```
 
-`effects:` takes one block or a list, applied in order; `[]` applies none. Order applies within
+`effects:` takes one block or a list, applied in order; `[]` applies none. Each effect appears
+once, because its strength and reactions are the shared `fx-<name>` targets. Order applies within
 each mechanism (see Mechanisms): filters chain in list order and layers stack in list order. A
 frame filter wraps the whole stage from outside, so it processes every layer wherever the list
 places it: `[grade, grain]` and `[grain, grade]` both grade the grain. Without the key, a
@@ -197,7 +198,7 @@ costs nothing most of the time.
 A drop starts a 0.2 s burst at once and a play entrance a 0.13 s one. Onset bursts sit on a grid
 of 0.2 s slots: the `fx-glitch-trigger` route is sampled at each slot's start (`modulationAt`),
 fires when it beats a seeded threshold, and starts a 0.1 s burst only after two quiet slots. The
-route is evaluated with the mix as it stood at the slot's start. Every burst, whatever started it,
+route and the strength are evaluated with the mix as it stood at the slot's start. Every burst, whatever started it,
 starts at least 0.6 s after the one before, so no second holds more than two: a drop or entrance
 within 0.6 s of an earlier one starts none, and no onset burst starts within 0.6 s of either. Bursts move and split the picture; they add no light.
 
@@ -222,8 +223,9 @@ torn head-switching band along the bottom edge with its noise, and thin oxide dr
 annotation rolls the picture twice through the frame, with the black blanking bar and noise
 tracking bars; a breakdown lets a tracking band climb the frame while the color fades; a drop
 snaps the picture clean and the wear returns over 2.5 s. Tape noise changes 12 times a second.
-Rewinds and breakdowns reach their full size at strength 0.5 and shrink below it; below 0.125 a
-rewind no longer rolls the picture.
+Rewinds and breakdowns reach their full size at strength 0.5 and shrink below it; there the
+rewind's rolling picture shows as a fainter copy over the steady one, so a change of strength
+never moves the picture by a jump.
 
 | key      | default | meaning                                                  |
 | -------- | ------- | -------------------------------------------------------- |
@@ -246,7 +248,8 @@ Analog broadcast interference with one main parameter, `signal`: 1 is a clean pi
 snow. The signal weakens through a breakdown and locks at the drop, easing clean over 0.3 s; `amount` scales how much of
 the weakness shows. As the signal weakens: a faint ghost of the picture to the right, a smear,
 the color draining, hum bars climbing (darker with the bass), a fine herringbone moiré, torn rows,
-and below 0.45 strength the picture loses vertical hold and rolls. Snow appears below 0.7
+and below 0.45 strength the picture loses vertical hold: a picture rolling at a steady 0.3 frame
+heights a second fades in over the steady one, fully at 0.25, and fades out as the signal returns. Snow appears below 0.7
 strength. At 0, snow veils at most 40% of the picture and hum bars darken at most a quarter, so
 credits stay readable and the lock at a drop changes the picture by a bounded step. Snow and tearing change 15 times a second.
 
