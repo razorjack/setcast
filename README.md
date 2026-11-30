@@ -403,6 +403,7 @@ effects:
 | ------- | ---------------------------------------------------------------- | ------------------------------------------------- |
 | `grain` | film grain, dust and scratches; the exposure flickers with the bass | `amount: 0.5`, `size: 1`, `dust: 0.5`, `flicker: 0.5` |
 | `grade` | a color grade; fades toward grey through a breakdown and snaps back at the drop | `amount: 0.7`, `look: bleach` (or `cross`, `mono`, `night`, `warm`, `cold`), `scope: frame` (or `art`) |
+| `crt` | a tube screen: scanlines, phosphor grille, curved glass, a glow that swells with the bass | `amount: 0.6`, `lines: 360`, `mask: true` |
 
 `scope: art` applies a filter effect to your art only, so the theme's type and colors stay as
 they are. Every reaction is a modulation route you can re-route or silence, and a route on `fx-<name>`

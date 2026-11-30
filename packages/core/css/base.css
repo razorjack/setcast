@@ -647,3 +647,46 @@
 .sc-fx-grain-dust {
   border-radius: 50%;
 }
+
+/* crt: scanlines and an aperture grille in whole pixels, the glass's vignette and a soft refresh
+   band. Line color and strengths are variables; the glow is the effect's filter. */
+.sc-fx-crt-scanlines,
+.sc-fx-crt-mask,
+.sc-fx-crt-glass {
+  inset: 0;
+}
+.sc-fx-crt-scanlines {
+  background: linear-gradient(var(--fx-crt-line, #000) 50%, transparent 50%) 0 0 / 100%
+    var(--fx-crt-pitch, 3px);
+  opacity: calc(var(--fx-strength) * var(--fx-crt-scanline-opacity, 0.4));
+}
+.sc-fx-crt-mask {
+  background: linear-gradient(
+      90deg,
+      rgb(255 150 150) 33.3%,
+      rgb(150 255 150) 33.3% 66.6%,
+      rgb(150 150 255) 66.6%
+    )
+    0 0 / var(--fx-crt-triad, 3px) 100%;
+  mix-blend-mode: multiply;
+  opacity: calc(var(--fx-strength) * var(--fx-crt-mask-opacity, 0.3));
+}
+.sc-fx-crt-refresh {
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, rgb(255 255 255 / 0.5), transparent);
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--fx-strength) * var(--fx-crt-refresh-opacity, 0.12));
+}
+/* the curved glass: darker toward the edges, and corners rounded off by the bezel */
+.sc-fx-crt-glass {
+  border-radius: calc(var(--fx-strength) * 4cqmin);
+  background: radial-gradient(
+    ellipse 75% 75% at 50% 50%,
+    transparent 55%,
+    rgb(0 0 0 / calc(var(--fx-strength) * 0.55))
+  );
+  box-shadow:
+    0 0 0 50cqmax var(--fx-crt-bezel, #050505),
+    inset 0 0 calc(var(--fx-strength) * 6cqmin) rgb(0 0 0 / calc(var(--fx-strength) * 0.7));
+}

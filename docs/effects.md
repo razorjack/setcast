@@ -127,3 +127,26 @@ film (yellow-green highlights, cyan shadows); `mono` is monochrome printed in `-
 | `fx-grade-punch` | `since:drop`, `window: 1.5`, `curve: pow2` | contrast +15% and saturation +25%, decaying |
 
 CSS: `--fx-grade-tint` (`#e8dcc6`), the paper color of `look: mono`. The filter has no layers.
+
+## crt
+
+A tube screen: scanlines, an aperture grille, the curved glass's vignette and rounded corners, a
+soft refresh band rolling down every 7 s, and a phosphor glow that swells with the bass. The pitch
+rounds to whole pixels (3 px at 1080p by default, also in portrait, which uses the short side), far
+below the 10–20 px periods that strain the eye. The grille is 1 px stripes at low contrast; it is
+static, so it costs the encoder little.
+
+| key      | default | meaning                                                    |
+| -------- | ------- | ---------------------------------------------------------- |
+| `amount` | 0.6     | strength                                                   |
+| `lines`  | 360     | scanlines across the short side, 120 to 1080 (pitch ≥ 2 px) |
+| `mask`   | `true`  | draws the red, green and blue aperture grille              |
+
+| target        | default route         | effect                  |
+| ------------- | --------------------- | ----------------------- |
+| `fx-crt-glow` | `bass`, `smooth: 0.2` | a brighter phosphor glow |
+
+CSS: `--fx-crt-line` (`#000`), `--fx-crt-scanline-opacity` (0.4), `--fx-crt-mask-opacity` (0.3),
+`--fx-crt-refresh-opacity` (0.12), `--fx-crt-bezel` (`#050505`). Elements:
+`.sc-fx-crt-scanlines`, `.sc-fx-crt-mask`, `.sc-fx-crt-refresh`, `.sc-fx-crt-glass`. The glow is
+a frame filter (a blur added to the picture).

@@ -3,7 +3,7 @@ import { ConfigError } from './errors.ts';
 import { ModPatchSchema, type ModRoute, type ModRouteInput } from './modulation.ts';
 import type { ResolvedProject, SceneProject } from './project.ts';
 import { Registry } from './registry.ts';
-import { numberSetting, parseBlock } from './visualizers.ts';
+import { numberSetting, parseBlock, wholeNumberSetting } from './visualizers.ts';
 
 /**
  * An effect's block. `amount` is its strength; an unknown key is reported with the keys the effect
@@ -56,6 +56,14 @@ export const GradeConfigSchema = effectSchema('grade', 0.7, {
 });
 export type GradeConfig = z.infer<typeof GradeConfigSchema>;
 
+export const CrtConfigSchema = effectSchema('crt', 0.6, {
+  /** Scanlines across the frame's short side; the pitch rounds to whole pixels. */
+  lines: wholeNumberSetting('lines', 120, 1080).default(360),
+  /** Draws the aperture grille, the fine vertical stripes of red, green and blue phosphor. */
+  mask: z.boolean({ error: 'mask must be true or false.' }).default(true),
+});
+export type CrtConfig = z.infer<typeof CrtConfigSchema>;
+
 /** An `effects:` entry after its own schema filled in the defaults. */
 export type EffectConfig = { name: string; amount: number } & Record<string, unknown>;
 
@@ -100,6 +108,12 @@ effects.add({
     { source: 'in:breakdown', target: 'fx-grade-fade', window: 4 },
     { source: 'since:drop', target: 'fx-grade-punch', window: 1.5, curve: 'pow2' },
   ]),
+});
+effects.add({
+  name: 'crt',
+  schema: CrtConfigSchema,
+  layers: true,
+  routes: routes([{ source: 'bass', target: 'fx-crt-glow', smooth: 0.2 }]),
 });
 const EffectEntrySchema = z
   .object(

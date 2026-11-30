@@ -279,6 +279,7 @@ export {
 } from './visualizers.ts';
 
 export {
+  CrtConfigSchema,
   GRADE_LOOKS,
   GradeConfigSchema,
   GrainConfigSchema,
@@ -290,6 +291,7 @@ export {
   strengthTarget,
   type EffectConfig,
   type EffectInput,
+  type CrtConfig,
   type EffectSpec,
   type GradeConfig,
   type GradeLook,
