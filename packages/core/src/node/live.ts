@@ -5,10 +5,11 @@ import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
 import { loadPlugins } from './plugins.ts';
-import { visualizers } from '../visualizers.ts';
+import type { VisualizerSpec } from '../visualizers.ts';
+import type { Registry } from '../registry.ts';
 import {
   brandingWarnings,
-  requireVisualizerAssets,
+  requirePluginAssets,
   composeCss,
   parseConfigYaml,
   requireFile,
@@ -28,15 +29,27 @@ export interface LoadedLiveProject {
   warnings: string[];
 }
 
+export interface LiveLoadOptions extends Pick<
+  LoadOptions,
+  'themes' | 'theme' | 'effects' | 'dependencies'
+> {
+  /**
+   * Effect packages to load beside live.yaml's `plugins:`, so `effects` can name them: a recorded
+   * project's packages when a viewer switches one of its effects on for every scene.
+   */
+  effectPackages?: readonly string[];
+}
+
 /** Missing live.yaml uses defaults; an existing file is always validated. No audio is probed. */
 export async function loadLiveProject(
   dir: string,
-  options: Pick<LoadOptions, 'themes' | 'theme' | 'effects' | 'dependencies'> = {},
+  options: LiveLoadOptions = {},
 ): Promise<LoadedLiveProject> {
   const root = resolve(dir);
   await requireDirectory(root);
   const config = await readLiveConfig(root);
-  const { catalog, plugins } = await loadPlugins(root, config.plugins, options.dependencies);
+  const packages = [...new Set([...(config.plugins ?? []), ...(options.effectPackages ?? [])])];
+  const { plugins, ...catalogs } = await loadPlugins(root, packages, options.dependencies);
   for (const [index, scene] of (config.sequence?.scenes ?? []).entries())
     await requireFile(
       root,
@@ -54,9 +67,9 @@ export async function loadLiveProject(
   if (config.branding?.logo)
     await requireFile(root, config.branding.logo, 'branding.logo', LIVE_CONFIG);
   const css = config.css ? await requireFile(root, config.css, 'css', LIVE_CONFIG) : null;
-  const selected = resolveLiveVisualizers(config, theme, catalog);
+  const selected = resolveLiveVisualizers(config, theme, catalogs.visualizers);
   const warnings: string[] = [];
-  const available = selected.filter((entry) => !catalog.get(entry.name).wholeSet);
+  const available = selected.filter((entry) => !catalogs.visualizers.get(entry.name).wholeSet);
   if (available.length !== selected.length) {
     warnings.push(
       'Whole-set visualizers are omitted live because the performance has no known endpoint.',
@@ -65,10 +78,13 @@ export async function loadLiveProject(
   const project = resolveLiveProject(config, theme, {
     css: await composeCss(theme, css),
     visualizers: available,
-    effects: liveYaml(() => resolveEffects(config.effects, theme, options.effects)),
+    effects: liveYaml(() =>
+      resolveEffects(config.effects, theme, options.effects, catalogs.effects),
+    ),
+    effectCatalog: catalogs.effects,
   });
   if (plugins.length) project.plugins = plugins;
-  await requireVisualizerAssets(root, project, options.dependencies, LIVE_CONFIG);
+  await requirePluginAssets(root, project, options.dependencies, LIVE_CONFIG);
   warnings.push(...liveWarnings(project, config));
   warnings.push(...(await brandingWarnings(root, config.branding, config.output, LIVE_CONFIG)));
   return { dir: root, project, warnings };
@@ -104,7 +120,11 @@ function resolveLiveProject(
   };
 }
 
-function resolveLiveVisualizers(config: LiveConfig, theme: Theme, catalog: typeof visualizers) {
+function resolveLiveVisualizers(
+  config: LiveConfig,
+  theme: Theme,
+  catalog: Registry<VisualizerSpec>,
+) {
   return liveYaml(() => resolveVisualizers(config.visualizer, theme, catalog));
 }
 

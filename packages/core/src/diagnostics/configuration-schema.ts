@@ -6,8 +6,9 @@ import { TestPatternPresetSchema } from '../live/test-pattern.ts';
 import { TimeSchema } from '../time-schema.ts';
 import { MidiProfileSchema } from '../live/midi.ts';
 import { GpuCanvasConfigSchema } from '../gpu.ts';
-import { visualizers } from '../visualizers.ts';
-import { effects } from '../effects.ts';
+import { visualizers, type VisualizerSpec } from '../visualizers.ts';
+import { effects, type EffectSpec } from '../effects.ts';
+import type { Registry } from '../registry.ts';
 import { SetcastError } from '../errors.ts';
 
 export const CONFIGURATION_SCHEMA_KINDS = [
@@ -21,10 +22,16 @@ export const CONFIGURATION_SCHEMA_KINDS = [
 ] as const;
 export type ConfigurationSchemaKind = (typeof CONFIGURATION_SCHEMA_KINDS)[number];
 
+/** A project's catalogs; the built-ins when absent. */
+export interface SchemaCatalogs {
+  visualizers?: Registry<VisualizerSpec>;
+  effects?: Registry<EffectSpec>;
+}
+
 /** Authoring schemas describe inputs; runtime loaders still check assets and semantic constraints. */
-export function configurationSchema(kind: ConfigurationSchemaKind, catalog = visualizers) {
-  const visualizer = visualizerSchema(catalog);
-  const effect = effectSchema();
+export function configurationSchema(kind: ConfigurationSchemaKind, catalogs: SchemaCatalogs = {}) {
+  const visualizer = visualizerSchema(catalogs.visualizers ?? visualizers);
+  const effect = effectSchema(catalogs.effects ?? effects);
   const schemas = {
     project: ProjectConfigSchema.extend({
       visualizer: visualizer.optional(),
@@ -58,7 +65,7 @@ export function configurationSchema(kind: ConfigurationSchemaKind, catalog = vis
   };
 }
 
-function visualizerSchema(catalog: typeof visualizers) {
+function visualizerSchema(catalog: Registry<VisualizerSpec>) {
   const entries = catalog.names().map((name) => {
     const schema = catalog.get(name).schema;
     // Dispatch selects spectrum when name is omitted, regardless of other schemas' defaults.
@@ -71,8 +78,8 @@ function visualizerSchema(catalog: typeof visualizers) {
 }
 
 /** Every effect names itself; there is no default effect. */
-function effectSchema() {
-  const entry = z.union(effects.names().map((name) => effects.get(name).schema));
+function effectSchema(catalog: Registry<EffectSpec>) {
+  const entry = z.union(catalog.names().map((name) => catalog.get(name).schema));
   return z.union([entry, z.array(entry)]);
 }
 
@@ -116,7 +123,7 @@ function descriptions(visualizer: z.ZodType, effect: z.ZodType) {
 const PROJECT_DESCRIPTIONS = {
   title: 'Session title shown by themes.',
   plugins:
-    'Explicit installed visualizer packages. Loading executes their schema and browser code; Setcast does not install them.',
+    'Explicit installed visualizer and effect packages. Loading executes their schema and browser code; Setcast does not install them.',
   audio: 'Recorded master audio file inside the project directory.',
   background: 'Image or looping video inside the project directory.',
   backgroundFit:

@@ -1,6 +1,5 @@
-import { loadPlugins, projectPlugins } from './plugins.ts';
-import { visualizerAssets } from '../plugins.ts';
-import { visualizers as defaultVisualizers } from '../visualizers.ts';
+import { builtInCatalogs, loadPlugins, projectPlugins, type PluginCatalogs } from './plugins.ts';
+import { pluginAssets, type ResolvedPlugin } from '../plugins.ts';
 import { access, readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,11 +24,13 @@ import {
 import { resolveVisualizerConfigs, type VisualizerConfig } from '../visualizers.ts';
 import {
   effectRoutes,
-  effects as defaultEffects,
+  effectTraits,
   resolveEffectConfigs,
   selectEffects,
   type EffectConfig,
+  type EffectSpec,
 } from '../effects.ts';
+import type { Registry } from '../registry.ts';
 import { loadCss } from './css.ts';
 import { readImageSize } from './image-size.ts';
 import { loadScenes } from './scenes.ts';
@@ -75,7 +76,7 @@ export async function loadProject(
   const root = resolve(dir);
   dependencies.add(join(root, CONFIG_FILE));
   const { config, input } = await readProjectConfig(root);
-  const { catalog, plugins } = await loadPlugins(root, config.plugins, dependencies);
+  const { plugins, ...catalogs } = await loadPlugins(root, config.plugins, dependencies);
   const themeName = themeOverride ?? config.theme;
   trackDependencies(root, config, themeName, dependencies);
   const theme = await resolveTheme(themeName, root, themes);
@@ -87,16 +88,17 @@ export async function loadProject(
 
   const project = resolveProject(config, theme, mix, {
     css: await composeCss(theme, userCssFile, dependencies),
-    catalog,
+    catalogs,
     effects: effectsOverride,
   });
   if (plugins.length) project.plugins = plugins;
-  await requireVisualizerAssets(root, project, dependencies);
+  await requirePluginAssets(root, project, dependencies);
   if (config.scenes && themeOverride === undefined)
     project.scenes = await loadScenes(root, config, toSeconds(mix.duration), {
       themes,
       dependencies,
       effects: effectsOverride,
+      effectPackages: selectedEffectPackages(plugins, effectsOverride),
     });
   projectPlugins(project);
   return {
@@ -118,17 +120,18 @@ function resolveProject(
   mix: ResolvedProject['mix'],
   {
     css,
-    catalog,
+    catalogs,
     effects,
-  }: { css: string; catalog: typeof defaultVisualizers; effects?: readonly string[] },
+  }: { css: string; catalogs: PluginCatalogs; effects?: readonly string[] },
 ): ResolvedProject {
   let presentation = config.presentation.mode;
   if (presentation === 'auto') presentation = new Timeline(mix).overlaps ? 'dj' : 'playlist';
   const project: ResolvedProject = {
     ...resolveAppearance(config, theme, {
       css,
-      visualizers: resolveVisualizers(config.visualizer, theme, catalog),
-      effects: resolveEffects(config.effects, theme, effects),
+      visualizers: resolveVisualizers(config.visualizer, theme, catalogs.visualizers),
+      effects: resolveEffects(config.effects, theme, effects, catalogs.effects),
+      effectCatalog: catalogs.effects,
     }),
     clockOffset: config.clockOffset,
     clockTotal: config.clockTotal ?? null,
@@ -160,6 +163,22 @@ export interface SceneDrawing {
   css: string;
   visualizers: VisualizerConfig[];
   effects: EffectConfig[];
+  /** The scene's effect catalog, which holds the effects' default routes. */
+  effectCatalog: Registry<EffectSpec>;
+}
+
+/**
+ * The root's effect packages among the names a viewer switched on. Recorded scenes load them beside
+ * their own plugins, so a selection that applies to every scene can name a package effect.
+ */
+function selectedEffectPackages(
+  plugins: readonly ResolvedPlugin[],
+  selected: readonly string[] | undefined,
+): string[] {
+  if (!selected) return [];
+  return plugins
+    .filter((plugin) => plugin.kind === 'effect' && selected.includes(plugin.name))
+    .map((plugin) => plugin.package);
 }
 
 /**
@@ -169,7 +188,7 @@ export interface SceneDrawing {
 export function resolveAppearance(
   config: AppearanceSettings,
   theme: Theme,
-  { css, visualizers, effects }: SceneDrawing,
+  { css, visualizers, effects, effectCatalog }: SceneDrawing,
 ): SceneAppearance {
   return {
     title: config.title,
@@ -179,7 +198,11 @@ export function resolveAppearance(
     css,
     visualizers,
     effects,
-    modulation: [...themeRoutes(theme), ...effectRoutes(effects), ...config.modulation],
+    modulation: [
+      ...themeRoutes(theme),
+      ...effectRoutes(effects, effectCatalog),
+      ...config.modulation,
+    ],
     bpm: config.bpm ?? null,
     beatOffset: config.beatOffset,
     branding: config.branding ?? null,
@@ -221,12 +244,12 @@ function projectWarnings(
  * scenes inherit the output, so their effects count too.
  */
 export function transparentEffectWarnings(
-  project: Pick<ResolvedProject, 'effects' | 'transparent' | 'scenes'>,
+  project: Pick<ResolvedProject, 'effects' | 'transparent' | 'scenes' | 'plugins'>,
 ): string[] {
   if (!project.transparent) return [];
-  const sceneEffects = (project.scenes ?? []).flatMap(({ scene }) => scene.effects);
-  const layered = [...project.effects, ...sceneEffects].filter(
-    (config) => defaultEffects.get(config.name).layers,
+  const scenes = [project, ...(project.scenes ?? []).map(({ scene }) => scene)];
+  const layered = scenes.flatMap((scene) =>
+    scene.effects.filter((config) => effectTraits(scene, config.name).layers),
   );
   if (layered.length === 0) return [];
   const names = [...new Set(layered.map((config) => config.name))].join(', ');
@@ -457,7 +480,7 @@ export function themeRoutes({ name, modulation }: Theme): ModRoute[] {
 export function resolveVisualizers(
   written: unknown,
   theme: Theme,
-  catalog = defaultVisualizers,
+  catalog = builtInCatalogs().visualizers,
 ): VisualizerConfig[] {
   if (written !== undefined) return resolveVisualizerConfigs(written, catalog);
   try {
@@ -480,13 +503,14 @@ export function resolveVisualizers(
 export function resolveEffects(
   written: unknown,
   theme: Theme,
-  selected?: readonly string[],
+  selected: readonly string[] | undefined,
+  catalog: Registry<EffectSpec>,
 ): EffectConfig[] {
-  const configured = configuredEffects(written, theme);
-  return selected ? selectEffects(configured, selected) : configured;
+  const configured = configuredEffects(written, theme, catalog);
+  return selected ? selectEffects(configured, selected, catalog) : configured;
 }
 
-function configuredEffects(written: unknown, theme: Theme, catalog = defaultEffects) {
+function configuredEffects(written: unknown, theme: Theme, catalog: Registry<EffectSpec>) {
   if (written !== undefined) return resolveEffectConfigs(written, catalog);
   try {
     return resolveEffectConfigs(theme.effects ?? [], catalog);
@@ -556,13 +580,13 @@ function escapesRoot(root: string, absolute: string): boolean {
 const isEnoent = (error: unknown): error is NodeJS.ErrnoException =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
-export async function requireVisualizerAssets(
+export async function requirePluginAssets(
   root: string,
-  project: Pick<ResolvedProject, 'plugins' | 'visualizers'>,
+  project: Pick<ResolvedProject, 'plugins' | 'visualizers' | 'effects'>,
   dependencies?: Set<string>,
   file = CONFIG_FILE,
 ) {
-  for (const asset of visualizerAssets(project)) {
+  for (const asset of pluginAssets(project)) {
     if (asset.value === undefined || asset.value === null) continue;
     if (typeof asset.value !== 'string' || !asset.value)
       throw new ConfigError(file, [

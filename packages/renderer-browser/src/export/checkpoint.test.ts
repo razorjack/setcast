@@ -84,6 +84,7 @@ test('manifest validation and dependency collection reject untracked input', () 
     'track.jpg',
   ]);
   const plugin = {
+    kind: 'visualizer' as const,
     package: 'setcast-viz-fixture',
     version: '1',
     digest: 'hash',
@@ -100,6 +101,15 @@ test('manifest validation and dependency collection reject untracked input', () 
       visualizers: [{ name: 'fixture', image: 'custom.png' }],
     }),
   ).toContain('custom.png');
+  const effect = { ...plugin, kind: 'effect' as const, layers: true, travel: false };
+  expect(
+    projectAssets({
+      ...project,
+      plugins: [effect],
+      visualizers: [],
+      effects: [{ name: 'fixture', amount: 1, image: 'effect.png' }],
+    }),
+  ).toContain('effect.png');
   expect(() =>
     projectAssets({ ...project, css: 'a { background: url(https://example.com/a.png); }' }),
   ).toThrow('self-contained');

@@ -8,6 +8,8 @@ import {
   type EffectSpec,
 } from '../effects.ts';
 import { SetcastError } from '../errors.ts';
+import { effectPluginSpec } from '../effect-plugins.ts';
+import type { EffectPlugin } from '../plugins.ts';
 import { clamp } from '../motion.ts';
 import type { RenderFrame } from './frame.tsx';
 import { Crt, crtFilter } from './effects/Crt.tsx';
@@ -62,6 +64,31 @@ export function defineEffect<C>(effect: Effect<C>): Effect<C> {
     effects.add(effect as EffectSpec);
   }
   return effect;
+}
+
+/** What an effect package's /setcast/browser entry exports by default. */
+export type EffectDrawing<C = EffectConfig> = Pick<Effect<C>, 'filter' | 'Under' | 'Over'>;
+
+/**
+ * Registers an installed package's effect in the browser. The generated plugin entry calls it
+ * before the host mounts its scene; packages never call it themselves.
+ */
+export function definePluginEffect(
+  packageName: string,
+  plugin: EffectPlugin,
+  drawing: EffectDrawing | undefined,
+): Effect {
+  const spec = effectPluginSpec(packageName, plugin.effect);
+  const { filter, Under, Over } = drawing ?? {};
+  if (!filter && !Under && !Over)
+    throw new Error(
+      `Effect package "${packageName}": the default export of /setcast/browser has none of filter, Under and Over. Export an object with at least one of them, such as { Over: Leak }.`,
+    );
+  if ((Under || Over) && !spec.layers)
+    throw new Error(
+      `Effect package "${packageName}": the drawing has ${Under ? 'Under' : 'Over'} layers, but effect.layers is not true in /setcast. Add layers: true so Node knows that a transparent output omits them.`,
+    );
+  return defineEffect({ ...spec, filter, Under, Over } as Effect);
 }
 
 /** One configured effect at this frame. */

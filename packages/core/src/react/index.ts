@@ -77,8 +77,10 @@ export {
 } from './visualizers.ts';
 export {
   defineEffect,
+  definePluginEffect,
   effects,
   type Effect,
+  type EffectDrawing,
   type EffectFrame,
   type EffectLayers,
 } from './effects.tsx';

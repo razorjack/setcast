@@ -1,9 +1,9 @@
 import { projectPlugins } from './plugins.ts';
-import { visualizerAssets } from '../plugins.ts';
+import { pluginAssets } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory } from './copy-scenes.ts';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { stringify } from 'yaml';
 import { SceneSelectionSchema, type SceneSelection } from '../live/scene-selection.ts';
 import { sceneAppearance, type SceneAppearance, type SceneProject } from '../project.ts';
@@ -29,7 +29,7 @@ export async function saveScene(
   try {
     const selected = selectedConfig(config, project, selection);
     await copyMedia(root, output, selected);
-    await copyVisualizerMedia(root, output, selected, project);
+    await copyPluginMedia(root, output, selected, project);
     await copyScenes(root, output, { config: selected, selection, project });
     await writeFile(join(output, `${project.theme}.css`), project.css);
     await writeFile(join(output, configName), stringify(selected));
@@ -193,7 +193,10 @@ async function copyScenes(
     const source = await sceneDirectory(root, entry.preset);
     const preset = `scenes/${index}`;
     await copySceneDirectory(source, join(output, preset));
-    await rewriteScene(root, join(output, preset), selection, project.scenes?.[index]?.scene);
+    await rewriteScene(root, join(output, preset), selection, {
+      resolved: project.scenes?.[index]?.scene,
+      preset: entry.preset,
+    });
     scenes.push({ ...entry, preset });
   }
   config.scenes = scenes;
@@ -204,7 +207,7 @@ async function rewriteScene(
   root: string,
   directory: string,
   selection: SceneSelection,
-  resolved: SceneProject | undefined,
+  { resolved, preset }: { resolved: SceneProject | undefined; preset: string },
 ) {
   if (selection.art === 'project' && !selection.effects) return;
   const scene = await sourceConfig(directory, 'live.yaml');
@@ -213,11 +216,32 @@ async function rewriteScene(
     await copyMedia(root, directory, art);
     scene.background = art.background;
   }
-  if (selection.effects) scene.effects = structuredClone(resolved?.effects ?? []);
+  if (selection.effects) {
+    scene.effects = resolved ? sceneEffects(resolved, preset) : [];
+    const packages = sceneEffectPackages(scene.plugins, resolved);
+    if (packages.length) scene.plugins = packages;
+  }
   await writeFile(join(directory, 'live.yaml'), stringify(scene));
 }
 
-async function copyVisualizerMedia(
+/** The scene's selected effects with their media paths relative to its own directory again. */
+function sceneEffects(scene: SceneProject, preset: string) {
+  const effects = structuredClone(scene.effects);
+  for (const asset of pluginAssets({ plugins: scene.plugins, visualizers: [], effects })) {
+    if (typeof asset.value === 'string')
+      asset.config[asset.field] = posix.relative(preset, asset.value);
+  }
+  return effects;
+}
+
+/** The scene's own packages, plus the root's effect packages its selected effects came from. */
+function sceneEffectPackages(written: unknown, resolved: SceneProject | undefined): string[] {
+  const own = Array.isArray(written) ? (written as string[]) : [];
+  const loaded = (resolved?.plugins ?? []).map((plugin) => plugin.package);
+  return [...new Set([...own, ...loaded])];
+}
+
+async function copyPluginMedia(
   root: string,
   output: string,
   config: YamlConfig,
@@ -226,11 +250,13 @@ async function copyVisualizerMedia(
   const scene = {
     plugins: project.plugins,
     visualizers: config.visualizer as SceneProject['visualizers'],
+    effects: config.effects as SceneProject['effects'],
   };
-  for (const asset of visualizerAssets(scene)) {
+  for (const asset of pluginAssets(scene)) {
     if (typeof asset.value !== 'string') continue;
     const media = { background: asset.value };
-    const directory = `plugin-assets/${scene.visualizers.indexOf(asset.config)}-${asset.field}`;
+    const prefix = asset.kind === 'effect' ? 'effects-' : '';
+    const directory = `plugin-assets/${prefix}${asset.index}-${asset.field}`;
     await copyMedia(root, join(output, directory), media);
     asset.config[asset.field] = `${directory}/${media.background}`;
   }

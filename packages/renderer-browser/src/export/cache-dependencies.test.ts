@@ -5,6 +5,7 @@ import { announcementDependencies } from './cache-dependencies.ts';
 const project = {
   fps: 30,
   visualizers: [{ name: 'spectrum' }],
+  effects: [],
   announcements: [
     { at: 1, seconds: 1, text: 'First' },
     { at: 4, seconds: 1, text: 'Second' },
@@ -58,6 +59,12 @@ test('dependencies cover every displayed frame, including fractional boundaries 
 test('unknown visualizers in either appearance disable local reuse, and snapshots stay stable', () => {
   expect(announcementDependencies({ ...project, announcements: [] })).toBeNull();
   expect(announcementDependencies({ ...project, visualizers: [{ name: 'plugin' }] })).toBeNull();
+  expect(
+    announcementDependencies({ ...project, effects: [{ name: 'leak', amount: 0.5 }] }),
+  ).toBeNull();
+  expect(
+    announcementDependencies({ ...project, effects: [{ name: 'grain', amount: 0.5 }] }),
+  ).not.toBeNull();
   expect(
     announcementDependencies({
       ...project,

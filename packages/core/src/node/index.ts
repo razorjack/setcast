@@ -43,4 +43,11 @@ export { observeRenderBrowser } from './render-browser.ts';
 
 export { diagnoseLocalServer } from './diagnostic-server.ts';
 
-export { loadPlugins, projectPlugins, pluginRegistration, assertPluginSet } from './plugins.ts';
+export {
+  loadPlugins,
+  projectPlugins,
+  pluginRegistration,
+  assertPluginSet,
+  sceneEffectCatalog,
+  type PluginCatalogs,
+} from './plugins.ts';

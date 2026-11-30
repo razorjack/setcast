@@ -49,11 +49,12 @@ async function fixture(definition?: string) {
 
 test('configured schemas are scoped to one project and fill defaults', async () => {
   const { root } = await fixture();
-  const { catalog, plugins } = await loadPlugins(root, ['setcast-viz-fixture']);
+  const { visualizers: catalog, plugins } = await loadPlugins(root, ['setcast-viz-fixture']);
   expect(resolveVisualizerConfigs({ name: 'external-meter' }, catalog)).toEqual([
     { name: 'external-meter', label: 'external' },
   ]);
   expect(plugins[0]).toMatchObject({
+    kind: 'visualizer',
     name: 'external-meter',
     version: '1.0.0',
     assets: ['image'],
@@ -92,7 +93,9 @@ test('package errors identify installation, contract and restart requirements', 
 test('names cannot replace built-ins or be repeated in configuration', async () => {
   const { root } = await fixture(`import { z } from ${JSON.stringify(import.meta.resolve('zod'))};
     export default { apiVersion: 1, visualizer: { name: 'spectrum', schema: z.object({ name: z.literal('spectrum') }) } };`);
-  await expect(loadPlugins(root, ['setcast-viz-fixture'])).rejects.toThrow('already registered');
+  await expect(loadPlugins(root, ['setcast-viz-fixture'])).rejects.toThrow(
+    'provides visualizer "spectrum", which is already a visualizer',
+  );
   expect(PluginsSchema.safeParse(['setcast-viz-fixture', 'setcast-viz-fixture']).success).toBe(
     false,
   );

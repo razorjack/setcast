@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { hostname, release } from 'node:os';
 import {
   SetcastError,
-  visualizerAssets,
+  pluginAssets,
   type ResolvedProject,
   type RenderOptions,
 } from '@setcast/core';
@@ -65,7 +65,7 @@ export function projectAssets(project: ResolvedProject): string[] {
   const sceneAssets = scenes.flatMap((scene) => [
     scene.background,
     scene.branding?.logo,
-    ...visualizerAssets(scene).map((asset) => asset.value as string | undefined),
+    ...pluginAssets(scene).map((asset) => asset.value as string | undefined),
   ]);
   return [...new Set([project.audio, ...backgrounds, ...sceneAssets])]
     .filter((path): path is string => Boolean(path))

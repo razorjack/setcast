@@ -7,35 +7,122 @@ import { z } from 'zod';
 import { SetcastError } from '../errors.ts';
 import { Registry } from '../registry.ts';
 import { visualizers, type VisualizerSpec } from '../visualizers.ts';
-import type { ResolvedPlugin, VisualizerPlugin } from '../plugins.ts';
+import { effects, type EffectSpec } from '../effects.ts';
+import { effectNameConflict, effectPluginSpec } from '../effect-plugins.ts';
+import type { EffectPlugin, ResolvedPlugin, SetcastPlugin, VisualizerPlugin } from '../plugins.ts';
 import type { SceneProject } from '../project.ts';
 
-const loaded = new Map<string, { digest: string; definition: VisualizerPlugin }>();
+const loaded = new Map<string, { digest: string; definition: SetcastPlugin }>();
+/** Definitions by package name and content digest, for catalogs rebuilt from resolved scenes. */
+const definitions = new Map<string, SetcastPlugin>();
+const definitionKey = (name: string, digest: string) => `${name}\0${digest}`;
+
+/** A project's own catalogs: the built-ins plus its configured packages, never the global registries. */
+export interface PluginCatalogs {
+  visualizers: Registry<VisualizerSpec>;
+  effects: Registry<EffectSpec>;
+}
 
 export async function loadPlugins(
   root: string,
   names: readonly string[] = [],
   dependencies?: Set<string>,
-) {
-  const catalog = new Registry<VisualizerSpec>('visualizer');
-  for (const name of visualizers.names()) catalog.add(visualizers.get(name));
+): Promise<PluginCatalogs & { plugins: ResolvedPlugin[] }> {
+  const catalogs = builtInCatalogs();
   const plugins: ResolvedPlugin[] = [];
-  for (const name of names) {
-    const entry = await readPlugin(root, name, dependencies);
-    catalog.add(entry.definition.visualizer);
-    const spec = entry.definition.visualizer;
-    plugins.push({
-      package: name,
-      version: entry.version,
-      digest: entry.digest,
-      resolveFrom: '.',
+  for (const name of names)
+    plugins.push(addPlugin(catalogs, name, await readPlugin(root, name, dependencies)));
+  return { ...catalogs, plugins };
+}
+
+/** Adds a package's visualizer or effect to the project's catalogs and describes it. */
+function addPlugin(
+  catalogs: PluginCatalogs,
+  name: string,
+  entry: Awaited<ReturnType<typeof readPlugin>>,
+): ResolvedPlugin {
+  const { definition } = entry;
+  const shared = {
+    package: name,
+    version: entry.version,
+    digest: entry.digest,
+    resolveFrom: '.',
+    assets: definition.assets ?? [],
+  };
+  if ('effect' in definition) {
+    const spec = addEffect(catalogs.effects, name, definition);
+    requireAssetFields(definition, name);
+    return {
+      ...shared,
+      kind: 'effect',
       name: spec.name,
-      assets: entry.definition.assets ?? [],
-      wholeSet: spec.wholeSet === true,
-      audio: spec.audio !== false,
-    });
+      layers: spec.layers === true,
+      travel: spec.travel === true,
+    };
   }
-  return { catalog, plugins };
+  const spec = addVisualizer(catalogs.visualizers, name, definition);
+  requireAssetFields(definition, name);
+  return {
+    ...shared,
+    kind: 'visualizer',
+    name: spec.name,
+    wholeSet: spec.wholeSet === true,
+    audio: spec.audio !== false,
+  };
+}
+
+/**
+ * The effect catalog `scene` was resolved with, rebuilt from the packages this process loaded for
+ * it: the built-ins, then its effect packages.
+ */
+export function sceneEffectCatalog(scene: { plugins?: readonly ResolvedPlugin[] }) {
+  const { effects: catalog } = builtInCatalogs();
+  for (const plugin of scene.plugins ?? []) {
+    if (plugin.kind !== 'effect') continue;
+    const definition = definitions.get(definitionKey(plugin.package, plugin.digest));
+    if (!definition || !('effect' in definition))
+      throw new Error(
+        `sceneEffectCatalog(): effect package "${plugin.package}" was not loaded by this process. Load the scene with loadProject or loadLiveProject first.`,
+      );
+    catalog.add(effectPluginSpec(plugin.package, definition.effect));
+  }
+  return catalog;
+}
+
+export function builtInCatalogs(): PluginCatalogs {
+  const catalogs = {
+    visualizers: new Registry<VisualizerSpec>('visualizer'),
+    effects: new Registry<EffectSpec>('effect'),
+  };
+  for (const name of visualizers.names()) catalogs.visualizers.add(visualizers.get(name));
+  for (const name of effects.names()) catalogs.effects.add(effects.get(name));
+  return catalogs;
+}
+
+function addVisualizer(
+  catalog: Registry<VisualizerSpec>,
+  packageName: string,
+  plugin: VisualizerPlugin,
+) {
+  const { name } = plugin.visualizer;
+  requireVisualizerSchema(plugin.visualizer, packageName);
+  if (catalog.has(name))
+    throw new SetcastError(
+      `Plugin "${packageName}" provides visualizer "${name}", which is already a visualizer.`,
+      `Rename the package's visualizer, or remove one of the packages that provide "${name}". Visualizers: ${catalog.names().join(', ')}.`,
+    );
+  return catalog.add(plugin.visualizer);
+}
+
+function addEffect(catalog: Registry<EffectSpec>, packageName: string, plugin: EffectPlugin) {
+  const { name } = plugin.effect;
+  const conflict = effectNameConflict(catalog.names(), name);
+  if (conflict)
+    throw new SetcastError(
+      `Plugin "${packageName}" provides effect "${name}", but ${conflict}.`,
+      `Rename the effect. It must differ from every other effect, and neither name may be the other followed by a hyphen. Effects: ${catalog.names().join(', ')}.`,
+    );
+  return catalog.add(effectPluginSpec(packageName, plugin.effect));
 }
 
 async function readPlugin(root: string, name: string, dependencies?: Set<string>) {
@@ -65,6 +152,7 @@ async function readPlugin(root: string, name: string, dependencies?: Set<string>
   const definition =
     cached?.definition ?? checkDefinition((await import(pathToFileURL(schema).href)).default, name);
   loaded.set(schema, { digest, definition });
+  definitions.set(definitionKey(name, digest), definition);
   return { schema, browser, digest, definition, version: manifest.version };
 }
 
@@ -82,7 +170,7 @@ async function pluginManifest(entry: string, name: string) {
   }
   throw new SetcastError(
     `Plugin "${name}" has no matching package.json with a version.`,
-    'Use a packaged npm visualizer with name and version metadata.',
+    'Use a packaged npm plugin whose package.json has a name and a version.',
   );
 }
 
@@ -113,23 +201,46 @@ async function packageDigest(root: string, dependencies?: Set<string>) {
   return hash.digest('hex');
 }
 
-function checkDefinition(definition: unknown, name: string): VisualizerPlugin {
-  const parsed = z
+const pluginName = z.string().regex(/^[a-z][a-z0-9-]*$/, {
+  error: 'Names start with a lowercase letter and use only lowercase letters, digits and hyphens.',
+});
+const zodSchema = z.custom<z.ZodType>((schema) => schema instanceof z.ZodType, {
+  error: 'schema must be a Zod schema built with the installed zod peer.',
+});
+const DefinitionSchema = z.strictObject({
+  apiVersion: z.literal(1, { error: 'apiVersion must be 1.' }),
+  visualizer: z
     .strictObject({
-      apiVersion: z.literal(1),
-      visualizer: z.strictObject({
-        name: z.string().regex(/^[a-z][a-z0-9-]*$/),
-        schema: z.custom<z.ZodType>((schema) => schema instanceof z.ZodType),
-        wholeSet: z.boolean().optional(),
-        audio: z.boolean().optional(),
-      }),
-      assets: z.array(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/)).optional(),
+      name: pluginName,
+      schema: zodSchema,
+      wholeSet: z.boolean().optional(),
+      audio: z.boolean().optional(),
     })
-    .safeParse(definition);
+    .optional(),
+  effect: z
+    .strictObject({
+      name: pluginName,
+      schema: zodSchema,
+      routes: z.array(z.unknown()).optional(),
+      layers: z.boolean().optional(),
+      travel: z.boolean().optional(),
+    })
+    .optional(),
+  assets: z.array(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/)).optional(),
+});
+
+function checkDefinition(definition: unknown, name: string): SetcastPlugin {
+  const parsed = DefinitionSchema.safeParse(definition);
   if (!parsed.success)
     throw new SetcastError(
       `Plugin "${name}" has an invalid /setcast default export: ${parsed.error.message}`,
-      'Export { apiVersion: 1, visualizer: { name, schema }, assets?: [fieldName] } using the installed Zod peer.',
+      'Export { apiVersion: 1, visualizer: { name, schema } } or { apiVersion: 1, effect: { name, schema } }, with optional assets: [fieldName], using the installed Zod peer.',
+    );
+  const { visualizer, effect } = parsed.data;
+  if (Boolean(visualizer) === Boolean(effect))
+    throw new SetcastError(
+      `Plugin "${name}" ${visualizer ? 'exports both visualizer and effect' : 'exports neither visualizer nor effect'} from /setcast.`,
+      'A package contributes exactly one visualizer or one effect. Publish a second package for the other.',
     );
   if (
     parsed.data.assets?.includes('name') ||
@@ -139,12 +250,10 @@ function checkDefinition(definition: unknown, name: string): VisualizerPlugin {
       `Plugin "${name}" has invalid asset fields.`,
       'Use unique top-level config field names, excluding name.',
     );
-  requirePluginSchema(parsed.data, name);
-  return parsed.data;
+  return parsed.data as SetcastPlugin;
 }
 
-function requirePluginSchema(definition: VisualizerPlugin, packageName: string) {
-  const { name, schema } = definition.visualizer;
+function requireVisualizerSchema({ name, schema }: VisualizerSpec, packageName: string) {
   const input = z.toJSONSchema(schema, { io: 'input' });
   const literal = input.properties?.name;
   if (
@@ -158,11 +267,17 @@ function requirePluginSchema(definition: VisualizerPlugin, packageName: string) 
       `Plugin "${packageName}" has an invalid schema for "${name}".`,
       'Use a JSON-compatible object schema with name: z.literal(visualizerName).',
     );
-  for (const field of definition.assets ?? []) {
+}
+
+function requireAssetFields(plugin: SetcastPlugin, packageName: string) {
+  const spec = 'effect' in plugin ? plugin.effect : plugin.visualizer;
+  const kind = 'effect' in plugin ? 'effect' : 'visualizer';
+  const input = z.toJSONSchema(spec.schema, { io: 'input' });
+  for (const field of plugin.assets ?? []) {
     if (!input.properties?.[field])
       throw new SetcastError(
         `Plugin "${packageName}" declares unknown asset field "${field}".`,
-        'Include each declared media field in the visualizer schema.',
+        `Include each declared media field in the ${kind} schema, such as ${field}: z.string().optional().`,
       );
   }
 }
@@ -178,17 +293,34 @@ export function projectPlugins(project: SceneProject): ResolvedPlugin[] {
   const entries = [project, ...(project.scenes ?? []).map(({ scene }) => scene)].flatMap(
     (scene) => scene.plugins ?? [],
   );
-  const names = new Map<string, ResolvedPlugin>();
+  const provided = new Map<string, ResolvedPlugin>();
   for (const plugin of entries) {
-    const previous = names.get(plugin.name);
+    const key = `${plugin.kind}:${plugin.name}`;
+    const previous = provided.get(key);
     if (previous && (previous.package !== plugin.package || previous.digest !== plugin.digest))
       throw new SetcastError(
-        `Conflicting packages provide visualizer "${plugin.name}".`,
-        'Use one package version for this visualizer in the project and all its scenes.',
+        `Conflicting packages provide ${plugin.kind} "${plugin.name}": ${previous.package} and ${plugin.package}.`,
+        `Use one package version for this ${plugin.kind} in the project and all its scenes.`,
       );
-    names.set(plugin.name, plugin);
+    if (!previous && plugin.kind === 'effect') requireBundleEffectName(provided, plugin);
+    provided.set(key, plugin);
   }
-  return [...names.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...provided.values()].sort(
+    (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),
+  );
+}
+
+/** One browser bundle registers every scene's effects, so their names follow the catalog rules. */
+function requireBundleEffectName(provided: Map<string, ResolvedPlugin>, plugin: ResolvedPlugin) {
+  const names = [...provided.values()]
+    .filter((entry) => entry.kind === 'effect')
+    .map((entry) => entry.name);
+  const conflict = effectNameConflict([...effects.names(), ...names], plugin.name);
+  if (conflict)
+    throw new SetcastError(
+      `Plugin "${plugin.package}" provides effect "${plugin.name}", but ${conflict} in another scene of this project.`,
+      'Rename one of the effects; the project and its scenes share one browser bundle.',
+    );
 }
 
 export function assertPluginSet(available: ResolvedPlugin[], requested: ResolvedPlugin[]) {
@@ -205,16 +337,17 @@ export function assertPluginSet(available: ResolvedPlugin[], requested: Resolved
 
 /** Browser module declarations and registrations, evaluated before the host mounts its scene. */
 export async function pluginRegistration(root: string, plugins: ResolvedPlugin[]) {
-  const lines = [
-    `import { defineVisualizer } from ${JSON.stringify(fileURLToPath(import.meta.resolve('@setcast/core/react')))};`,
-  ];
+  const react = fileURLToPath(import.meta.resolve('@setcast/core/react'));
+  const lines = [`import { defineVisualizer, definePluginEffect } from ${JSON.stringify(react)};`];
   for (const [index, plugin] of plugins.entries()) {
     const resolved = await readPlugin(resolve(root, plugin.resolveFrom), plugin.package);
     if (resolved.digest !== plugin.digest) throw pluginChanged(plugin.package);
     lines.push(`import definition${index} from ${JSON.stringify(resolved.schema)};`);
-    lines.push(`import component${index} from ${JSON.stringify(resolved.browser)};`);
+    lines.push(`import browser${index} from ${JSON.stringify(resolved.browser)};`);
     lines.push(
-      `defineVisualizer({ ...definition${index}.visualizer, component: component${index} });`,
+      plugin.kind === 'effect'
+        ? `definePluginEffect(${JSON.stringify(plugin.package)}, definition${index}, browser${index});`
+        : `defineVisualizer({ ...definition${index}.visualizer, component: browser${index} });`,
     );
   }
   return lines.join('\n');

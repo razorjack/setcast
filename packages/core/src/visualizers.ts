@@ -2,19 +2,24 @@ import { z } from 'zod';
 import { FEATURE_SOURCES, HISTORY_SECONDS } from './audio/audio.ts';
 import { ConfigError, zodIssues, type Issue } from './errors.ts';
 import type { ResolvedProject } from './project.ts';
+import { findPlugin } from './plugins.ts';
 import { Registry } from './registry.ts';
 import { GpuCanvasConfigSchema } from './gpu.ts';
 
 /** A value as a message quotes it: `2`, `"red"`, `[1,2]`. */
 export const quoted = (input: unknown): string => JSON.stringify(input) ?? String(input);
 
-/** A number in a `visualizer:` or `effects:` block, with one message for every way it can be wrong. */
+/**
+ * A number from `min` to `max` in a `visualizer:` or `effects:` block, with one message for every way
+ * it can be wrong that names `key`. Chain `.default()` for an optional setting.
+ */
 export function numberSetting(key: string, min: number, max: number) {
   const error = (issue: { input?: unknown }) =>
     `${key} must be a number from ${min} to ${max}, not ${quoted(issue.input)}.`;
   return z.number({ error }).min(min, { error }).max(max, { error });
 }
 
+/** A whole number from `min` to `max`, like `numberSetting`. */
 export function wholeNumberSetting(key: string, min: number, max: number) {
   const error = (issue: { input?: unknown }) =>
     `${key} must be a whole number from ${min} to ${max}, not ${quoted(issue.input)}.`;
@@ -271,7 +276,7 @@ visualizers.add({ name: 'constellation', schema: ConstellationConfigSchema });
 /** Whether a visualizer of `project` needs `project.envelope`. */
 export const drawsWholeSet = (project: ResolvedProject): boolean =>
   project.visualizers.some((config) => {
-    const plugin = project.plugins?.find((entry) => entry.name === config.name);
+    const plugin = findPlugin(project, 'visualizer', config.name);
     return plugin ? plugin.wholeSet : visualizers.get(config.name).wholeSet === true;
   });
 

@@ -1,17 +1,18 @@
-import { visualizerAssets } from '../plugins.ts';
+import { pluginAssets } from '../plugins.ts';
 import { join, sep } from 'node:path';
 import { sceneDirectory } from './copy-scenes.ts';
 import type { ProjectConfig } from '../config.ts';
 import type { ResolvedProject, ResolvedLiveProject } from '../project.ts';
 import { ConfigError, SetcastError } from '../errors.ts';
-import { loadLiveProject } from './live.ts';
+import { loadLiveProject, type LiveLoadOptions } from './live.ts';
 import type { LoadOptions } from './project.ts';
 
 export async function loadScenes(
   root: string,
   config: ProjectConfig,
   duration: number,
-  options: Pick<LoadOptions, 'themes' | 'dependencies' | 'effects'>,
+  options: Pick<LoadOptions, 'themes' | 'dependencies' | 'effects'> &
+    Pick<LiveLoadOptions, 'effectPackages'>,
 ) {
   const scenes: NonNullable<ResolvedProject['scenes']> = [];
   for (const entry of config.scenes ?? []) {
@@ -28,6 +29,7 @@ export async function loadScenes(
         themes: options.themes,
         dependencies: options.dependencies,
         effects: options.effects,
+        effectPackages: options.effectPackages,
       });
       scenes.push({ at: entry.at, scene: rebaseScene(project, entry.preset) });
     } catch (error) {
@@ -47,12 +49,20 @@ export function rebaseScene(scene: ResolvedLiveProject, preset: string): Resolve
   const branding =
     scene.branding && logo ? { ...scene.branding, logo: rebase(logo) } : scene.branding;
   const visualizers = structuredClone(scene.visualizers);
-  for (const asset of visualizerAssets({ ...scene, visualizers })) {
+  const effects = structuredClone(scene.effects);
+  for (const asset of pluginAssets({ ...scene, visualizers, effects })) {
     if (typeof asset.value === 'string') asset.config[asset.field] = rebase(asset.value);
   }
   const plugins = scene.plugins?.map((plugin) => ({
     ...plugin,
     resolveFrom: rebase(plugin.resolveFrom),
   }));
-  return { ...scene, background, branding, visualizers, ...(plugins ? { plugins } : {}) };
+  return {
+    ...scene,
+    background,
+    branding,
+    visualizers,
+    effects,
+    ...(plugins ? { plugins } : {}),
+  };
 }

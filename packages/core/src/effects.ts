@@ -1,24 +1,26 @@
 import { z } from 'zod';
 import { ConfigError, SetcastError, zodIssues } from './errors.ts';
 import { ModPatchSchema, type ModRoute, type ModRouteInput } from './modulation.ts';
+import { findPlugin, type ResolvedPlugin } from './plugins.ts';
 import type { ResolvedProject, SceneProject } from './project.ts';
 import { Registry } from './registry.ts';
 import { numberSetting, parseBlock, quoted, wholeNumberSetting } from './visualizers.ts';
 
 /**
- * An effect's block. `amount` is its strength; each unknown key is reported at its own path with the
- * keys the effect does take.
+ * An effect's block: `name`, an `amount` from 0 to 1 that defaults to `defaultAmount`, and the
+ * effect's own settings. Each unknown key is reported at its own path with the keys the effect
+ * does take.
  */
-function effectSchema<Name extends string, Shape extends z.ZodRawShape>(
+export function effectSchema<Name extends string, Shape extends z.ZodRawShape>(
   name: Name,
-  amount: number,
+  defaultAmount: number,
   shape: Shape,
 ) {
   const takes = `${name} takes: ${['amount', ...Object.keys(shape)].join(', ')}.`;
   return z.strictObject(
     {
       name: z.literal(name),
-      amount: numberSetting('amount', 0, 1).default(amount),
+      amount: numberSetting('amount', 0, 1).default(defaultAmount),
       ...shape,
     },
     {
@@ -27,8 +29,11 @@ function effectSchema<Name extends string, Shape extends z.ZodRawShape>(
   );
 }
 
-/** Where a filter effect applies: the whole frame, or only the background art. */
-const ScopeSchema = z
+/**
+ * Where a filter effect applies: the whole frame, or only the background art. The host reads
+ * `config.scope` to place the filter.
+ */
+export const EffectScopeSchema = z
   .enum(['frame', 'art'], {
     error: (issue) => `scope must be frame or art, not ${quoted(issue.input)}.`,
   })
@@ -54,7 +59,7 @@ export const GradeConfigSchema = effectSchema('grade', 0.7, {
         `look must be one of ${GRADE_LOOKS.join(', ')}, not ${quoted(issue.input)}.`,
     })
     .default('bleach'),
-  scope: ScopeSchema,
+  scope: EffectScopeSchema,
 });
 export type GradeConfig = z.infer<typeof GradeConfigSchema>;
 
@@ -85,17 +90,17 @@ export const GlitchConfigSchema = effectSchema('glitch', 0.6, {
     .array(z.enum(GLITCH_TRIGGERS, { error: triggersError }), { error: triggersError })
     .default([...GLITCH_TRIGGERS]),
   seed: wholeNumberSetting('seed', 0, 4294967295).default(1),
-  scope: ScopeSchema,
+  scope: EffectScopeSchema,
 });
 export type GlitchConfig = z.infer<typeof GlitchConfigSchema>;
 
-export const VhsConfigSchema = effectSchema('vhs', 0.6, { scope: ScopeSchema });
+export const VhsConfigSchema = effectSchema('vhs', 0.6, { scope: EffectScopeSchema });
 export type VhsConfig = z.infer<typeof VhsConfigSchema>;
 
 export const SignalConfigSchema = effectSchema('signal', 1, {
   /** Signal strength: 1 is a clean picture, 0 is snow. */
   signal: numberSetting('signal', 0, 1).default(0.7),
-  scope: ScopeSchema,
+  scope: EffectScopeSchema,
 });
 export type SignalConfig = z.infer<typeof SignalConfigSchema>;
 
@@ -186,16 +191,20 @@ effects.add({
   ]),
 });
 
-const EffectEntrySchema = z
-  .object(
-    {
-      name: z.string({
-        error: `Each effect needs a name, e.g. { name: grain }. Available: ${effects.names().join(', ')}.`,
-      }),
-    },
-    { error: 'Each effect must be a mapping such as { name: grain, amount: 0.5 }.' },
-  )
-  .loose();
+/** The names of the built-in effects, before any package effect is registered in a browser. */
+export const BUILT_IN_EFFECTS: readonly string[] = effects.names();
+
+const effectEntrySchema = (catalog: Registry<EffectSpec>) =>
+  z
+    .object(
+      {
+        name: z.string({
+          error: `Each effect needs a name, e.g. { name: grain }. Available: ${catalog.names().join(', ')}.`,
+        }),
+      },
+      { error: 'Each effect must be a mapping such as { name: grain, amount: 0.5 }.' },
+    )
+    .loose();
 
 /**
  * The `effects:` key as written: one block, or a list applied in order (`[]` applies none). Each
@@ -234,7 +243,7 @@ export function resolveEffectConfig(
   path = 'effects',
   catalog = effects,
 ): EffectConfig {
-  const entry = parseBlock(EffectEntrySchema, written, path);
+  const entry = parseBlock(effectEntrySchema(catalog), written, path);
   if (!catalog.has(entry.name)) {
     throw new ConfigError('setcast.yaml', [
       {
@@ -294,13 +303,39 @@ export function effectRoutes(configs: readonly EffectConfig[], catalog = effects
 }
 
 /**
+ * Whether the effect `name` of `scene` draws layers or reads `project.travel`. A package effect
+ * carries both on its plugin record, because Node never loads its drawing; a built-in has them on
+ * its spec.
+ */
+export function effectTraits(
+  scene: { plugins?: readonly ResolvedPlugin[] },
+  name: string,
+): { layers: boolean; travel: boolean } {
+  const plugin = findPlugin(scene, 'effect', name);
+  if (plugin) return { layers: plugin.layers, travel: plugin.travel };
+  if (!BUILT_IN_EFFECTS.includes(name)) {
+    throw new Error(
+      `effectTraits(scene, "${name}"): no built-in effect or package in scene.plugins provides it. Resolve the scene's effects with its own catalog.`,
+    );
+  }
+  const spec = effects.get(name);
+  return { layers: spec.layers === true, travel: spec.travel === true };
+}
+
+/** The effects a scene can select: the built-ins, then its package effects in `plugins:` order. */
+export function effectNames(scene: { plugins?: readonly ResolvedPlugin[] }): string[] {
+  const packaged = (scene.plugins ?? []).filter((plugin) => plugin.kind === 'effect');
+  return [...BUILT_IN_EFFECTS, ...packaged.map((plugin) => plugin.name)];
+}
+
+/**
  * Whether the project needs `project.travel`, read from the whole set before rendering: its CSS
  * reads `--travel-*`, or an effect of the project or one of its scenes moves with it.
  */
 export const readsTravel = (project: ResolvedProject): boolean =>
   /var\(\s*--travel-/.test(project.css) ||
   [project, ...(project.scenes ?? []).map(({ scene }) => scene)].some((scene: SceneProject) =>
-    scene.effects.some((config) => effects.get(config.name).travel === true),
+    scene.effects.some((config) => effectTraits(scene, config.name).travel),
   );
 
 /** The modulation target that scales an effect's strength, `--mod-fx-<name>` in CSS. */

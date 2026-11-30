@@ -16,7 +16,7 @@ Output is draft-2020-12 JSON on stdout. Generate a local file for editor associa
 
 Schemas come from this installed version and its registered visualizers and effects. They describe input
 before normalization. Use setcast validate for runtime configuration, timeline and asset checks.
-Use --project <dir> to include that recorded project's explicitly configured plugin schemas.
+Use --project <dir> to include the visualizer and effect schemas of that recorded project's plugins.
 No renderer, server, media probe or network request is started.`;
 
 export async function run(argv: string[]): Promise<void> {
@@ -27,13 +27,15 @@ export async function run(argv: string[]): Promise<void> {
     !CONFIGURATION_SCHEMA_KINDS.includes(kind as ConfigurationSchemaKind)
   )
     throw new SetcastError(`Unknown schema selection "${positionals.join(' ')}".`, help);
-  let catalog;
-  if (values.project) {
-    const root = resolve(values.project);
-    const config = await readConfig(root);
-    catalog = (await loadPlugins(root, config.plugins)).catalog;
-  }
+  const catalogs = values.project ? await projectCatalogs(values.project) : {};
   process.stdout.write(
-    `${JSON.stringify(configurationSchema(kind as ConfigurationSchemaKind, catalog), null, 2)}\n`,
+    `${JSON.stringify(configurationSchema(kind as ConfigurationSchemaKind, catalogs), null, 2)}\n`,
   );
+}
+
+async function projectCatalogs(dir: string) {
+  const root = resolve(dir);
+  const config = await readConfig(root);
+  const { visualizers, effects } = await loadPlugins(root, config.plugins);
+  return { visualizers, effects };
 }
