@@ -100,6 +100,7 @@ export {
   TIMELINE_SOURCES,
   evaluateModulation,
   evaluateRoute,
+  modulationAt,
   modulationVars,
   type Curve,
   type ModContext,
@@ -280,7 +281,9 @@ export {
 
 export {
   CrtConfigSchema,
+  GLITCH_TRIGGERS,
   GRADE_LOOKS,
+  GlitchConfigSchema,
   GradeConfigSchema,
   GrainConfigSchema,
   HazeConfigSchema,
@@ -294,6 +297,8 @@ export {
   type EffectInput,
   type CrtConfig,
   type EffectSpec,
+  type GlitchConfig,
+  type GlitchTrigger,
   type GradeConfig,
   type GradeLook,
   type GrainConfig,

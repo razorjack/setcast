@@ -173,3 +173,30 @@ output has no whole-set travel, so the smoke drifts by time. The light catches i
 CSS: `--fx-haze-color` (`#c9d2dc`), `--fx-haze-light` (`var(--accent)`), `--fx-haze-blend`
 (`screen`), `--fx-haze-opacity` (0.32). Elements: `.sc-fx-haze-air`, `.sc-fx-haze-bank`. Light-ground
 themes set a grey color and `multiply`.
+
+## glitch
+
+Digital breakup in short bursts, never a constant state: bands of rows shifted by whole pixels,
+the red and blue channels split, and in half the bursts one band posterized to a few levels. A
+burst holds one pattern for its whole length; between bursts there is no filter at all, so glitch
+costs nothing most of the time.
+
+A drop starts a 0.2 s burst at once and a play entrance a 0.13 s one. Onset bursts sit on a grid
+of 0.2 s slots: the `fx-glitch-trigger` route is sampled at each slot's start (`modulationAt`),
+fires when it beats a seeded threshold, and starts a 0.1 s burst only on a rising edge, so onset
+bursts are at least two slots apart, under 3 per second. No onset burst starts within 0.4 s of a
+drop or an entrance burst. Bursts move and split the picture; they add no light.
+
+| key      | default                     | meaning                                         |
+| -------- | --------------------------- | ----------------------------------------------- |
+| `amount` | 0.6                         | how often onsets fire and how hard bursts hit   |
+| `on`     | `[drop, entrance, onset]`   | what starts a burst                             |
+| `seed`   | 1                           | picks the patterns and which onsets fire        |
+| `scope`  | `frame`                     | `frame`, or `art` to keep the bursts off the type |
+
+| target              | default route | effect                                                     |
+| ------------------- | ------------- | ---------------------------------------------------------- |
+| `fx-glitch-trigger` | `onset`       | sampled at each slot's start; a higher value fires more often |
+
+Drops and entrances are read from the mix state directly, because no route source describes a
+play entrance; `on:` turns them off. The effect has no layers and no CSS variables.

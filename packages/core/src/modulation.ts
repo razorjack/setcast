@@ -131,6 +131,19 @@ export function evaluateModulation(
   );
 }
 
+/**
+ * The value of the mix route that writes `target`, evaluated in `context`, or undefined when no
+ * route writes it. An effect uses it to sample its trigger at a moment other than the frame's.
+ */
+export function modulationAt(
+  routes: readonly ModRoute[],
+  target: string,
+  context: ModContext,
+): number | undefined {
+  const route = routes.findLast((entry) => entry.scope === 'mix' && entry.target === target);
+  return route ? evaluateRoute(route, context) : undefined;
+}
+
 export function evaluateRoute(route: ModRoute, context: ModContext): number {
   const [from, to] = route.range;
   const section = context.play ? context.play.section : context.mix.mixSection;

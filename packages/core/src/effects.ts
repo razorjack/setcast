@@ -70,6 +70,20 @@ export const HazeConfigSchema = effectSchema('haze', 0.5, {
 });
 export type HazeConfig = z.infer<typeof HazeConfigSchema>;
 
+export const GLITCH_TRIGGERS = ['drop', 'entrance', 'onset'] as const;
+export type GlitchTrigger = (typeof GLITCH_TRIGGERS)[number];
+const triggersError = `on must be a list of ${GLITCH_TRIGGERS.join(', ')}.`;
+
+export const GlitchConfigSchema = effectSchema('glitch', 0.6, {
+  /** What starts a burst. */
+  on: z
+    .array(z.enum(GLITCH_TRIGGERS, { error: triggersError }), { error: triggersError })
+    .default([...GLITCH_TRIGGERS]),
+  seed: wholeNumberSetting('seed', 0, 4294967295).default(1),
+  scope: ScopeSchema,
+});
+export type GlitchConfig = z.infer<typeof GlitchConfigSchema>;
+
 /** An `effects:` entry after its own schema filled in the defaults. */
 export type EffectConfig = { name: string; amount: number } & Record<string, unknown>;
 
@@ -130,6 +144,11 @@ effects.add({
     { source: 'rms', target: 'fx-haze-density', smooth: 2, range: [0.6, 1] },
     { source: 'since:drop', target: 'fx-haze-glow', window: 4, curve: 'pow2' },
   ]),
+});
+effects.add({
+  name: 'glitch',
+  schema: GlitchConfigSchema,
+  routes: routes([{ source: 'onset', target: 'fx-glitch-trigger' }]),
 });
 const EffectEntrySchema = z
   .object(

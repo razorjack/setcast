@@ -11,11 +11,13 @@ import { SetcastError } from '../errors.ts';
 import { clamp } from '../motion.ts';
 import type { RenderFrame } from './frame.tsx';
 import { Crt, crtFilter } from './effects/Crt.tsx';
+import { glitchFilter } from './effects/Glitch.tsx';
 import { gradeFilter } from './effects/Grade.tsx';
 import { Haze } from './effects/Haze.tsx';
 import { Grain } from './effects/Grain.tsx';
 import {
   CrtConfigSchema,
+  GlitchConfigSchema,
   GradeConfigSchema,
   GrainConfigSchema,
   HazeConfigSchema,
@@ -190,3 +192,4 @@ defineEffect({ ...effects.get('grain'), schema: GrainConfigSchema, Over: Grain }
 defineEffect({ ...effects.get('grade'), schema: GradeConfigSchema, filter: gradeFilter });
 defineEffect({ ...effects.get('crt'), schema: CrtConfigSchema, filter: crtFilter, Over: Crt });
 defineEffect({ ...effects.get('haze'), schema: HazeConfigSchema, Under: Haze });
+defineEffect({ ...effects.get('glitch'), schema: GlitchConfigSchema, filter: glitchFilter });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { SILENCE, type AudioAnalyzer } from './audio/audio.ts';
 import { normalizeMix } from './mix/mix.ts';
-import { evaluateModulation, ModRouteSchema, modulationVars } from './modulation.ts';
+import { evaluateModulation, ModRouteSchema, modulationAt, modulationVars } from './modulation.ts';
 import { Timeline } from './mix/timeline.ts';
 
 const constant = (bass: number): AudioAnalyzer => ({ featuresAt: () => ({ ...SILENCE, bass }) });
@@ -201,6 +201,17 @@ describe('timeline sources', () => {
     const curved = decay({ curve: 'pow2' });
     expect(evaluateModulation([curved], at(12))['bg-zoom']).toBe(0.25);
   });
+});
+
+test('modulationAt evaluates the last mix route on a target at any moment', () => {
+  const analyzer: AudioAnalyzer = { featuresAt: (time) => ({ ...SILENCE, onset: time / 10 }) };
+  const patch = [
+    route({ source: 'bass', target: 'fx-glitch-trigger' }),
+    route({ source: 'onset', target: 'fx-glitch-trigger' }),
+    route({ source: 'onset', target: 'fx-glitch-trigger', scope: 'play' }),
+  ];
+  expect(modulationAt(patch, 'fx-glitch-trigger', at(5, analyzer))).toBe(0.5);
+  expect(modulationAt(patch, 'fx-other', at(5, analyzer))).toBeUndefined();
 });
 
 test('modulationVars prefixes and rounds', () => {
