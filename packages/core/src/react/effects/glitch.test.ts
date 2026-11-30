@@ -1,0 +1,67 @@
+import { expect, test } from 'vite-plus/test';
+import { SILENCE, type AudioAnalyzer } from '../../audio/audio.ts';
+import { random } from '../../effect-random.ts';
+import { GlitchConfigSchema } from '../../effects.ts';
+import { normalizeMix } from '../../mix/mix.ts';
+import { Timeline } from '../../mix/timeline.ts';
+import { ModRouteSchema } from '../../modulation.ts';
+import type { RenderFrame } from '../frame.tsx';
+import { burstAt } from './Glitch.tsx';
+
+const FPS = 30;
+const mix = normalizeMix(
+  {
+    plays: [
+      { id: 'a', title: 'A', at: 0 },
+      { id: 'b', title: 'B', at: 1.2 },
+      { id: 'c', title: 'C', at: 2.9 },
+    ],
+    annotations: [1.033333, 1.3, 1.566667, 1.833333, 3.1].map((at) => ({
+      kind: 'drop' as const,
+      at,
+    })),
+  },
+  10,
+);
+const timeline = new Timeline(mix);
+const analyzer: AudioAnalyzer = {
+  featuresAt: (time) => ({ ...SILENCE, onset: random(7, Math.round(time * 5)) }),
+};
+const project = {
+  mix,
+  modulation: [ModRouteSchema.parse({ source: 'onset', target: 'fx-glitch-trigger' })],
+  bpm: null,
+  beatOffset: 0,
+};
+
+function frameAt(frame: number): RenderFrame {
+  const timeSeconds = frame / FPS;
+  const composition = { project };
+  return {
+    frame,
+    fps: FPS,
+    timeSeconds,
+    mix: timeline.at(timeSeconds),
+    analyzer,
+    composition,
+  } as unknown as RenderFrame;
+}
+
+test('glitch bursts start at least 0.6 s apart, whether a drop, an entrance or an onset starts them', () => {
+  const config = GlitchConfigSchema.parse({ name: 'glitch', seed: 0 });
+  const starts: number[] = [];
+  let previous: number | undefined;
+  for (let frame = 0; frame < 10 * FPS; frame++) {
+    const burst = burstAt(frameAt(frame), config, 1);
+    if (burst && burst.id !== previous) starts.push(frame / FPS);
+    previous = burst?.id;
+  }
+
+  const startFrames = starts.map((start) => Math.round(start * FPS));
+  expect(startFrames).toContain(31);
+  expect(startFrames).toContain(87);
+  expect(starts.length).toBeGreaterThan(4);
+  for (const [index, start] of starts.entries()) {
+    if (index > 0) expect(start - starts[index - 1]!).toBeGreaterThanOrEqual(0.6 - 1e-6);
+  }
+});

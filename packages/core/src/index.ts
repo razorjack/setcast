@@ -309,7 +309,7 @@ export {
   type VhsConfig,
 } from './effects.ts';
 export {
-  BURST_CLEARANCE_SECONDS,
+  BURST_SPACING_SECONDS,
   BURST_SLOT_SECONDS,
   ONSET_BURST_SECONDS,
   hash,
@@ -317,6 +317,7 @@ export {
   randomInt,
   rollOffset,
   slotAt,
+  spacedEvents,
   startsBurst,
   tornRows,
   type TornRow,

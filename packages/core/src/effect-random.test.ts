@@ -4,6 +4,7 @@ import {
   random,
   rollOffset,
   slotAt,
+  spacedEvents,
   startsBurst,
   tornRows,
   BURST_SLOT_SECONDS,
@@ -30,20 +31,26 @@ test('slotAt keeps frames on the slot they reach exactly', () => {
   expect(slotAt(5 / 30, 5)).toBe(0);
 });
 
-test('bursts that start on rising edges are two slots apart, under 3 per second', () => {
+test('bursts that start after two quiet slots are 0.6 s apart, at most two in any second', () => {
   const alwaysFires = () => true;
   const fires = (slot: number) => random(3, slot) < 0.6;
-  let starts = 0;
-  let previous = -2;
+  const starts: number[] = [];
   for (let slot = 0; slot < 1000; slot++) {
     expect(startsBurst(slot, alwaysFires)).toBe(false);
-    if (!startsBurst(slot, fires)) continue;
-    expect(slot - previous).toBeGreaterThanOrEqual(2);
-    previous = slot;
-    starts++;
+    if (startsBurst(slot, fires)) starts.push(slot * BURST_SLOT_SECONDS);
   }
-  expect(starts / (1000 * BURST_SLOT_SECONDS)).toBeLessThan(3);
-  expect(starts).toBeGreaterThan(100);
+  for (const [index, start] of starts.entries()) {
+    if (index > 0) expect(start - starts[index - 1]!).toBeGreaterThanOrEqual(0.6 - 1e-9);
+    const withinSecond = starts.filter((other) => other >= start && other < start + 1);
+    expect(withinSecond.length).toBeLessThanOrEqual(2);
+  }
+  expect(starts.length).toBeGreaterThan(50);
+});
+
+test('spaced events keep only the first of events crowded together', () => {
+  const at = (...times: number[]) => times.map((time) => ({ at: time }));
+  expect(spacedEvents(at(1, 1.3, 1.6, 1.9, 3, 3.6, 3.6), 0.6)).toEqual(at(1, 3, 3.6));
+  expect(spacedEvents([], 0.6)).toEqual([]);
 });
 
 test('torn rows stay inside the frame and move by whole pixels', () => {

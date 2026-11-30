@@ -1,27 +1,23 @@
 import type { ReactNode } from 'react';
 import {
-  BURST_CLEARANCE_SECONDS,
   BURST_SLOT_SECONDS,
+  BURST_SPACING_SECONDS,
   ONSET_BURST_SECONDS,
   hash,
   random,
   randomInt,
   slotAt,
+  spacedEvents,
   startsBurst,
   tornRows,
 } from '../../effect-random.ts';
-import type { GlitchConfig } from '../../effects.ts';
-import {
-  lastAnnotations,
-  sinceAnnotation,
-  untilAnnotation,
-  type MixState,
-} from '../../mix/timeline.ts';
-import { modulationAt } from '../../modulation.ts';
-import { toSeconds } from '../../time.ts';
+import type { GlitchConfig, GlitchTrigger } from '../../effects.ts';
+import type { MixDocument } from '../../mix/mix-schema.ts';
+import { microseconds, toSeconds } from '../../time.ts';
 import type { EffectFrame } from '../effects.tsx';
 import type { RenderFrame } from '../frame.tsx';
 import { ChannelSplit, TornRows } from './distortion.tsx';
+import { routeAt, timelineOf } from './routes.ts';
 
 /** How long a burst holds its one pattern after a drop, and after a play enters. */
 const DROP_BURST_SECONDS = 0.2;
@@ -81,19 +77,32 @@ function posterizedBand(id: number, height: number, force: number): ReactNode {
   );
 }
 
+/** A drop or an entrance that starts a burst: `at` in seconds, `from` and `until` in µs. */
+interface GlitchEvent {
+  at: number;
+  from: number;
+  until: number;
+  id: number;
+  level: number;
+}
+
 /**
- * The burst on this frame, if any. A drop or a play entrance starts one at once. Otherwise onset
- * bursts start on the rising edges of the trigger route sampled at each 0.2 s slot's start, so
- * they are at least two slots apart, under 3 per second, and every frame of a burst agrees.
+ * The burst on this frame, if any. A drop or an entrance starts one at once. Otherwise onset
+ * bursts start where the trigger route, sampled at each 0.2 s slot's start, fires after two
+ * quiet slots. Every burst starts at least 0.6 s after the one before it, so no second holds more
+ * than two, and every frame of a burst agrees.
  */
 export function burstAt(frame: RenderFrame, config: GlitchConfig, strength: number): Burst | null {
   const { mix, timeSeconds } = frame;
-  const event = eventBurst(mix, config);
-  if (event) return event;
-  if (!config.on.includes('onset') || nearEvent(mix, config)) return null;
+  const events = glitchEvents(frame.composition.project.mix, config.on);
+  const event = events.findLast((candidate) => candidate.from <= mix.time);
+  if (event && mix.time < event.until)
+    return { id: hash(config.seed, event.id), level: event.level };
+  if (!config.on.includes('onset')) return null;
 
   const slot = slotAt(timeSeconds, 1 / BURST_SLOT_SECONDS);
-  if (timeSeconds - slot * BURST_SLOT_SECONDS >= ONSET_BURST_SECONDS) return null;
+  const start = slot * BURST_SLOT_SECONDS;
+  if (timeSeconds - start >= ONSET_BURST_SECONDS || crowds(events, start)) return null;
   const trigger = (index: number) => triggerAt(frame, index * BURST_SLOT_SECONDS);
   const fires = (index: number) =>
     trigger(index) * strength > 0.3 + 0.7 * random(config.seed, index, 0x0b);
@@ -101,46 +110,58 @@ export function burstAt(frame: RenderFrame, config: GlitchConfig, strength: numb
   return { id: hash(config.seed, slot), level: Math.min(1, trigger(slot)) };
 }
 
-/** The `fx-glitch-trigger` route's value at `time`; 0 without one. */
+/** Whether a drop or an entrance burst starts within the burst spacing of `time`. */
+function crowds(events: readonly GlitchEvent[], time: number): boolean {
+  return events.some((event) => Math.abs(event.at - time) < BURST_SPACING_SECONDS);
+}
+
+/** The `fx-glitch-trigger` route's value at `time`; 0 without a route. */
 function triggerAt(frame: RenderFrame, time: number): number {
-  const { project } = frame.composition;
-  const context = {
-    time: Math.max(0, time),
-    fps: frame.fps,
-    mix: frame.mix,
-    analyzer: frame.analyzer,
-    bpm: project.bpm,
-    beatOffset: project.beatOffset,
-  };
-  return modulationAt(project.modulation, 'fx-glitch-trigger', context) ?? 0;
+  return routeAt(frame, 'fx-glitch-trigger', time) ?? 0;
 }
 
-function eventBurst(mix: MixState, config: GlitchConfig): Burst | null {
-  if (config.on.includes('drop')) {
-    const drop = lastAnnotations(mix, 'drop')[0];
-    if (drop && toSeconds(mix.time - drop.at) < DROP_BURST_SECONDS)
-      return { id: hash(config.seed, 0xd0, drop.at), level: 1 };
+const eventLists = new WeakMap<MixDocument, Map<string, GlitchEvent[]>>();
+
+/** The spaced drop and entrance bursts of a mix, computed once per document and trigger list. */
+function glitchEvents(document: MixDocument | null, on: readonly GlitchTrigger[]): GlitchEvent[] {
+  if (!document) return [];
+  let byTriggers = eventLists.get(document);
+  if (!byTriggers) {
+    byTriggers = new Map();
+    eventLists.set(document, byTriggers);
   }
-  if (!config.on.includes('entrance')) return null;
-  const entering = mix.currentPlays.find(
-    ({ run }) => run.from > 0 && toSeconds(mix.time - run.from) < ENTRANCE_BURST_SECONDS,
-  );
-  if (!entering) return null;
-  return { id: hash(config.seed, 0xe0, entering.run.from), level: 0.7 };
+  const key = on.join(' ');
+  let events = byTriggers.get(key);
+  if (!events) {
+    events = spacedEvents(collectEvents(document, on), BURST_SPACING_SECONDS);
+    byTriggers.set(key, events);
+  }
+  return events;
 }
 
-/** Whether a drop or an entrance burst is close enough that an onset burst would crowd it. */
-function nearEvent(mix: MixState, config: GlitchConfig): boolean {
-  const near = (seconds: number) => seconds < BURST_CLEARANCE_SECONDS;
-  if (
-    config.on.includes('drop') &&
-    (near(sinceAnnotation(mix, 'drop')) || near(untilAnnotation(mix, 'drop')))
-  )
-    return true;
-  if (!config.on.includes('entrance')) return false;
-  const entered = mix.currentPlays.some(
-    ({ run }) => run.from > 0 && near(toSeconds(mix.time - run.from)),
-  );
-  const entering = mix.nextEntries.some((run) => near(toSeconds(run.from - mix.time)));
-  return entered || entering;
+/** Mix drops and play entrances, sorted by time, a drop first where both fall together. */
+function collectEvents(document: MixDocument, on: readonly GlitchTrigger[]): GlitchEvent[] {
+  const events: GlitchEvent[] = [];
+  if (on.includes('drop')) {
+    for (const annotation of document.annotations) {
+      if (annotation.kind !== 'drop' || annotation.scope !== 'mix') continue;
+      events.push(glitchEvent(annotation.at, DROP_BURST_SECONDS, 0xd0, 1));
+    }
+  }
+  if (on.includes('entrance')) {
+    for (const run of timelineOf(document).runs) {
+      if (run.from > 0) events.push(glitchEvent(run.from, ENTRANCE_BURST_SECONDS, 0xe0, 0.7));
+    }
+  }
+  return events.sort((left, right) => left.at - right.at || right.level - left.level);
+}
+
+function glitchEvent(from: number, seconds: number, salt: number, level: number): GlitchEvent {
+  return {
+    at: toSeconds(from),
+    from,
+    until: from + microseconds(seconds),
+    id: hash(salt, from),
+    level,
+  };
 }

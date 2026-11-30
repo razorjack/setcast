@@ -35,19 +35,33 @@ export const randomInt = (low: number, high: number, ...values: number[]): numbe
  */
 export const slotAt = (time: number, rate: number): number => Math.floor(time * rate + 1e-6);
 
-/** Seconds per glitch slot. One burst per two slots keeps flashes under 3 per second. */
+/** Seconds per glitch slot. */
 export const BURST_SLOT_SECONDS = 0.2;
 /** How long an onset burst holds its one pattern, from the start of its slot. */
 export const ONSET_BURST_SECONDS = 0.1;
-/** No onset burst starts this close to a drop or an entrance burst. */
-export const BURST_CLEARANCE_SECONDS = 0.4;
+/** Any two burst starts are at least this far apart, so no second holds more than two. */
+export const BURST_SPACING_SECONDS = 0.6;
 
 /**
- * Whether `slot` starts a burst: its trigger fires and the previous slot's did not. Bursts that
- * start on rising edges are at least two slots apart, whatever the trigger does.
+ * Whether `slot` starts a burst: its trigger fires and the two slots before it did not. Bursts
+ * that start this way are at least three slots (0.6 s) apart, whatever the trigger does.
  */
 export const startsBurst = (slot: number, fires: (slot: number) => boolean): boolean =>
-  fires(slot) && !fires(slot - 1);
+  fires(slot) && !fires(slot - 1) && !fires(slot - 2);
+
+/**
+ * The events, sorted by `at` in seconds with the preferred one first among equal times, that
+ * start at least `spacing` seconds after the event before them. An event dropped for crowding
+ * still crowds the next one, so a dense train of events keeps only its first.
+ */
+export function spacedEvents<Event extends { at: number }>(
+  events: readonly Event[],
+  spacing: number,
+): Event[] {
+  return events.filter(
+    (event, index) => index === 0 || event.at - events[index - 1]!.at >= spacing,
+  );
+}
 
 /** A horizontal band of rows moved sideways by whole pixels. */
 export interface TornRow {
