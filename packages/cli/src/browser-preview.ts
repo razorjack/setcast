@@ -19,6 +19,8 @@ export async function browserPreview(
       directory: join(loaded.dir, 'out', 'preview'),
       settings: exportSettings(loaded.config.output),
     },
+    loadWithEffects: async (effects) =>
+      withWholeSet(await load(loaded.dir, options.theme, undefined, effects), reader),
   });
   const stopWatching = watchInputs(
     dependencies,

@@ -13,7 +13,8 @@ Play a recorded project in a local browser (prototype).
   --theme  a built-in theme or .css file instead of setcast.yaml's theme:
 
 Open the printed URL in current Chrome. The player switches between built-in themes, credits
-with panels or the tracklist, and tries other art without changing the project. Press ? in the
+with panels or the tracklist, switches effects on and off, and tries other art without changing
+the project. Press ? in the
 player for its keyboard shortcuts. Seeking and missing assets may pause playback while they are
 prepared. Ctrl+C stops the server.
 This is recorded-project playback; live audio input and broadcasting are not implemented.`;
@@ -40,7 +41,7 @@ export async function run(argv: string[]): Promise<void> {
   const server = await play(project, {
     projectDir: loaded.dir,
     port,
-    themes: builtInThemes(loaded.dir),
+    themes: builtInThemes(loaded.dir, values.theme),
   });
   log.info(`Open ${server.url} in your browser (Ctrl+C to stop)`);
   try {
@@ -50,16 +51,23 @@ export async function run(argv: string[]): Promise<void> {
   }
 }
 
-/** The player loads each theme the first time the viewer chooses it; the server keeps the result. */
-function builtInThemes(dir: string): ThemeCatalog {
+/**
+ * The player loads each theme and effect selection the first time the viewer chooses it; the
+ * server keeps the result. `own` is the `--theme` the player started with.
+ */
+function builtInThemes(dir: string, own: string | undefined): ThemeCatalog {
   return {
     choices: Object.values(themes).map(({ name, description }) => ({ name, description })),
-    load: (theme) => loadWithTheme(dir, theme),
+    load: (theme, effects) => loadSelection(dir, theme ?? own, effects),
   };
 }
 
-async function loadWithTheme(dir: string, theme: string): Promise<ResolvedProject> {
-  const { project } = await load(dir, theme);
+async function loadSelection(
+  dir: string,
+  theme: string | undefined,
+  effects: readonly string[] | undefined,
+): Promise<ResolvedProject> {
+  const { project } = await load(dir, theme, undefined, effects);
   if (!readsWholeSet(project)) return project;
   return readWholeSet(project, dir);
 }

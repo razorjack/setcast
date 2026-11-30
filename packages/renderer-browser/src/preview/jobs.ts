@@ -81,8 +81,12 @@ export class PreviewJobs {
   list() {
     return this.jobs.map(({ report }) => structuredClone(report));
   }
-  enqueue(body: unknown): PreviewExportJob {
+  async enqueue(body: unknown): Promise<PreviewExportJob> {
     const request = parseRequest(body, this.revision);
+    this.accepting();
+    const project = await this.revision.resolve(request.effects);
+    if (request.revision !== this.revision.revision)
+      throw new Error('The preview revision is stale. Wait for project reload, then export again.');
     this.accepting();
     if (this.jobs.length >= 20)
       throw new Error(
@@ -92,15 +96,15 @@ export class PreviewJobs {
     if (request.kind !== 'reference')
       exportEncoding({ ...settings, projectDir: '', out: 'export.mp4' });
     validateGraphicsBackend(settings.gl);
-    projectAssets(this.revision.project);
+    projectAssets(project);
     const id = randomUUID();
     const report: PreviewExportJob = {
       ...request,
       kind: request.kind ?? 'video',
       id,
       status: 'queued',
-      fps: this.revision.project.fps,
-      title: this.revision.project.title,
+      fps: project.fps,
+      title: project.title,
       filename:
         request.kind === 'reference'
           ? `${id}/frame-${request.first}.png`
@@ -111,7 +115,7 @@ export class PreviewJobs {
     };
     this.jobs.push({
       report,
-      project: structuredClone(this.revision.project),
+      project: structuredClone(project),
       settings,
       controller: new AbortController(),
     });
@@ -255,7 +259,10 @@ export class PreviewJobs {
   }
 }
 
-function parseRequest(body: unknown, state: PreviewRevision): PreviewExportRequest {
+function parseRequest(
+  body: unknown,
+  state: PreviewRevision,
+): PreviewExportRequest & { effects: string[] | null } {
   const request = body as Partial<PreviewExportRequest> | null;
   requireRequest(request);
   if (request.revision !== state.revision)
@@ -274,7 +281,13 @@ function parseRequest(body: unknown, state: PreviewRevision): PreviewExportReque
     throw new Error(
       `Invalid export range ${first}-${last}. Choose inclusive frames from 0 to ${count - 1}.`,
     );
-  return { revision: state.revision, first: first!, last: last!, kind: request.kind ?? 'video' };
+  return {
+    revision: state.revision,
+    first: first!,
+    last: last!,
+    kind: request.kind ?? 'video',
+    effects: request.effects ?? null,
+  };
 }
 
 function requireRequest(
@@ -284,12 +297,19 @@ function requireRequest(
     !request ||
     typeof request !== 'object' ||
     Array.isArray(request) ||
-    !['first,last,revision', 'first,kind,last,revision'].includes(
-      Object.keys(request).sort().join(','),
-    ) ||
-    (request.kind !== undefined && !['video', 'reference'].includes(request.kind))
+    !Object.keys(request).every((key) => REQUEST_KEYS.includes(key)) ||
+    !['revision', 'first', 'last'].every((key) => key in request) ||
+    (request.kind !== undefined && !['video', 'reference'].includes(request.kind)) ||
+    !validEffects(request.effects)
   )
     throw new Error(
-      'Export requests require revision, first and last integer frames, and optional kind (video or reference). Refresh preview and try again.',
+      'Export requests require revision, first and last integer frames, optional kind (video or reference) and optional effects (a list of names or null). Refresh preview and try again.',
     );
 }
+
+const REQUEST_KEYS = ['revision', 'first', 'last', 'kind', 'effects'];
+
+const validEffects = (effects: unknown) =>
+  effects === undefined ||
+  effects === null ||
+  (Array.isArray(effects) && effects.every((name) => typeof name === 'string'));

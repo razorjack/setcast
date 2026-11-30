@@ -9,9 +9,12 @@ export interface PreviewExportRequest {
   revision: number;
   first: number;
   last: number;
+  /** The effects toggled in the preview, or null for the project's own. */
+  effects?: string[] | null;
 }
 export interface PreviewExportJob extends PreviewExportRequest {
   kind: 'video' | 'reference';
+  effects: string[] | null;
   referenceRuntime?: { chromium: string; bundle: string };
   id: string;
   status: 'queued' | 'running' | 'complete' | 'cancelled' | 'failed';

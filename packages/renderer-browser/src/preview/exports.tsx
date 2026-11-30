@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { PreviewExportJob, PreviewExportsState } from './jobs-contract.ts';
 import type { RangeSelection } from './timeline.tsx';
+import { effectsLabel, sameEffects } from './effects.tsx';
 
 export function PreviewExports({
   revision,
+  effects,
   range,
   invalid,
   queue,
 }: {
   revision: number;
+  effects: string[] | null;
   range: RangeSelection;
   invalid: boolean;
   queue: ExportQueue;
@@ -19,7 +22,9 @@ export function PreviewExports({
       <h2>Exports</h2>
       <button
         disabled={!queue.state || queue.pending || invalid}
-        onClick={() => void queue.send('', { revision, first: range.first, last: range.last })}
+        onClick={() =>
+          void queue.send('', { revision, first: range.first, last: range.last, effects })
+        }
       >
         Export selected range
       </button>
@@ -27,6 +32,7 @@ export function PreviewExports({
       {queue.state && (
         <>
           <p>H.264 + AAC or PNG reference · Saves to {queue.state.directory}</p>
+          <p>Exports render the effects toggled here: {effectsLabel(effects)}.</p>
           <p>One export at a time. Project edits cancel unfinished jobs.</p>
           <ol>
             {queue.state.jobs.map((job) => (
@@ -63,7 +69,7 @@ function ExportJob({
         {job.status}
       </strong>
       <span>
-        {job.title} · {job.fps} fps
+        {job.title} · {job.fps} fps · {effectsLabel(job.effects)}
       </span>
       <JobProgress job={job} />
       {job.error && <p role="status">{job.error}</p>}
@@ -133,6 +139,7 @@ export type ExportQueue = ReturnType<typeof useExportQueue>;
 
 interface ExportFrameOptions {
   queue: ExportQueue;
+  effects: string[] | null;
   revision: number;
   frame: number;
   invalid: boolean;
@@ -141,6 +148,7 @@ interface ExportFrameOptions {
 }
 export function ExportFrameControls({
   queue,
+  effects,
   revision,
   frame,
   invalid,
@@ -149,7 +157,11 @@ export function ExportFrameControls({
 }: ExportFrameOptions) {
   if (queue.unavailable) return null;
   const job = queue.state?.jobs.findLast(
-    (job) => job.kind === 'reference' && job.revision === revision && job.first === frame,
+    (job) =>
+      job.kind === 'reference' &&
+      job.revision === revision &&
+      job.first === frame &&
+      sameEffects(job.effects, effects),
   );
   return (
     <section>
@@ -168,7 +180,7 @@ export function ExportFrameControls({
         }
         onClick={() => {
           setShowing(true);
-          void queue.send('', { kind: 'reference', revision, first: frame, last: frame });
+          void queue.send('', { kind: 'reference', revision, first: frame, last: frame, effects });
         }}
       >
         Capture export frame

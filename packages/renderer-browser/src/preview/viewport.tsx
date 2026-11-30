@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import type { ResolvedProject } from '@setcast/core';
 import type { FramePreview } from './frame-preview.ts';
 import type { Reference } from './reference.tsx';
+import { effectsQuery } from '../effect-selection.ts';
 
 export function PreviewViewport({
   project,
+  effects,
   session,
   reference,
   pinnedImage,
 }: {
   project: ResolvedProject;
+  effects: string[] | null;
   session: FramePreview;
   reference: Reference;
   pinnedImage: string | null;
@@ -26,7 +29,12 @@ export function PreviewViewport({
           transform: `translate(-50%, -50%) scale(${scale})`,
         }}
       >
-        <FrameIframe project={project} session={session} setLoadError={setLoadError} />
+        <FrameIframe
+          project={project}
+          effects={effects}
+          session={session}
+          setLoadError={setLoadError}
+        />
         {pinnedImage && (
           <img
             className="sp-reference-image"
@@ -36,7 +44,23 @@ export function PreviewViewport({
         )}
         <ReferenceLayer project={project} reference={reference} />
       </div>
-      {session.busy && !session.playing && !pinnedImage && (
+      <FrameStatus session={session} pinned={Boolean(pinnedImage)} loadError={loadError} />
+    </div>
+  );
+}
+
+function FrameStatus({
+  session,
+  pinned,
+  loadError,
+}: {
+  session: FramePreview;
+  pinned: boolean;
+  loadError: string | null;
+}) {
+  return (
+    <>
+      {session.busy && !session.playing && !pinned && (
         <div className="sp-preparing">Preparing frame {session.requested}</div>
       )}
       {(session.error || loadError) && (
@@ -44,7 +68,7 @@ export function PreviewViewport({
           {session.error || loadError}
         </p>
       )}
-    </div>
+    </>
   );
 }
 
@@ -93,18 +117,22 @@ function ReferenceLayer({
   );
 }
 
+/** The frame page reads the toggled effects from its own address. */
 function FrameIframe({
   project,
+  effects,
   session,
   setLoadError,
 }: {
   project: ResolvedProject;
+  effects: string[] | null;
   session: FramePreview;
   setLoadError: (error: string) => void;
 }) {
+  const query = effectsQuery(effects);
   return (
     <iframe
-      src="/frame.html"
+      src={query ? `/frame.html?${query}` : '/frame.html'}
       title="Preview frame"
       tabIndex={-1}
       onLoad={(event) => {

@@ -96,3 +96,10 @@ export const UploadIcon = () => (
     <path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
   </Icon>
 );
+
+export const EffectsIcon = () => (
+  <Icon>
+    <path d="M12 3.5v3m0 11v3M3.5 12h3m11 0h3M6 6l2.1 2.1m7.8 7.8L18 18M6 18l2.1-2.1m7.8-7.8L18 6" />
+    <circle cx="12" cy="12" r="2.2" />
+  </Icon>
+);

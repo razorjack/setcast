@@ -57,7 +57,7 @@ export class PreviewJobApi {
   }
   private async write(path: string, request: IncomingMessage, response: ServerResponse) {
     const body = await readBody(request);
-    if (path === '/exports') return json(response, this.jobs.enqueue(body));
+    if (path === '/exports') return json(response, await this.jobs.enqueue(body));
     const match = /^\/exports\/([a-f0-9-]{36})\/(cancel|resume)$/.exec(path);
     if (!match) {
       response.writeHead(404).end();

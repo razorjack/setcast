@@ -13,6 +13,7 @@ import {
 import { openAnalysis } from '../player/decode.ts';
 import { SceneBoundary } from '../player/scene.tsx';
 import { assetUrl } from '../player/url.ts';
+import { effectsParam, effectsQuery } from '../effect-selection.ts';
 import { FrameReadiness } from './readiness.ts';
 import type { FrameTimings } from './metrics.ts';
 import { ExportVideo } from './video.tsx';
@@ -76,7 +77,7 @@ export function mountExport(element: HTMLElement) {
 }
 
 async function initialize() {
-  const project: ResolvedProject = await (await fetch('/project.json')).json();
+  const project = await fetchProject();
   if (project.transparent) {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
@@ -84,6 +85,19 @@ async function initialize() {
   const timeline = new Timeline(project.mix);
   const analysis = await openAnalysis(assetUrl(project.audio), toSeconds(project.mix.duration));
   return { project, timeline, analysis };
+}
+
+/** The preview passes the effects toggled in it on to its frame page's address. */
+async function fetchProject(): Promise<ResolvedProject> {
+  const query = effectsQuery(effectsParam(new URLSearchParams(location.search)));
+  const response = await fetch(query ? `/project.json?${query}` : '/project.json');
+  if (response.ok) return response.json();
+  const failure = (await response.json().catch(() => null)) as {
+    message?: string;
+    hint?: string;
+  } | null;
+  const message = [failure?.message, failure?.hint].filter(Boolean).join('. ');
+  throw new Error(message || `The project did not load (HTTP ${response.status}).`);
 }
 
 function ExportFrame({ frame, readiness }: { frame: RenderFrame; readiness: FrameReadiness }) {

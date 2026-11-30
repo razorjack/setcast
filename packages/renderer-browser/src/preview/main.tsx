@@ -11,12 +11,19 @@ import { Inspector } from './inspector.tsx';
 import { PreviewViewport } from './viewport.tsx';
 import { PreviewTransport } from './transport.tsx';
 import { ReferenceControls, useReference, type Reference } from './reference.tsx';
+import {
+  PreviewEffects,
+  sameEffects,
+  usePreviewEffects,
+  type PreviewEffectSelection,
+} from './effects.tsx';
 
 export function mountPreview(element: HTMLElement) {
   createRoot(element).render(<Preview />);
 }
 function Preview() {
   const state = usePreviewRevision();
+  const effects = usePreviewEffects();
   const reference = useReference();
   const selection = useRef<PreviewSelection | null>(null);
   const position = useRef<number | null>(null);
@@ -40,10 +47,16 @@ function Preview() {
           {state.error} {state.project && 'Showing the last valid project.'}
         </div>
       )}
+      {effects.problem && (
+        <div className="sp-warning" role="alert">
+          {effects.problem}
+        </div>
+      )}
       {state.project ? (
         <Workspace
-          key={`${state.revision}:${attempt}`}
+          key={`${state.revision}:${attempt}:${effects.selection?.join(',') ?? ''}`}
           project={state.project}
+          effects={effects}
           reference={reference}
           position={position}
           preferences={preferences}
@@ -59,6 +72,7 @@ function Preview() {
 }
 interface WorkspaceOptions {
   project: ResolvedProject;
+  effects: PreviewEffectSelection;
   reference: Reference;
   position: RefObject<number | null>;
   preferences: RefObject<PreviewPreferences>;
@@ -68,6 +82,7 @@ interface WorkspaceOptions {
 }
 function useWorkspace({
   project,
+  effects,
   reference,
   position,
   preferences,
@@ -83,7 +98,10 @@ function useWorkspace({
   const [showExportFrame, setShowExportFrame] = useState(false);
   const captured = queue.state?.jobs.findLast(
     (job) =>
-      job.kind === 'reference' && job.revision === revision && job.first === session.requested,
+      job.kind === 'reference' &&
+      job.revision === revision &&
+      job.first === session.requested &&
+      sameEffects(job.effects, effects.selection),
   );
   const pinnedImage =
     showExportFrame && !session.playing && !invalid && captured?.status === 'complete'
@@ -91,6 +109,7 @@ function useWorkspace({
       : null;
   return {
     project,
+    effects,
     reference,
     range,
     count,
@@ -121,6 +140,7 @@ function Workspace(options: WorkspaceOptions) {
         </div>
         <PreviewViewport
           project={project}
+          effects={state.effects.selection}
           session={session}
           reference={reference}
           pinnedImage={pinnedImage}
@@ -135,6 +155,7 @@ function Workspace(options: WorkspaceOptions) {
 function WorkspaceInspector({ state }: { state: ReturnType<typeof useWorkspace> }) {
   const {
     project,
+    effects,
     reference,
     range,
     session,
@@ -149,15 +170,23 @@ function WorkspaceInspector({ state }: { state: ReturnType<typeof useWorkspace> 
     <aside className="sp-inspector" aria-label="Frame inspector">
       <MusicalNavigation project={project} frame={session.requested} seek={session.seek} />
       <PreviewRange range={range} frame={session.requested} seek={session.seek} />
+      <PreviewEffects effects={effects} configured={project.effects.map((config) => config.name)} />
       <ExportFrameControls
         queue={queue}
+        effects={effects.selection}
         revision={revision}
         frame={session.requested}
         invalid={invalid || session.playing}
         showing={showExportFrame}
         setShowing={setShowExportFrame}
       />
-      <PreviewExports revision={revision} range={range} invalid={invalid} queue={queue} />
+      <PreviewExports
+        revision={revision}
+        effects={effects.selection}
+        range={range}
+        invalid={invalid}
+        queue={queue}
+      />
       <Inspector session={session} />
       <ReferenceControls
         reference={reference}

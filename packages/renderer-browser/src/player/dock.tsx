@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { toSeconds, formatTime, type ResolvedProject } from '@setcast/core';
+import { effects, toSeconds, formatTime, type ResolvedProject } from '@setcast/core';
 import type { ThemeListing } from '../catalog.ts';
 import type { Transport } from '../transport.ts';
 import { ArtMenu } from './art.tsx';
@@ -8,6 +8,7 @@ import {
   ArtIcon,
   CheckIcon,
   DockIcon,
+  EffectsIcon,
   FullscreenIcon,
   KeyboardIcon,
   PauseIcon,
@@ -26,6 +27,7 @@ export interface DockProps {
   transport: Transport;
   volume: { level: number; set: (level: number) => void; toggleMute: () => void };
   themes: { listings: ThemeListing[]; loading: string | null; select: (name: string) => void };
+  effects: EffectToggles;
   credits: { value: Credits | null; set: (credits: Credits) => void };
   art: { art: Art; setArt: (art: Art) => void; choose: (file: File) => void };
   autoHide: { enabled: boolean; shown: boolean; toggle: () => void };
@@ -54,12 +56,17 @@ export function Dock(props: DockProps) {
           <CreditsSwitch {...props.credits} />
           <span className="sc-dock-divider" />
           <ThemeMenu current={project.theme} {...props.themes} />
+          <EffectsMenu {...props.effects} />
           <Menu id="sc-art-menu" label="Art" icon={<ArtIcon />} title="Change the art">
             <ArtMenu project={project} {...props.art} />
           </Menu>
           <Volume {...props.volume} />
           <SaveScene
-            selection={{ theme: project.theme, credits: props.credits.value }}
+            selection={{
+              theme: project.theme,
+              credits: props.credits.value,
+              effects: props.effects.selection ?? undefined,
+            }}
             art={props.art.art}
             report={props.report}
           />
@@ -201,6 +208,58 @@ function ThemeMenu({
       <ThemeDescriptions listings={listings} described={described ?? shown} />
     </Menu>
   );
+}
+
+interface EffectToggles {
+  /** The effects switched on, or switching on while `busy`. */
+  active: string[];
+  /** The viewer's selection, or null while the project's own applies. */
+  selection: string[] | null;
+  busy: boolean;
+  toggle: (name: string) => void;
+  reset: () => void;
+}
+
+function EffectsMenu({ active, selection, busy, toggle, reset }: EffectToggles) {
+  return (
+    <Menu
+      id="sc-effects-menu"
+      label={effectsLabel(active)}
+      icon={<EffectsIcon />}
+      title="Switch effects on and off"
+      busy={busy}
+    >
+      <div className="sc-effects">
+        {effects.names().map((name) => (
+          <button
+            key={name}
+            className="sc-theme"
+            role="menuitemcheckbox"
+            aria-checked={active.includes(name)}
+            onClick={() => toggle(name)}
+          >
+            <span className="sc-theme-name">{name}</span>
+            <span className="sc-theme-state">{active.includes(name) && <CheckIcon />}</span>
+          </button>
+        ))}
+      </div>
+      <p className="sc-effects-note">
+        {selection === null ? (
+          "The project's own effects."
+        ) : (
+          <button className="sc-button" onClick={reset}>
+            Use the project's effects
+          </button>
+        )}
+      </p>
+    </Menu>
+  );
+}
+
+function effectsLabel(active: string[]) {
+  if (active.length === 0) return 'No effects';
+  if (active.length === 1) return active[0]!;
+  return `${active.length} effects`;
 }
 
 /**

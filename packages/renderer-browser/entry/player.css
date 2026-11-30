@@ -465,6 +465,22 @@ body {
   visibility: visible;
 }
 
+.sc-effects {
+  display: grid;
+  gap: 2px;
+  width: 200px;
+}
+.sc-theme[aria-checked='true'] {
+  color: var(--ink);
+}
+.sc-effects-note {
+  margin: 6px 0 0;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
 .sc-art-menu {
   width: 340px;
   padding: 2px;

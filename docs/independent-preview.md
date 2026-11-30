@@ -54,6 +54,23 @@ The selection survives in-page reload/retry. Duration changes fit it within the 
 changes preserve its time boundaries to the nearest frame. A full page refresh resets the range.
 Export selected range submits these exact inclusive endpoints to the local export queue.
 
+## Effects
+
+The Effects section switches each built-in effect on and off for the previewed frame without
+writing to the project. It starts from the project's own effects, including its theme's
+default; an effect the project configures keeps its parameters, and any other turns on with its
+defaults. The address keeps the selection in `?effects=` (empty for none) once an effect is
+toggled, so a reload or a shared link shows it; Use the project's effects removes it. Unknown
+names in the address are reported and dropped.
+
+The server loads the project with the selection through the normal loader, once per revision,
+and the frame page requests it by the same parameter. A selection survives project edits: each
+revision resolves it again, so an effect the edited project reconfigures takes the new
+parameters, and one it removes stays on with its defaults until it is switched off. Export
+selected range and Capture export frame render the toggled effects, which the Exports section
+names; each job records them. A displayed export frame must match the frame, revision and
+effect selection.
+
 ## Reference comparison
 
 Choose a PNG, JPEG or WebP with the composition's exact dimensions, up to 32 MiB. The browser
@@ -102,7 +119,8 @@ and `setcast browser-install` to provision Chromium. Unsupported encoding settin
 
 The queue runs one job at a time, with at most four waiting jobs and twenty jobs per preview
 session. It shows stage progress, completed-frame reuse, errors, actual runtime details and a
-Download MP4 or PNG link. Jobs use the project revision selected when submitted. Valid project edits or
+Download MP4 or PNG link. Jobs use the project revision and effect selection current when
+submitted. Valid project edits or
 failed reloads cancel unfinished jobs; create a new job after fixing or changing the project.
 This prevents a queued old scene from exporting with newly replaced media.
 
@@ -120,8 +138,9 @@ files under the displayed directory. Remove unwanted completed job directories w
 
 The library `preview(project, options)` remains read-only unless the caller supplies
 `exports: {directory, settings?}`. `update(project, settings?)` publishes encoding-setting changes
-alongside a new project revision. Only the trusted caller chooses paths and settings. The HTTP
-API accepts bounded range/revision JSON, checks exact Origin plus a per-server token, and rejects
+alongside a new project revision. `loadWithEffects(names)` lets the preview resolve effect
+selections; without it, only the project's own effects are available. Only the trusted caller
+chooses paths and settings. The HTTP API accepts bounded range/revision/effects JSON, checks exact Origin plus a per-server token, and rejects
 cross-site requests. It offers no arbitrary file writes, shell arguments, scene saves or upload
 endpoint. Download routes resolve only completed job IDs within their reserved directories.
 

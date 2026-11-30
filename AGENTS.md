@@ -1103,8 +1103,13 @@ and session instructions clearly distinguished from current work. Do not duplica
   The player is bundled in memory on startup, using source exports in development and
   published exports in tarballs. There is no manual dev build or configuration watcher.
 - The player's adjustments never write to the project. `play()` takes a `ThemeCatalog`, and the
-  server resolves `/project.json?theme=<name>` on first request through the CLI's `loadProject`
-  (plus the whole-set read when the theme needs it) and caches the JSON. The project's own theme
+  server resolves `/project.json?theme=<name>&effects=<names>` on first request through the CLI's
+  `loadProject` (plus the whole-set read when the selection needs it) and caches the JSON.
+  Effect toggles resolve there, not as client overrides, because loading places effect routes
+  between the theme's and the project's and reads travel for haze. `LoadOptions.effects` keeps
+  configured parameters (`selectEffects`) and, like a theme override, drops recorded `scenes:`.
+  Without `effects=` the project's or theme's own selection applies. Preview resolves the same
+  parameter per revision through `loadWithEffects`, and its exports render the toggled effects. The project's own theme
   is listed first, so a `.css` theme stays selectable. Credits and art are client-side overrides
   of `ResolvedProject` (`overrides.ts`): `panel`/`tracklist` keep their timing and counts, and a
   chosen file replaces the project's and every play's background as a blob URL with `#<name>`

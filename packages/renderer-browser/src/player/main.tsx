@@ -10,19 +10,19 @@ import { useShortcuts } from './keyboard.ts';
 import { creditsOf, withArt, withCredits, type Credits } from './overrides.ts';
 import { usePlayback, type PlaybackSnapshot } from './playback.ts';
 import { Scene, SceneBoundary } from './scene.tsx';
-import { fetchProject, requestedTheme, useThemes } from './themes.ts';
+import { fetchProject, requestedEffects, requestedTheme, useThemes } from './themes.ts';
 import { useVolume } from './volume.ts';
 import type { Report } from './report.ts';
 
 export function mountPlayer(element: HTMLElement) {
   const root = createRoot(element);
   void loadInitialProject()
-    .then(({ project, notice }) => {
+    .then(({ project, effects, notice }) => {
       document.title = `${project.title || 'Setcast'} / Player`;
       if (project.mix === null) {
         root.render(<LivePlayer initial={project} startupNotice={notice} />);
       } else {
-        root.render(<Player initial={project} startupNotice={notice} />);
+        root.render(<Player initial={project} effects={effects} startupNotice={notice} />);
       }
     })
     .catch((error: unknown) => {
@@ -34,18 +34,24 @@ export function mountPlayer(element: HTMLElement) {
     });
 }
 
-/** The theme in the URL, or the project's own when the URL names none or one that fails. */
+/**
+ * The theme and effects in the URL, or the project's own when the URL names none or a selection
+ * that fails. Unknown effect names are dropped and reported.
+ */
 async function loadInitialProject() {
-  const requested = requestedTheme();
-  if (!requested) return { project: await fetchProject<SceneProject>(null), notice: null };
+  const theme = requestedTheme();
+  const { effects, problem } = requestedEffects();
+  if (!theme && effects === null)
+    return { project: await fetchProject<SceneProject>(null), effects, notice: problem };
   try {
-    return { project: await fetchProject<SceneProject>(requested), notice: null };
+    return { project: await fetchProject<SceneProject>(theme, effects), effects, notice: problem };
   } catch (error) {
     history.replaceState(null, '', location.pathname);
     const reason = errorMessage(error);
     return {
       project: await fetchProject<SceneProject>(null),
-      notice: `Cannot show ${requested}: ${reason}`,
+      effects: null,
+      notice: `Cannot show ${theme ?? 'the chosen effects'}: ${reason}`,
     };
   }
 }
@@ -59,13 +65,15 @@ interface Notice {
 
 function Player({
   initial,
+  effects,
   startupNotice,
 }: {
   initial: ResolvedProject;
+  effects: string[] | null;
   startupNotice: string | null;
 }) {
   const notices = useNotices(startupNotice);
-  const adjusted = useAdjustedProject(initial, notices.report);
+  const adjusted = useAdjustedProject(initial, effects, notices.report);
   const { audio, transport, snapshot } = usePlayback(adjusted.project);
   const dock = useRef<HTMLElement>(null);
   const dockHeight = useHeight(dock);
@@ -103,16 +111,22 @@ function Player({
   );
 }
 
-/** The project as the viewer adjusted it in the player: its theme, credits and art. */
-function useAdjustedProject(initial: ResolvedProject, report: Report) {
-  const themes = useThemes(initial, report);
+/** The project as the viewer adjusted it in the player: its theme, effects, credits and art. */
+function useAdjustedProject(initial: ResolvedProject, effects: string[] | null, report: Report) {
+  const themes = useThemes(initial, report, effects);
   const art = useArt(report);
   const [credits, setCredits] = useState<Credits | null>(null);
   const project = useMemo(
     () => withArt(withCredits(themes.project, credits), art.art),
     [themes.project, credits, art.art],
   );
-  return { project, themes, art, credits: { value: creditsOf(project), set: setCredits } };
+  return {
+    project,
+    themes,
+    effects: themes.effects,
+    art,
+    credits: { value: creditsOf(project), set: setCredits },
+  };
 }
 
 function useNotices(startup: string | null) {

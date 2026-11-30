@@ -44,7 +44,15 @@ afterEach(async () => {
 });
 async function fixture(settings: { codec?: 'h264' | 'prores-4444' } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'setcast-preview-jobs-'));
-  const state: PreviewRevision = { revision: 0, project: structuredClone(project), error: null };
+  const state: PreviewRevision = {
+    revision: 0,
+    project: structuredClone(project),
+    error: null,
+    resolve: async (effects) => {
+      if (effects === null) return state.project;
+      return { ...state.project, effects: effects.map((name) => ({ name, amount: 1 })) };
+    },
+  };
   const calls: { project: ResolvedProject; options: RenderOptions; finish: () => void }[] = [];
   const sessions: string[] = [];
   const stills: StillOptions[] = [];
@@ -93,7 +101,7 @@ async function fixture(settings: { codec?: 'h264' | 'prores-4444' } = {}) {
 test('ProRes preview jobs retain MOV and codec settings through the queue', async () => {
   const { queue, calls, state } = await fixture({ codec: 'prores-4444' });
   state.project.transparent = true;
-  const job = queue.enqueue({ revision: 0, first: 0, last: 2 });
+  const job = await queue.enqueue({ revision: 0, first: 0, last: 2 });
   expect(job.filename).toMatch(/\.mov$/);
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   expect(calls[0]!.options).toMatchObject({ codec: 'prores-4444', resume: true });
@@ -103,11 +111,23 @@ test('ProRes preview jobs retain MOV and codec settings through the queue', asyn
 });
 const request = { revision: 0, first: 32, last: 94 };
 
+test('jobs render the effects toggled in the preview and record them', async () => {
+  const { queue, calls } = await fixture();
+  const job = await queue.enqueue({ ...request, effects: ['vhs'] });
+  expect(job.effects).toEqual(['vhs']);
+  await vi.waitFor(() => expect(calls).toHaveLength(1));
+  expect(calls[0]!.project.effects.map((config) => config.name)).toEqual(['vhs']);
+  await expect(queue.enqueue({ ...request, effects: 'vhs' })).rejects.toThrow('optional effects');
+  calls[0]!.finish();
+  const own = await queue.enqueue(request);
+  expect(own.effects).toBeNull();
+});
+
 test('reference jobs capture one exact PNG frame with runtime identity through the serial queue', async () => {
   const { queue, stills, calls } = await fixture();
-  expect(() => queue.enqueue({ ...request, kind: 'reference' })).toThrow('one frame');
-  expect(() => queue.enqueue({ ...request, kind: 'unknown' })).toThrow('optional kind');
-  const job = queue.enqueue({ ...request, kind: 'reference', last: 32 });
+  await expect(queue.enqueue({ ...request, kind: 'reference' })).rejects.toThrow('one frame');
+  await expect(queue.enqueue({ ...request, kind: 'unknown' })).rejects.toThrow('optional kind');
+  const job = await queue.enqueue({ ...request, kind: 'reference', last: 32 });
   await vi.waitFor(() => expect(queue.list()[0]!.status).toBe('complete'));
   expect(calls).toHaveLength(0);
   expect(stills).toHaveLength(1);
@@ -123,8 +143,8 @@ test('reference jobs capture one exact PNG frame with runtime identity through t
 
 test('serial jobs freeze inputs, preserve the partial final frame and share a render session', async () => {
   const { queue, calls, sessions, state } = await fixture();
-  const first = queue.enqueue(request);
-  queue.enqueue({ ...request, first: 60 });
+  const first = await queue.enqueue(request);
+  await queue.enqueue({ ...request, first: 60 });
   state.project.title = 'Modified caller object';
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   expect(calls[0]!.project.title).toBe('Queue');
@@ -143,7 +163,7 @@ test('serial jobs freeze inputs, preserve the partial final frame and share a re
 
 test('cancellation settles before resume and reuses the same destination', async () => {
   const { queue, calls } = await fixture();
-  const job = queue.enqueue(request);
+  const job = await queue.enqueue(request);
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   queue.cancel(job.id);
   expect(() => queue.resume(job.id)).toThrow('Only cancelled or failed');
@@ -159,8 +179,8 @@ test('cancellation settles before resume and reuses the same destination', async
 
 test('revision invalidation stops queued jobs and shutdown waits for active cleanup', async () => {
   const { queue, calls, state, sessions } = await fixture();
-  const first = queue.enqueue(request);
-  queue.enqueue(request);
+  const first = await queue.enqueue(request);
+  await queue.enqueue(request);
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   queue.invalidate('Project changed');
   state.revision++;
@@ -184,14 +204,14 @@ test('rejects unsafe payloads, stale revisions, invalid ranges and queue overflo
     { ...request, first: 32.5 },
     { ...request, first: 93, last: 32 },
   ])
-    expect(() => queue.enqueue(body)).toThrow();
+    await expect(queue.enqueue(body)).rejects.toThrow();
   expect(calls).toHaveLength(0);
   state.error = 'Bad YAML';
-  expect(() => queue.enqueue(request)).toThrow('invalid edits');
+  await expect(queue.enqueue(request)).rejects.toThrow('invalid edits');
   state.error = null;
-  const first = queue.enqueue(request);
-  for (let index = 0; index < 4; index++) queue.enqueue(request);
-  expect(() => queue.enqueue(request)).toThrow('Four exports are waiting');
+  const first = await queue.enqueue(request);
+  for (let index = 0; index < 4; index++) await queue.enqueue(request);
+  await expect(queue.enqueue(request)).rejects.toThrow('Four exports are waiting');
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   queue.cancel(first.id);
   state.revision++;

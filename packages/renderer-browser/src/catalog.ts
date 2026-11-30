@@ -9,7 +9,11 @@ export interface ThemeChoice {
 /** The themes the player offers, and how to resolve the project with one of them. */
 export interface ThemeCatalog {
   choices: ThemeChoice[];
-  load: (name: string) => Promise<SceneProject>;
+  /**
+   * The project with the theme `name`, or with the theme it was loaded with when absent. `effects`
+   * names the effects to apply instead of the project's selection.
+   */
+  load: (name?: string, effects?: readonly string[]) => Promise<SceneProject>;
 }
 
 export interface ThemeListing extends ThemeChoice {
@@ -23,8 +27,11 @@ export interface ThemeListing extends ThemeChoice {
  */
 export interface ProjectCatalog {
   listings: ThemeListing[];
-  /** The serialized project with `theme`; throws a `SetcastError` for an unlisted theme. */
-  load: (theme: string) => Promise<Buffer>;
+  /**
+   * The serialized project with `theme` and, unless null, the named effects in place of its
+   * selection; throws a `SetcastError` for an unlisted theme.
+   */
+  load: (theme: string, effects?: readonly string[] | null) => Promise<Buffer>;
   /** The theme the project was loaded with. */
   theme: string;
 }
@@ -36,23 +43,33 @@ export function projectCatalog(project: SceneProject, catalog?: ThemeCatalog): P
     { name: project.theme, description: own?.description, project: true },
     ...others.map((choice) => ({ ...choice, project: false })),
   ];
-  const projects = new Map([[project.theme, Promise.resolve(serialize(project))]]);
+  const projects = new Map([
+    [selectionKey(project.theme, null), Promise.resolve(serialize(project))],
+  ]);
 
-  const load = (theme: string): Promise<Buffer> => {
-    const loaded = projects.get(theme);
+  const load = (theme: string, effects: readonly string[] | null = null): Promise<Buffer> => {
+    const key = selectionKey(theme, effects);
+    const loaded = projects.get(key);
     if (loaded) return loaded;
-    if (!catalog || !listings.some((listing) => listing.name === theme)) {
+    if (!listings.some((listing) => listing.name === theme)) {
       throw new SetcastError(
         `Unknown theme "${theme}"`,
         `Choose one of: ${listings.map((listing) => listing.name).join(', ')}.`,
       );
     }
-    const loading = catalog.load(theme).then((next) => {
+    if (!catalog) {
+      throw new SetcastError(
+        'This server shows the project only as loaded.',
+        'Open the project with setcast play to try other effects.',
+      );
+    }
+    const name = theme === project.theme ? undefined : theme;
+    const loading = catalog.load(name, effects ?? undefined).then((next) => {
       assertPluginSet(projectPlugins(project), projectPlugins(next));
       return serialize(next);
     });
-    projects.set(theme, loading);
-    loading.catch(() => projects.delete(theme));
+    projects.set(key, loading);
+    loading.catch(() => projects.delete(key));
     return loading;
   };
 
@@ -60,3 +77,6 @@ export function projectCatalog(project: SceneProject, catalog?: ThemeCatalog): P
 }
 
 const serialize = (project: SceneProject) => Buffer.from(JSON.stringify(project));
+
+const selectionKey = (theme: string, effects: readonly string[] | null) =>
+  JSON.stringify([theme, effects]);

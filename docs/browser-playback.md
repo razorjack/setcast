@@ -97,10 +97,22 @@ node packages/cli/bin/setcast.js play path/to/project --theme darkroom --port 32
 From an installed CLI, use `setcast play path/to/project`. Open the printed URL in current
 Chrome. The dock has play/pause, a chapter scrubber with the mix's drops, volume and full
 screen. It also switches among the built-in themes, credits with panels, the tracklist or both,
-and replaces the art with a chosen or dropped image or video for the whole set. None of these
-write to the source configuration. **Save scene** writes a separate `saved-scene-*` project
-with the selected theme, credits, artwork and copied media. Open that directory with `setcast
-play` or `setcast render`. Source files remain unchanged. `H` hides the dock, which then returns while the pointer touches the
+switches effects on and off, and replaces the art with a chosen or dropped image or video for
+the whole set. None of these write to the source configuration. **Save scene** writes a separate
+`saved-scene-*` project with the selected theme, effects, credits, artwork and copied media. Open
+that directory with `setcast play` or `setcast render`. Source files remain unchanged.
+
+The Effects menu lists every built-in effect. It starts from the effects the project applies,
+including its theme's default. An effect the project configures keeps its parameters when it is
+switched off and on again; any other effect turns on with its defaults. The server resolves each
+theme and effect selection through the normal project loader, so effect reactions keep their
+place between the theme's routes and the project's, and haze gets the whole-set travel. The
+address keeps the selection as `?effects=vhs,grain` (`?effects=` for none) once an effect is
+toggled; until then it has no parameter, and a theme switch applies that theme's default. With
+a selection, a theme switch keeps it. Use the project's effects removes the parameter. Unknown
+names in the address are reported and dropped, and playback continues with the others. A
+selection, like a theme choice, replaces a recorded `scenes:` sequence with the project's own
+appearance. `H` hides the dock, which then returns while the pointer touches the
 bottom edge, and `?` lists every shortcut.
 Restart the command after editing the project. Ctrl+C closes the server.
 

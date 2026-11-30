@@ -37,8 +37,12 @@ export async function run(argv: string[]): Promise<void> {
   loaded.warnings.forEach((warning) => log.warn(warning));
   const catalog: ThemeCatalog = {
     choices: Object.values(themes).map(({ name, description }) => ({ name, description })),
-    load: async (theme) => {
-      const next = await loadLiveProject(loaded.dir, { themes, theme });
+    load: async (theme, effects) => {
+      const next = await loadLiveProject(loaded.dir, {
+        themes,
+        theme: theme ?? values.theme,
+        effects,
+      });
       return next.project;
     },
   };

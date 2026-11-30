@@ -23,6 +23,11 @@ theme's list wholesale. Darkroom is the only built-in theme with a default, `gra
 same key, and effects belong to a scene's appearance: recorded `scenes:`, saved scenes, live pads
 and journal snapshots carry them like the theme. `setcast schema effect` prints the input schema.
 
+`setcast play` and the browser preview switch effects on and off while you watch, without writing
+to `setcast.yaml` (see [browser playback](browser-playback.md) and
+[independent preview](independent-preview.md)). An effect the project configures keeps its
+parameters; any other turns on with the defaults below.
+
 ## Strength and reactions
 
 An effect's strength on a frame is `amount` times the modulation target `fx-<name>`, clamped to

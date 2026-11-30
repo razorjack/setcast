@@ -2,13 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import type { ResolvedProject, SceneProject } from '@setcast/core';
 import type { ThemeListing } from '../catalog.ts';
 import { errorMessage } from '@setcast/core';
+import {
+  effectsParam,
+  effectsQuery,
+  knownEffects,
+  toggledEffects,
+  withEffectsParam,
+} from '../effect-selection.ts';
 import type { Report } from './report.ts';
 
 export async function fetchProject<Project extends SceneProject = ResolvedProject>(
   theme: string | null,
+  effects: readonly string[] | null = null,
 ): Promise<Project> {
-  const query = theme ? `?theme=${encodeURIComponent(theme)}` : '';
-  const response = await fetch(`/project.json${query}`);
+  const params = [theme ? `theme=${encodeURIComponent(theme)}` : '', effectsQuery(effects)];
+  const query = params.filter(Boolean).join('&');
+  const response = await fetch(query ? `/project.json?${query}` : '/project.json');
   if (response.ok) return (await response.json()) as Project;
   const failure = (await response.json().catch(() => null)) as {
     message?: string;
@@ -19,36 +28,24 @@ export async function fetchProject<Project extends SceneProject = ResolvedProjec
   throw new Error([failure.message, failure.hint].filter(Boolean).join('. '));
 }
 
-/** The project with the selected theme. The URL keeps the choice, so a reload shows it again. */
-export function useThemes<Project extends SceneProject>(initial: Project, report: Report) {
-  const [project, setProject] = useState(initial);
-  const [listings, setListings] = useState<ThemeListing[]>([]);
-  const [loading, setLoading] = useState<string | null>(null);
-  const latest = useRef(0);
-
-  useEffect(() => {
-    void fetch('/themes.json')
-      .then((response) => response.json() as Promise<ThemeListing[]>)
-      .then(setListings, () => report('Cannot list the themes. Restart Setcast to switch.'));
-  }, [report]);
+/**
+ * The project with the selected theme and effects. The URL keeps both, so a reload shows them
+ * again; `effects` is null until the viewer toggles one, so the project's own selection, or the
+ * theme's default, applies.
+ */
+export function useThemes<Project extends SceneProject>(
+  initial: Project,
+  report: Report,
+  initialEffects: string[] | null = null,
+) {
+  const listings = useThemeListings(report);
+  const { state, request, adopt } = useSelection(initial, initialEffects, report, listings);
+  const { project, loading, pending } = state;
 
   const select = (theme: string) => {
     if (theme === project.theme && !loading) return;
-    const request = ++latest.current;
-    setLoading(theme);
-    fetchProject<Project>(theme).then(
-      (themed) => {
-        if (request !== latest.current) return;
-        setProject(themed);
-        setLoading(null);
-        rememberTheme(themed.theme, listings);
-      },
-      (error: unknown) => {
-        if (request !== latest.current) return;
-        setLoading(null);
-        report(`Cannot switch to ${theme}: ${errorMessage(error)}`);
-      },
-    );
+    const effects = pending ? pending.names : state.effects;
+    request(theme, effects, { loading: theme }, `Cannot switch to ${theme}`);
   };
 
   /** Selects the theme `offset` places away in the list and returns its name. */
@@ -61,22 +58,114 @@ export function useThemes<Project extends SceneProject>(initial: Project, report
     return theme;
   };
 
-  const adopt = (next: Project) => {
-    latest.current++;
-    setLoading(null);
-    setProject(next);
+  /** Applies `names`, or the project's own selection when null. */
+  const selectEffects = (names: string[] | null) =>
+    request(loading ?? project.theme, names, { pending: { names } }, 'Cannot change the effects');
+
+  return {
+    project,
+    listings,
+    loading,
+    select,
+    step,
+    adopt,
+    effects: effectToggles(project, state.effects, pending, selectEffects),
   };
-  return { project, listings, loading, select, step, adopt };
+}
+
+interface SelectionState<Project> {
+  project: Project;
+  /** The viewer's effect selection, or null while the project's own applies. */
+  effects: string[] | null;
+  /** The theme being loaded. */
+  loading: string | null;
+  /** The effect selection being loaded. */
+  pending: { names: string[] | null } | null;
+}
+
+/** Loads one selection at a time; a later request replaces one still loading. */
+function useSelection<Project extends SceneProject>(
+  initial: Project,
+  initialEffects: string[] | null,
+  report: Report,
+  listings: ThemeListing[],
+) {
+  const [state, setState] = useState<SelectionState<Project>>({
+    project: initial,
+    effects: initialEffects,
+    loading: null,
+    pending: null,
+  });
+  const latest = useRef(0);
+
+  const request = (
+    theme: string,
+    effects: string[] | null,
+    change: Partial<Pick<SelectionState<Project>, 'loading' | 'pending'>>,
+    failure: string,
+  ) => {
+    const id = ++latest.current;
+    setState((current) => ({ ...current, ...change }));
+    fetchProject<Project>(theme, effects).then(
+      (project) => {
+        if (id !== latest.current) return;
+        setState({ project, effects, loading: null, pending: null });
+        rememberSelection(project.theme, effects, listings);
+      },
+      (error: unknown) => {
+        if (id !== latest.current) return;
+        setState((current) => ({ ...current, loading: null, pending: null }));
+        report(`${failure}: ${errorMessage(error)}`);
+      },
+    );
+  };
+
+  const adopt = (project: Project) => {
+    latest.current++;
+    setState((current) => ({ ...current, project, loading: null, pending: null }));
+  };
+  return { state, request, adopt };
+}
+
+function useThemeListings(report: Report) {
+  const [listings, setListings] = useState<ThemeListing[]>([]);
+  useEffect(() => {
+    void fetch('/themes.json')
+      .then((response) => response.json() as Promise<ThemeListing[]>)
+      .then(setListings, () => report('Cannot list the themes. Restart Setcast to switch.'));
+  }, [report]);
+  return listings;
+}
+
+/** The effects menu's state; a pending selection shows before the project with it arrives. */
+function effectToggles(
+  project: SceneProject,
+  selection: string[] | null,
+  pending: { names: string[] | null } | null,
+  apply: (names: string[] | null) => void,
+) {
+  const active = pending?.names ?? project.effects.map((config) => config.name);
+  const toggle = (name: string) => apply(toggledEffects(active, name));
+  return { active, selection, busy: pending !== null, toggle, reset: () => apply(null) };
 }
 
 export type ThemeSelection<Project extends SceneProject> = ReturnType<typeof useThemes<Project>>;
 
 export const requestedTheme = () => new URLSearchParams(location.search).get('theme');
 
-function rememberTheme(theme: string, listings: ThemeListing[]) {
+/** The effects in the URL. Unknown names leave the URL and come back as a problem to report. */
+export function requestedEffects() {
+  const requested = effectsParam(new URLSearchParams(location.search));
+  if (requested === null) return { effects: null, problem: null };
+  const { known, problem } = knownEffects(requested);
+  if (problem) history.replaceState(null, '', withEffectsParam(new URL(location.href), known));
+  return { effects: known, problem };
+}
+
+function rememberSelection(theme: string, effects: string[] | null, listings: ThemeListing[]) {
   const url = new URL(location.href);
   const own = listings.find((listing) => listing.project)?.name;
   if (theme === own) url.searchParams.delete('theme');
   else url.searchParams.set('theme', theme);
-  history.replaceState(null, '', url);
+  history.replaceState(null, '', withEffectsParam(url, effects));
 }

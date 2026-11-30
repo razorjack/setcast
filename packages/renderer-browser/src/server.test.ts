@@ -68,9 +68,9 @@ test('player serves project, bundles and seekable assets, then releases its port
 });
 
 test('player resolves each offered theme once, lists the project theme first and reports failures', async () => {
-  const load = vi.fn(async (theme: string) => {
+  const load = vi.fn(async (theme?: string, _effects?: readonly string[]) => {
     if (theme === 'broken') throw new SetcastError('Theme CSS is missing', 'Reinstall the theme.');
-    return { ...project, theme };
+    return { ...project, theme: theme ?? project.theme };
   });
   const choices = [{ name: 'pirate', description: 'Paper' }, { name: 'broken' }, { name: 'test' }];
   const server = await play(project, { projectDir: '.', port: 0, themes: { choices, load } });
@@ -101,6 +101,13 @@ test('player resolves each offered theme once, lists the project theme first and
     });
     await fetch(server.url + '/project.json?theme=broken');
     expect(load).toHaveBeenCalledTimes(3);
+
+    for (let request = 0; request < 2; request++)
+      await fetch(server.url + '/project.json?theme=pirate&effects=vhs,grain');
+    await fetch(server.url + '/project.json?effects=');
+    expect(load).toHaveBeenCalledTimes(5);
+    expect(load).toHaveBeenNthCalledWith(4, 'pirate', ['vhs', 'grain']);
+    expect(load).toHaveBeenNthCalledWith(5, undefined, []);
   } finally {
     await server.close();
   }

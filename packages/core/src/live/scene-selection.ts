@@ -14,6 +14,12 @@ export const SceneSelectionSchema = z.strictObject(
     theme: z
       .string({ error: 'selection.theme must name a theme offered by the player.' })
       .min(1, { error: 'selection.theme is empty. Choose a theme offered by the player.' }),
+    /** The effects switched on in the player; absent keeps the project's selection. */
+    effects: z
+      .array(z.string({ error: 'selection.effects must list effect names.' }), {
+        error: 'selection.effects must be a list of effect names.',
+      })
+      .optional(),
     credits: z
       .enum(['panels', 'tracklist', 'both'], {
         error: 'selection.credits must be panels, tracklist, both or null.',

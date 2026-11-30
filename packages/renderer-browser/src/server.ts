@@ -6,6 +6,7 @@ import { errorMessage, SetcastError, type SceneProject } from '@setcast/core';
 import { bundlePlayer } from './bundle.ts';
 import { mediaType, projectAsset, serveAsset } from './assets.ts';
 import { projectCatalog, type ProjectCatalog, type ThemeCatalog } from './catalog.ts';
+import { effectsParam } from './effect-selection.ts';
 import { savedScene, savedScenes } from './scenes.ts';
 import type { PreviewJobApi } from './preview/jobs-http.ts';
 import type { PreviewRevision } from './preview/server.ts';
@@ -185,8 +186,12 @@ const READ_ROUTES: Record<string, ReadRoute> = {
   '/themes.json': (site, _url, request, response) =>
     sendJson(request, response, site.catalog.listings),
   '/project.json': (site, url, request, response) => {
-    if (site.preview) return sendJson(request, response, site.preview.project);
-    return sendProject(site.catalog, url.searchParams.get('theme'), request, response);
+    const effects = effectsParam(url.searchParams);
+    if (site.preview) return sendResolved(() => site.preview!.resolve(effects), request, response);
+    const theme = url.searchParams.get('theme') ?? site.catalog.theme;
+    return sendResolved(() => site.catalog.load(theme, effects), request, response, {
+      unknown: !site.catalog.listings.some((listing) => listing.name === theme),
+    });
   },
   '/preview.json': (site, url, request, response) => {
     if (!site.preview) return sendFile(site, url.pathname, request, response);
@@ -246,25 +251,25 @@ function sendJson(request: IncomingMessage, response: ServerResponse, body: unkn
   send(request, response, Buffer.from(JSON.stringify(body)), 'application/json');
 }
 
-/** Theme failures reach the player as `{ message, hint }`, which it shows next to the picker. */
-async function sendProject(
-  catalog: ProjectCatalog,
-  theme: string | null,
+/** Failures reach the player and preview as `{ message, hint }`, which they show as a notice. */
+async function sendResolved(
+  resolve: () => Promise<Buffer | object>,
   request: IncomingMessage,
   response: ServerResponse,
+  { unknown = false } = {},
 ) {
-  let project: Buffer;
+  let project: Buffer | object;
   try {
-    project = await catalog.load(theme ?? catalog.theme);
+    project = await resolve();
   } catch (error) {
-    const unknown = !catalog.listings.some((listing) => listing.name === theme);
     const hint = error instanceof SetcastError ? error.hint : undefined;
     response
       .writeHead(unknown ? 404 : 500, { 'Content-Type': 'application/json' })
       .end(JSON.stringify({ message: errorMessage(error), hint }));
     return;
   }
-  send(request, response, project, 'application/json');
+  if (Buffer.isBuffer(project)) send(request, response, project, 'application/json');
+  else sendJson(request, response, project);
 }
 
 async function sendScenes(
