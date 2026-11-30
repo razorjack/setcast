@@ -55,6 +55,12 @@ const names = [
   'renderer-browser',
   'cli',
 ];
+const pluginPackages = [
+  'scripts/fixtures/setcast-viz-fixture',
+  'scripts/fixtures/setcast-fx-fixture',
+  'examples/setcast-fx-leak',
+];
+
 const pnpmBin = await packageBin('pnpm', 'pnpm');
 const vpBin = await packageBin('vite-plus', 'vp');
 const temporary = await mkdtemp(join(tmpdir(), 'setcast-packages-'));
@@ -193,11 +199,12 @@ async function command(file: string, args: string[], cwd = root) {
 }
 
 async function buildAndPack(): Promise<void> {
-  await command(
-    process.execPath,
-    [pnpmBin, 'pack', '--pack-destination', temporary],
-    join(root, 'scripts/fixtures/setcast-viz-fixture'),
-  );
+  for (const directory of pluginPackages)
+    await command(
+      process.execPath,
+      [pnpmBin, 'pack', '--pack-destination', temporary],
+      join(root, directory),
+    );
   await Promise.all(
     names.map((name) => command(process.execPath, [vpBin, 'pack'], join(root, 'packages', name))),
   );
@@ -227,6 +234,8 @@ async function installPackages(): Promise<void> {
   const dependencies = {
     '@setcast/cli': overrides['@setcast/cli'],
     'setcast-viz-fixture': pathToFileURL(join(temporary, 'setcast-viz-fixture-1.0.0.tgz')).href,
+    'setcast-fx-fixture': pathToFileURL(join(temporary, 'setcast-fx-fixture-1.0.0.tgz')).href,
+    'setcast-fx-leak': pathToFileURL(join(temporary, 'setcast-fx-leak-0.1.0.tgz')).href,
     ...(!values.browser
       ? { '@setcast/renderer-remotion': overrides['@setcast/renderer-remotion'] }
       : {}),
@@ -713,5 +722,5 @@ async function exercisePlugin(cli: string, project: string) {
     temporary,
   );
   console.log(plugin.stdout.trim());
-  report.completed.push('installed external visualizer workflows');
+  report.completed.push('installed external visualizer and effect workflows');
 }

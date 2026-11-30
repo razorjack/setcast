@@ -21,12 +21,12 @@ await mkdir(projectDir);
 const audio = `master${extname(original.project.audio)}`;
 await copyFile(join(source, original.project.audio), join(projectDir, audio));
 await writeFile(join(projectDir, 'theme.css'), '.setcast { background: #111; color: white; }');
-await writeFile(
-  join(projectDir, 'marker.svg'),
-  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path fill="#00f" d="M0 0h32v32H0z"/></svg>',
-);
+const square = (color) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path fill="${color}" d="M0 0h32v32H0z"/></svg>`;
+await writeFile(join(projectDir, 'marker.svg'), square('#00f'));
+await writeFile(join(projectDir, 'flare.svg'), square('#f0f'));
 const appearance =
-  'theme: ./theme.css\nplugins: [setcast-viz-fixture]\nvisualizer: { name: fixture-marker, label: Installed, image: marker.svg }\n';
+  'theme: ./theme.css\nplugins: [setcast-viz-fixture, setcast-fx-fixture]\nvisualizer: { name: fixture-marker, label: Installed, image: marker.svg }\neffects: { name: fixture-wash, image: flare.svg }\n';
 const config = `${appearance}audio: ${audio}\nplays: [{at: 0, title: Plugin test}]\npanel: false\noutput: { width: 320, height: 180, fps: 30, chunkSeconds: 1 }\n`;
 await writeFile(join(projectDir, 'setcast.yaml'), config);
 await writeFile(
@@ -37,6 +37,9 @@ const command = (...args) => execFileSync(process.execPath, [cli, ...args], { en
 assert.equal(JSON.parse(command('validate', projectDir, '--json')).valid, true);
 assert.equal(JSON.parse(command('validate', projectDir, '--live', '--json')).valid, true);
 assert(command('schema', 'visualizer', '--project', projectDir).includes('fixture-marker'));
+for (const kind of ['project', 'live', 'effect'])
+  assert(command('schema', kind, '--project', projectDir).includes('fixture-wash'));
+assert(!command('schema', 'effect').includes('fixture-wash'));
 const load = () =>
   loadProject(projectDir, { themes, probeDuration: (audio, root) => probeAudio({ audio }, root) });
 const { project } = await load();
@@ -45,6 +48,7 @@ const cached = join(projectDir, 'cache');
 const output = join(projectDir, 'browser.mp4');
 await render(project, { ...settings, out: output, cache: { directory: cached } });
 assertMarker(output);
+assertEffect(output);
 let repeatedFrames = 0;
 const repeated = join(projectDir, 'repeated.mp4');
 await render(project, {
@@ -60,20 +64,38 @@ assert.equal(repeatedFrames, 0, 'Unchanged plugin export did not reuse capture')
 assert.equal(decodedHash(output), decodedHash(repeated));
 await render(project, { ...settings, out: join(projectDir, 'resumed.mp4'), resume: true });
 assertMarker(join(projectDir, 'resumed.mp4'));
+assertEffect(join(projectDir, 'resumed.mp4'));
 const parallel = join(projectDir, 'parallel.mp4');
 await render(project, { ...settings, concurrency: 2, out: parallel });
 assert.equal(decodedHash(output), decodedHash(parallel));
 const portrait = join(projectDir, 'portrait.png');
 await still({ ...project, width: 180, height: 320 }, { projectDir, at: 0, out: portrait });
 assertMarker(portrait, 180);
+const effectOnly = {
+  ...project,
+  plugins: project.plugins.filter((plugin) => plugin.kind === 'effect'),
+  visualizers: [],
+};
 await withRenderSession(async () => {
   await still(
-    { ...project, plugins: undefined, visualizers: [] },
+    { ...project, plugins: undefined, visualizers: [], effects: [], modulation: [] },
     { projectDir, at: 0, out: join(projectDir, 'plain.png') },
   );
+  await still(effectOnly, { projectDir, at: 0, out: join(projectDir, 'effect.png') });
   await still(project, { projectDir, at: 0, out: join(projectDir, 'plugin.png') });
 });
 assertMarker(join(projectDir, 'plugin.png'));
+assertEffect(join(projectDir, 'plugin.png'));
+assertEffect(join(projectDir, 'effect.png'));
+assert(!hasEffect(join(projectDir, 'plain.png')), 'Effect drawn without its package');
+await writeFile(
+  join(projectDir, 'setcast.yaml'),
+  `${config}modulation: [{ source: rms, target: fx-fixture-wash-level, range: [0, 0] }]\n`,
+);
+const rerouted = join(projectDir, 'rerouted.png');
+await still((await load()).project, { projectDir, at: 0, out: rerouted });
+assertEffect(rerouted, 'rerouted');
+await writeFile(join(projectDir, 'setcast.yaml'), config);
 
 const browser = await chromium.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
@@ -88,11 +110,12 @@ try {
     art: 'project',
   });
   const restored = await loadLiveProject(join(projectDir, saved.directory));
-  assert.equal(restored.project.plugins[0].package, 'setcast-viz-fixture');
-  assert(
-    (await readFile(join(projectDir, saved.directory, restored.project.visualizers[0].image)))
-      .length > 0,
+  assert.deepEqual(
+    restored.project.plugins.map((plugin) => plugin.package),
+    ['setcast-viz-fixture', 'setcast-fx-fixture'],
   );
+  for (const media of [restored.project.visualizers[0].image, restored.project.effects[0].image])
+    assert((await readFile(join(projectDir, saved.directory, media))).length > 0);
   await writeFile(
     join(projectDir, 'setcast.yaml'),
     `${config}scenes: [{at: 0, preset: ${saved.directory}}]\n`,
@@ -104,6 +127,8 @@ try {
     cache: { directory: cached },
   });
   assertMarker(join(projectDir, 'scene.mp4'));
+  assertEffect(join(projectDir, 'scene.mp4'));
+  await checkLeak();
 } finally {
   await browser.close();
 }
@@ -112,11 +137,51 @@ if (compatibility === 'true') {
   const out = join(projectDir, 'remotion.mp4');
   await remotion.render(project, { ...settings, out, gl: 'swangle' });
   assertMarker(out);
+  assertEffect(out);
   console.log('  installed plugin: optional Remotion export pixels pass');
 }
 console.log(
-  '  installed plugin: schema, validation, browser export, cache/resume, mixed session bundles, preview, recorded/live player, saved scenes pass',
+  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak pass',
 );
+
+function firstFrame(file) {
+  return execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-frames:v',
+    '1',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    '-',
+  ]);
+}
+
+/** The fixture effect's layer square, its asset and the square its filter floods. */
+function effectPixels(file) {
+  const pixels = firstFrame(file);
+  const at = (x) => [...pixels.subarray((32 * 320 + x) * 3, (32 * 320 + x) * 3 + 3)];
+  return { layer: at(216), asset: at(256), flood: at(296) };
+}
+
+function near([red, green, blue], [r, g, b]) {
+  return Math.abs(red - r) < 30 && Math.abs(green - g) < 30 && Math.abs(blue - b) < 30;
+}
+
+function hasEffect(file) {
+  return near(effectPixels(file).flood, [0, 255, 255]);
+}
+
+function assertEffect(file, state = 'default') {
+  const { layer, asset, flood } = effectPixels(file);
+  const ink = state === 'default' ? [255, 0, 0] : [255, 255, 0];
+  assert(near(layer, ink), `Effect layer is not ${state} in ${file}: ${layer}`);
+  assert(near(asset, [255, 0, 255]), `Effect asset absent in ${file}: ${asset}`);
+  assert(near(flood, [0, 255, 255]), `Effect filter absent in ${file}: ${flood}`);
+}
 
 function assertMarker(file, width = 320) {
   const pixels = execFileSync('ffmpeg', [
@@ -162,6 +227,10 @@ async function checkPreview(browser, project) {
     await page.waitForFunction(() => Boolean(window.setcastExport));
     await page.evaluate(() => window.setcastExport.frame(5));
     assert.equal(await page.locator('[data-plugin-fixture]').getAttribute('data-frame'), '5');
+    assert.equal(
+      await page.locator('[data-effect-fixture]').getAttribute('data-effect-fixture'),
+      'default',
+    );
     await page.evaluate(() => window.setcastExport.frame(0));
     assert.equal(await page.locator('[data-plugin-fixture]').getAttribute('data-frame'), '0');
     assert.deepEqual(errors, []);
@@ -172,7 +241,19 @@ async function checkPreview(browser, project) {
 }
 
 async function checkPlayer(browser, project) {
-  const server = await play(project, { projectDir, port: 0 });
+  const catalog = {
+    choices: [],
+    load: async (_theme, effects) =>
+      (
+        await loadProject(projectDir, {
+          themes,
+          effects,
+          probeDuration: (audio, root) => probeAudio({ audio }, root),
+        })
+      ).project,
+  };
+  const themesOption = project.mix ? { themes: catalog } : {};
+  const server = await play(project, { projectDir, port: 0, ...themesOption });
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -194,9 +275,72 @@ async function checkPlayer(browser, project) {
         .evaluate((image) => image.complete && image.naturalWidth > 0),
       true,
     );
+    await page.locator('[data-effect-fixture="default"] img').waitFor();
+    if (project.mix) await checkEffectToggle(page, server.url);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
     await server.close();
   }
+}
+
+/** The player lists the package effect, switches it off and back on, and keeps it in the URL. */
+async function checkEffectToggle(page, url) {
+  await page.getByRole('button', { name: /^Switch effects on and off/ }).click();
+  const item = page.getByRole('menuitemcheckbox', { name: 'fixture-wash' });
+  await item.click();
+  await page.locator('[data-effect-fixture]').waitFor({ state: 'detached' });
+  assert.equal(new URL(page.url()).searchParams.get('effects'), '');
+  await page.goto(new URL('?effects=fixture-wash', url).href);
+  await page.locator('[data-effect-fixture="default"]').waitFor({ state: 'attached' });
+}
+
+/** The tutorial's leak loads, validates and warms a still; a project without it rejects its name. */
+async function checkLeak() {
+  const leakDir = join(dirname(source), 'leak-project');
+  await mkdir(leakDir);
+  await copyFile(join(projectDir, audio), join(leakDir, audio));
+  await writeFile(join(leakDir, 'theme.css'), '.setcast { background: #777; color: white; }');
+  const base = `theme: ./theme.css\naudio: ${audio}\nplays: [{at: 0, title: Leak}]\npanel: false\noutput: { width: 320, height: 180, fps: 30 }\n`;
+  await writeFile(
+    join(leakDir, 'setcast.yaml'),
+    `${base}plugins: [setcast-fx-leak]\neffects: { name: leak, amount: 1 }\n`,
+  );
+  assert.equal(JSON.parse(command('validate', leakDir, '--json')).valid, true);
+  const loadLeak = () =>
+    loadProject(leakDir, {
+      themes,
+      probeDuration: (file, root) => probeAudio({ audio: file }, root),
+    });
+  const leak = (await loadLeak()).project;
+  await still(leak, { projectDir: leakDir, at: 0, out: join(leakDir, 'leak.png') });
+  await still(
+    { ...leak, plugins: undefined, effects: [], modulation: [] },
+    { projectDir: leakDir, at: 0, out: join(leakDir, 'plain.png') },
+  );
+  const [warm, plain] = [
+    meanColor(join(leakDir, 'leak.png')),
+    meanColor(join(leakDir, 'plain.png')),
+  ];
+  assert(
+    warm[0] > plain[0] + 5 && warm[2] < plain[2],
+    `Leak did not warm the still: ${warm} vs ${plain}`,
+  );
+
+  await writeFile(join(leakDir, 'setcast.yaml'), base);
+  const server = await play((await loadLeak()).project, { projectDir: leakDir, port: 0 });
+  try {
+    const response = await fetch(new URL('project.json?effects=leak', server.url));
+    assert.equal(response.status, 400);
+    assert((await response.json()).message.includes('Unknown effect "leak"'));
+  } finally {
+    await server.close();
+  }
+}
+
+function meanColor(file) {
+  const pixels = firstFrame(file);
+  const sums = [0, 0, 0];
+  for (let index = 0; index < pixels.length; index++) sums[index % 3] += pixels[index];
+  return sums.map((sum) => sum / (pixels.length / 3));
 }

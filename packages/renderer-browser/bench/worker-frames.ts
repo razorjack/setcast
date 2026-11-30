@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { themes } from '../../themes/src/index.ts';
 import { createFixture, fixtureProject } from '../../../scripts/export-acceptance/fixture.ts';
@@ -14,7 +15,7 @@ import {
   type EffectConfig,
   type ResolvedProject,
 } from '@setcast/core';
-import { readWholeSet } from '@setcast/core/node';
+import { loadPlugins, readWholeSet } from '@setcast/core/node';
 import { qualifySourcePixels } from './worker-pixels.ts';
 
 const { values } = parseArgs({
@@ -27,10 +28,11 @@ const { values } = parseArgs({
     video: { type: 'boolean' },
     size: { type: 'string', default: '1920x1080' },
     effects: { type: 'string' },
+    plugin: { type: 'string' },
   },
 });
-const effects = values.effects ? resolveEffectConfigs(JSON.parse(values.effects)) : undefined;
 if (!values.out) throw new Error('Pass --out NEW_DIRECTORY for worker pixel comparisons.');
+assert(!values.plugin || values.effects, 'Pass --effects naming the effect of --plugin.');
 const gl = values.gl as GraphicsBackend;
 assert(gl === 'auto' || gl === 'default' || gl === 'angle', 'Use --gl auto, default or angle.');
 const workers = values.workers!.split(',').map(Number);
@@ -51,6 +53,10 @@ assert(dimensions[0]! > dimensions[1]!, 'Use a landscape --size; portrait runs a
 const root = resolve(values.out);
 await mkdir(root);
 await createFixture(root);
+const plugins = values.plugin ? await installPlugin(resolve(values.plugin)) : null;
+const effects = values.effects
+  ? resolveEffectConfigs(JSON.parse(values.effects), plugins?.effects)
+  : undefined;
 if (values.video)
   execFileSync('ffmpeg', [
     '-v',
@@ -204,7 +210,24 @@ async function withEffects(
   const configured = {
     ...project,
     effects: configs,
-    modulation: [...project.modulation, ...effectRoutes(configs)],
+    modulation: [...project.modulation, ...effectRoutes(configs, plugins?.effects)],
+    ...(plugins ? { plugins: plugins.plugins } : {}),
   };
   return { ...configured, ...(await readWholeSet(configured, root)) };
+}
+
+/**
+ * Copies a plugin package directory into the fixture's node_modules, beside links to the
+ * workspace's core and its React and Zod, and loads it like a project's `plugins:` entry.
+ */
+async function installPlugin(directory: string) {
+  const { name } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+  const modules = join(root, 'node_modules');
+  await cp(directory, join(modules, name), { recursive: true });
+  const core = dirname(fileURLToPath(import.meta.resolve('@setcast/core/package.json')));
+  await mkdir(join(modules, '@setcast'));
+  await symlink(core, join(modules, '@setcast/core'), 'dir');
+  for (const dependency of ['react', 'react-dom', 'zod'])
+    await symlink(join(core, 'node_modules', dependency), join(modules, dependency), 'dir');
+  return loadPlugins(root, [name]);
 }
