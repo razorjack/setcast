@@ -86,7 +86,10 @@ const LOOKS: Record<GradeLook, () => ReactNode> = {
       <feFuncB type="linear" slope="0.62" intercept="0.14" />
     </feComponentTransfer>
   ),
-  /** Monochrome printed in the theme's tint, `--fx-grade-tint`. */
+  /**
+   * Monochrome printed in the theme's tint, `--fx-grade-tint`. The arithmetic product keeps the
+   * picture's alpha, where a multiply blend over the opaque flood would fill transparent pixels.
+   */
   mono: () => (
     <>
       <feColorMatrix
@@ -94,8 +97,8 @@ const LOOKS: Record<GradeLook, () => ReactNode> = {
         values={matrix([grey(1.1), grey(1.1), grey(1.1)])}
         result="grey"
       />
-      <feFlood style={{ floodColor: 'var(--fx-grade-tint, #e8dcc6)' }} />
-      <feBlend in2="grey" mode="multiply" />
+      <feFlood style={{ floodColor: 'var(--fx-grade-tint, #e8dcc6)' }} result="tint" />
+      <feComposite in="grey" in2="tint" operator="arithmetic" k1="1" />
     </>
   ),
   /** Night vision: brightness amplified into green phosphor, the shadows lifted out of black. */

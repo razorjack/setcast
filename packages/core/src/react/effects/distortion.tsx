@@ -78,7 +78,8 @@ export function ChannelSplit({
 
 /**
  * The picture rolled down by `offset` pixels and wrapped, with the black blanking bar of `bar`
- * pixels where the bottom meets the top, as on a set that has lost vertical hold.
+ * pixels where the bottom meets the top, as on a set that has lost vertical hold. The bar covers
+ * only the picture, so transparent output stays transparent there.
  */
 export function Roll({
   offset,
@@ -103,11 +104,20 @@ export function Roll({
     <>
       <feOffset in={input} dy={offset} result={`${result}-down`} />
       <feOffset in={input} dy={offset - height} result={`${result}-up`} />
-      <feFlood floodColor="black" y={offset - bar} height={bar} result={`${result}-bar`} />
-      <feMerge result={result}>
+      <feMerge result={`${result}-picture`}>
         <feMergeNode in={`${result}-down`} />
         <feMergeNode in={`${result}-up`} />
-        <feMergeNode in={`${result}-bar`} />
+      </feMerge>
+      <feFlood floodColor="black" y={offset - bar} height={bar} result={`${result}-bar`} />
+      <feComposite
+        in={`${result}-bar`}
+        in2={`${result}-picture`}
+        operator="in"
+        result={`${result}-blank`}
+      />
+      <feMerge result={result}>
+        <feMergeNode in={`${result}-picture`} />
+        <feMergeNode in={`${result}-blank`} />
       </feMerge>
     </>
   );
