@@ -6,7 +6,13 @@ import { parseArgs } from 'node:util';
 import { themes } from '../../themes/src/index.ts';
 import { createFixture, fixtureProject } from '../../../scripts/export-acceptance/fixture.ts';
 import { render, withRenderSession } from '../src/export/index.ts';
-import type { GraphicsBackend, RenderRuntime, ResolvedProject } from '@setcast/core';
+import {
+  effectRoutes,
+  resolveEffectConfigs,
+  type GraphicsBackend,
+  type RenderRuntime,
+  type ResolvedProject,
+} from '@setcast/core';
 import { qualifySourcePixels } from './worker-pixels.ts';
 
 const { values } = parseArgs({
@@ -18,8 +24,10 @@ const { values } = parseArgs({
     workers: { type: 'string', default: '1,2,4' },
     video: { type: 'boolean' },
     size: { type: 'string', default: '1920x1080' },
+    effects: { type: 'string' },
   },
 });
+const effects = resolveEffectConfigs(JSON.parse(values.effects ?? '[]'));
 if (!values.out) throw new Error('Pass --out NEW_DIRECTORY for worker pixel comparisons.');
 const gl = values.gl as GraphicsBackend;
 assert(gl === 'auto' || gl === 'default' || gl === 'angle', 'Use --gl auto, default or angle.');
@@ -92,7 +100,12 @@ const reports: {
 await withRenderSession(async () => {
   for (let round = 0; round < repeat; round++) {
     for (const theme of values.theme ? [values.theme] : Object.keys(themes)) {
-      const project = await fixtureProject(root, theme);
+      const loaded = await fixtureProject(root, theme);
+      const project = {
+        ...loaded,
+        effects,
+        modulation: [...loaded.modulation, ...effectRoutes(effects)],
+      };
       if (values.video) project.background = 'motion.mp4';
       for (const [width, height] of [dimensions, [...dimensions].reverse()] as const) {
         const scene = { ...project, width: width!, height: height! };
