@@ -1,0 +1,20 @@
+{
+  "name": "setcast-fx-leak",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A warm light leak for Setcast that swells with the highs.",
+  "files": [
+    "schema.js",
+    "browser.js"
+  ],
+  "type": "module",
+  "exports": {
+    "./setcast": "./schema.js",
+    "./setcast/browser": "./browser.js"
+  },
+  "peerDependencies": {
+    "@setcast/core": "0.1.0",
+    "react": ">=19",
+    "zod": ">=4 <5"
+  }
+}
