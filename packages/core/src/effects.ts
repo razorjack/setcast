@@ -64,6 +64,12 @@ export const CrtConfigSchema = effectSchema('crt', 0.6, {
 });
 export type CrtConfig = z.infer<typeof CrtConfigSchema>;
 
+export const HazeConfigSchema = effectSchema('haze', 0.5, {
+  /** How far the music carries the smoke, as a multiple of the default. 0 holds it still. */
+  drift: numberSetting('drift', 0, 3).default(1),
+});
+export type HazeConfig = z.infer<typeof HazeConfigSchema>;
+
 /** An `effects:` entry after its own schema filled in the defaults. */
 export type EffectConfig = { name: string; amount: number } & Record<string, unknown>;
 
@@ -114,6 +120,16 @@ effects.add({
   schema: CrtConfigSchema,
   layers: true,
   routes: routes([{ source: 'bass', target: 'fx-crt-glow', smooth: 0.2 }]),
+});
+effects.add({
+  name: 'haze',
+  schema: HazeConfigSchema,
+  layers: true,
+  travel: true,
+  routes: routes([
+    { source: 'rms', target: 'fx-haze-density', smooth: 2, range: [0.6, 1] },
+    { source: 'since:drop', target: 'fx-haze-glow', window: 4, curve: 'pow2' },
+  ]),
 });
 const EffectEntrySchema = z
   .object(

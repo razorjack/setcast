@@ -690,3 +690,23 @@
     0 0 0 50cqmax var(--fx-crt-bezel, #050505),
     inset 0 0 calc(var(--fx-strength) * 6cqmin) rgb(0 0 0 / calc(var(--fx-strength) * 0.7));
 }
+
+/* haze: smoke over the art, under the visualizers and credits, screened in a pale light that the
+   accent warms after a drop. Light-ground themes set a grey and multiply. */
+.sc-fx-haze-air,
+.sc-fx-haze-bank {
+  position: absolute;
+  inset: 0;
+}
+.sc-fx-haze-bank {
+  background: color-mix(
+    in oklab,
+    var(--fx-haze-color, #c9d2dc),
+    var(--fx-haze-light, var(--accent, #fff)) calc(var(--fx-haze-glow) * 50%)
+  );
+  mix-blend-mode: var(--fx-haze-blend, screen);
+  mask-repeat: repeat;
+  opacity: calc(
+    var(--fx-haze-density) * (var(--fx-haze-opacity, 0.32) + var(--fx-haze-glow) * 0.1)
+  );
+}

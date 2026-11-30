@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { random, randomInt, slotAt } from '../../effect-random.ts';
 import type { GrainConfig } from '../../effects.ts';
 import { useFrame } from '../frame.tsx';
-import { noiseMask, TILE_SIZE, useTile } from './textures.ts';
+import { noiseMask, TILE_SIZE, useTiles } from './textures.ts';
 
 /** New grain this many times a second: film's own rate, and half the bits of a new pattern per frame. */
 const GRAIN_RATE = 12;
@@ -16,7 +16,7 @@ const SALT = 0x67a1;
 export function Grain({ config, strength }: { config: GrainConfig; strength: number }) {
   const { timeSeconds, composition, modulation } = useFrame();
   const mask = noiseMask(SALT, 0.55);
-  useTile('grain', mask);
+  useTiles('grain', mask);
 
   const slot = slotAt(timeSeconds, GRAIN_RATE);
   const scale = Math.min(composition.width, composition.height) / 1080;

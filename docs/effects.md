@@ -150,3 +150,26 @@ CSS: `--fx-crt-line` (`#000`), `--fx-crt-scanline-opacity` (0.4), `--fx-crt-mask
 `--fx-crt-refresh-opacity` (0.12), `--fx-crt-bezel` (`#050505`). Elements:
 `.sc-fx-crt-scanlines`, `.sc-fx-crt-mask`, `.sc-fx-crt-refresh`, `.sc-fx-crt-glass`. The glow is
 a frame filter (a blur added to the picture).
+
+## haze
+
+Club smoke over the art and under the visualizers and credits: two soft banks drifting in
+different directions. They move with the music's accumulated energy (`project.travel`, the same
+sums as `--travel-bass` and `--travel-high`), so the smoke surges through loud passages and idles
+in quiet ones without swinging back on each kick, plus a slow drift of its own. A project with
+haze reads the whole set before rendering, like a project whose CSS reads `--travel-*`. Live
+output has no whole-set travel, so the smoke drifts by time. The light catches it after a drop.
+
+| key      | default | meaning                                                     |
+| -------- | ------- | ----------------------------------------------------------- |
+| `amount` | 0.5     | strength                                                    |
+| `drift`  | 1       | how far the music carries the smoke, 0 to 3; 0 holds it still |
+
+| target            | default route                              | effect                                |
+| ----------------- | ------------------------------------------ | ------------------------------------- |
+| `fx-haze-density` | `rms`, `smooth: 2`, `range: [0.6, 1]`      | thicker smoke in loud passages        |
+| `fx-haze-glow`    | `since:drop`, `window: 4`, `curve: pow2`   | lit in the accent color after a drop  |
+
+CSS: `--fx-haze-color` (`#c9d2dc`), `--fx-haze-light` (`var(--accent)`), `--fx-haze-blend`
+(`screen`), `--fx-haze-opacity` (0.32). Elements: `.sc-fx-haze-air`, `.sc-fx-haze-bank`. Light-ground
+themes set a grey color and `multiply`.

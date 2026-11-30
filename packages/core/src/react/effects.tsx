@@ -12,8 +12,14 @@ import { clamp } from '../motion.ts';
 import type { RenderFrame } from './frame.tsx';
 import { Crt, crtFilter } from './effects/Crt.tsx';
 import { gradeFilter } from './effects/Grade.tsx';
+import { Haze } from './effects/Haze.tsx';
 import { Grain } from './effects/Grain.tsx';
-import { CrtConfigSchema, GradeConfigSchema, GrainConfigSchema } from '../effects.ts';
+import {
+  CrtConfigSchema,
+  GradeConfigSchema,
+  GrainConfigSchema,
+  HazeConfigSchema,
+} from '../effects.ts';
 
 export { effects };
 
@@ -183,3 +189,4 @@ export function EffectLayersOf({
 defineEffect({ ...effects.get('grain'), schema: GrainConfigSchema, Over: Grain });
 defineEffect({ ...effects.get('grade'), schema: GradeConfigSchema, filter: gradeFilter });
 defineEffect({ ...effects.get('crt'), schema: CrtConfigSchema, filter: crtFilter, Over: Crt });
+defineEffect({ ...effects.get('haze'), schema: HazeConfigSchema, Under: Haze });

@@ -82,9 +82,9 @@ function smoothstep(low: number, high: number, value: number): number {
   return amount * amount * (3 - 2 * amount);
 }
 
-/** Holds the frame until a tile has loaded, so no captured frame misses it. */
-export function useTile(name: string, url: string): void {
-  useHoldUntil(`effect texture: ${name}`, () => preload(url), url);
+/** Holds the frame until an effect's tiles have loaded, so no captured frame misses them. */
+export function useTiles(name: string, ...urls: string[]): void {
+  useHoldUntil(`effect textures: ${name}`, () => Promise.all(urls.map(preload)), urls.join(' '));
 }
 
 function preload(url: string): Promise<void> {

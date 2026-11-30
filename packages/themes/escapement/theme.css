@@ -901,5 +901,7 @@
   --fx-grain-ink: var(--ink);
   --fx-grain-blend: multiply;
   --fx-grain-opacity: 0.16;
+  --fx-haze-color: #8d9399;
+  --fx-haze-blend: multiply;
   --brand-plate: var(--paper);
 }

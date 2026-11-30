@@ -283,6 +283,7 @@ export {
   GRADE_LOOKS,
   GradeConfigSchema,
   GrainConfigSchema,
+  HazeConfigSchema,
   effectRoutes,
   effects,
   readsTravel,
@@ -296,6 +297,7 @@ export {
   type GradeConfig,
   type GradeLook,
   type GrainConfig,
+  type HazeConfig,
 } from './effects.ts';
 export {
   BURST_CLEARANCE_SECONDS,
