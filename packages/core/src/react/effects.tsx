@@ -10,8 +10,9 @@ import {
 import { SetcastError } from '../errors.ts';
 import { clamp } from '../motion.ts';
 import type { RenderFrame } from './frame.tsx';
+import { gradeFilter } from './effects/Grade.tsx';
 import { Grain } from './effects/Grain.tsx';
-import { GrainConfigSchema } from '../effects.ts';
+import { GradeConfigSchema, GrainConfigSchema } from '../effects.ts';
 
 export { effects };
 
@@ -179,3 +180,4 @@ export function EffectLayersOf({
 }
 
 defineEffect({ ...effects.get('grain'), schema: GrainConfigSchema, Over: Grain });
+defineEffect({ ...effects.get('grade'), schema: GradeConfigSchema, filter: gradeFilter });

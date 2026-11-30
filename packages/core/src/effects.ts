@@ -30,6 +30,11 @@ function effectSchema<Name extends string, Shape extends z.ZodRawShape>(
   );
 }
 
+/** Where a filter effect applies: the whole frame, or only the background art. */
+const ScopeSchema = z
+  .enum(['frame', 'art'], { error: 'scope must be frame or art.' })
+  .default('frame');
+
 export const GrainConfigSchema = effectSchema('grain', 0.5, {
   /** Grain size as a multiple of the default, which suits a 1080p frame. */
   size: numberSetting('size', 0.5, 3).default(1),
@@ -39,6 +44,17 @@ export const GrainConfigSchema = effectSchema('grain', 0.5, {
   flicker: numberSetting('flicker', 0, 1).default(0.5),
 });
 export type GrainConfig = z.infer<typeof GrainConfigSchema>;
+
+export const GRADE_LOOKS = ['bleach', 'cross', 'mono', 'night', 'warm', 'cold'] as const;
+export type GradeLook = (typeof GRADE_LOOKS)[number];
+
+export const GradeConfigSchema = effectSchema('grade', 0.7, {
+  look: z
+    .enum(GRADE_LOOKS, { error: `look must be one of ${GRADE_LOOKS.join(', ')}.` })
+    .default('bleach'),
+  scope: ScopeSchema,
+});
+export type GradeConfig = z.infer<typeof GradeConfigSchema>;
 
 /** An `effects:` entry after its own schema filled in the defaults. */
 export type EffectConfig = { name: string; amount: number } & Record<string, unknown>;
@@ -75,6 +91,14 @@ effects.add({
   routes: routes([
     { source: 'bass', target: 'fx-grain-flicker', smooth: 0.1 },
     { source: 'in:breakdown', target: 'fx-grain-wear', window: 8 },
+  ]),
+});
+effects.add({
+  name: 'grade',
+  schema: GradeConfigSchema,
+  routes: routes([
+    { source: 'in:breakdown', target: 'fx-grade-fade', window: 4 },
+    { source: 'since:drop', target: 'fx-grade-punch', window: 1.5, curve: 'pow2' },
   ]),
 });
 const EffectEntrySchema = z

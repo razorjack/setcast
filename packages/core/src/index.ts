@@ -279,6 +279,8 @@ export {
 } from './visualizers.ts';
 
 export {
+  GRADE_LOOKS,
+  GradeConfigSchema,
   GrainConfigSchema,
   effectRoutes,
   effects,
@@ -289,6 +291,8 @@ export {
   type EffectConfig,
   type EffectInput,
   type EffectSpec,
+  type GradeConfig,
+  type GradeLook,
   type GrainConfig,
 } from './effects.ts';
 export {

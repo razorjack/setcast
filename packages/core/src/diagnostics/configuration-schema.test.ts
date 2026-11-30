@@ -96,7 +96,7 @@ describe('authoring JSON Schema', () => {
       { name: 'grain' },
       [
         { name: 'grain', amount: 0.4 },
-        { name: 'grain', dust: 0 },
+        { name: 'grade', look: 'mono', scope: 'art' },
       ],
     ]) {
       expect(validate(input), JSON.stringify(validate.errors)).toBe(true);
@@ -107,6 +107,7 @@ describe('authoring JSON Schema', () => {
       { name: 'unknown' },
       { name: 'grain', look: 'mono' },
       { name: 'grain', amount: 2 },
+      { name: 'grade', look: 'sepia' },
     ]) {
       expect(validate(input)).toBe(false);
       expect(() => resolveEffectConfigs(input)).toThrow();

@@ -104,3 +104,26 @@ new grain pattern every 1/12 s, film's own rate; dust and scratches increase thr
 CSS: `--fx-grain-ink` (`#fff`), `--fx-grain-blend` (`overlay`), `--fx-grain-opacity` (0.5).
 Elements: `.sc-fx-grain-grain`, `.sc-fx-grain-dust`, `.sc-fx-grain-scratch`,
 `.sc-fx-grain-flicker`. A light-ground theme sets a dark ink and `multiply`.
+
+## grade
+
+Color grades as named looks, the cheapest filter and the largest mood change for its cost. The
+graded picture is mixed with the original by the strength. It desaturates through a breakdown and
+snaps back at the drop with a little extra contrast and color.
+
+| key      | default  | meaning                                                         |
+| -------- | -------- | --------------------------------------------------------------- |
+| `amount` | 0.7      | how much of the grade                                           |
+| `look`   | `bleach` | `bleach`, `cross`, `mono`, `night`, `warm` or `cold`            |
+| `scope`  | `frame`  | `frame`, or `art` to grade the art and leave the theme's colors |
+
+Looks: `bleach` is bleach bypass (thin color, hard contrast); `cross` is cross-processed slide
+film (yellow-green highlights, cyan shadows); `mono` is monochrome printed in `--fx-grade-tint`;
+`night` is green night vision; `warm` and `cold` shift the light.
+
+| target           | default route                              | effect                                      |
+| ---------------- | ------------------------------------------ | ------------------------------------------- |
+| `fx-grade-fade`  | `in:breakdown`, `window: 4`                | desaturates, at most 75%                    |
+| `fx-grade-punch` | `since:drop`, `window: 1.5`, `curve: pow2` | contrast +15% and saturation +25%, decaying |
+
+CSS: `--fx-grade-tint` (`#e8dcc6`), the paper color of `look: mono`. The filter has no layers.

@@ -200,6 +200,17 @@ annotations: [{ kind: drop, at: 14 }]
     await expect(load(yaml('{ name: smoke }'))).rejects.toMatchObject({
       issues: [{ path: 'effects.name', message: expect.stringContaining('Available: grain') }],
     });
+    await expect(load(yaml('{ name: grade, look: sepia }'))).rejects.toMatchObject({
+      issues: [
+        {
+          path: 'effects.look',
+          message: 'look must be one of bleach, cross, mono, night, warm, cold.',
+        },
+      ],
+    });
+    await expect(load(yaml('{ name: grade, scope: text }'))).rejects.toMatchObject({
+      issues: [{ path: 'effects.scope', message: 'scope must be frame or art.' }],
+    });
     await expect(load(yaml('{ name: grain, tint: red }'))).rejects.toMatchObject({
       issues: [{ path: 'effects', message: expect.stringMatching(/^Unknown key "tint"\. grain/) }],
     });

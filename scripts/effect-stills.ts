@@ -1,7 +1,8 @@
 // Renders each effect over examples/demo at a quiet moment, through a breakdown, at a rewind and
 // at a drop, in landscape and portrait, then tiles contact sheets. --art adds sheets over other
 // images (copied into the project's out/ directory, never committed).
-// Run: vp run effect-stills [--effect vhs] [--theme pirate] [--amount 1] [--art path/to/art.jpg]
+// Run: vp run effect-stills [--effect vhs] [--theme pirate] [--amount 1] [--with look=mono]
+//   [--art path/to/art.jpg] [--out name]
 //   (writes examples/demo/out/effects/)
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir } from 'node:fs/promises';
@@ -33,11 +34,13 @@ const { values } = parseArgs({
     theme: { type: 'string', default: 'sterile-tech' },
     amount: { type: 'string' },
     art: { type: 'string', multiple: true },
+    with: { type: 'string', multiple: true },
+    out: { type: 'string' },
   },
 });
 const names = ['none', ...(values.effect ?? effects.names())];
 const projectDir = resolve('examples/demo');
-const outDir = join(projectDir, 'out/effects', values.theme);
+const outDir = join(projectDir, 'out/effects', values.out ?? values.theme);
 
 await withRenderSession(async () => {
   const loaded = await load(projectDir, values.theme);
@@ -60,13 +63,29 @@ await withRenderSession(async () => {
 /** The project with one effect at its defaults (or --amount), its routes after the theme's. */
 function withEffect(project: ResolvedProject, name: string): ResolvedProject {
   if (name === 'none') return { ...project, effects: [] };
-  const written = values.amount ? { name, amount: Number(values.amount) } : { name };
-  const config = resolveEffectConfig(written);
+  const config = resolveEffectConfig({ name, ...settings() });
   return {
     ...project,
     effects: [config],
     modulation: [...project.modulation, ...effectRoutes([config])],
   };
+}
+
+/** --amount and each --with key=value, numbers and booleans as such. */
+function settings(): Record<string, unknown> {
+  const written: Record<string, unknown> = {};
+  if (values.amount) written.amount = Number(values.amount);
+  for (const setting of values.with ?? []) {
+    const [key, text = ''] = setting.split('=');
+    written[key!] = parseSetting(text);
+  }
+  return written;
+}
+
+function parseSetting(text: string): unknown {
+  if (text === 'true' || text === 'false') return text === 'true';
+  if (Number.isNaN(Number(text))) return text;
+  return Number(text);
 }
 
 async function grab(project: ResolvedProject, effect: string, shot: Shot, art?: string) {
