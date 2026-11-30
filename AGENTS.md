@@ -450,7 +450,7 @@ Each plugin kind is a small interface plus a Zod schema for its config. Extensio
 list; implemented today: visualizer, theme, tracklist importer):
 
 - effects: a schema, default modulation routes, and an SVG filter per frame and/or layers
-  (`defineEffect`; grain ✓, grade ✓, crt ✓, haze ✓, glitch ✓, vhs ✓); `effects:` takes one block or a list applied in order; see
+  (`defineEffect`; grain ✓, grade ✓, crt ✓, haze ✓, glitch ✓, vhs ✓, signal ✓); `effects:` takes one block or a list applied in order; see
   `docs/effects.md`
 - visualizers `(RenderFrame, config) → JSX` (spectrum ✓, radial ✓, meters ✓, oscilloscope ✓,
   vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, field ✓, tunnel ✓,

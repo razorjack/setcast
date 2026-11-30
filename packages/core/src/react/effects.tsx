@@ -14,6 +14,7 @@ import { Crt, crtFilter } from './effects/Crt.tsx';
 import { glitchFilter } from './effects/Glitch.tsx';
 import { gradeFilter } from './effects/Grade.tsx';
 import { Haze } from './effects/Haze.tsx';
+import { Signal, signalFilter } from './effects/Signal.tsx';
 import { Vhs, vhsFilter } from './effects/Vhs.tsx';
 import { Grain } from './effects/Grain.tsx';
 import {
@@ -22,6 +23,7 @@ import {
   GradeConfigSchema,
   GrainConfigSchema,
   HazeConfigSchema,
+  SignalConfigSchema,
   VhsConfigSchema,
 } from '../effects.ts';
 
@@ -196,3 +198,9 @@ defineEffect({ ...effects.get('crt'), schema: CrtConfigSchema, filter: crtFilter
 defineEffect({ ...effects.get('haze'), schema: HazeConfigSchema, Under: Haze });
 defineEffect({ ...effects.get('glitch'), schema: GlitchConfigSchema, filter: glitchFilter });
 defineEffect({ ...effects.get('vhs'), schema: VhsConfigSchema, filter: vhsFilter, Over: Vhs });
+defineEffect({
+  ...effects.get('signal'),
+  schema: SignalConfigSchema,
+  filter: signalFilter,
+  Over: Signal,
+});

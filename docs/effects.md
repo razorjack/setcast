@@ -223,3 +223,29 @@ snaps the picture clean and the wear returns over 2.5 s. Tape noise changes 12 t
 At `scope: frame` the baseline bleed stays 1–3 px at 1080p, so credits stay readable; the roll is
 a 1.6 s burst. CSS: `--fx-vhs-noise-blend` (`screen`), `--fx-vhs-dropout` (`#fff`). Elements:
 `.sc-fx-vhs-head`, `.sc-fx-vhs-dropout`, `.sc-fx-vhs-tracking`.
+
+## signal
+
+Analog broadcast interference with one main parameter, `signal`: 1 is a clean picture and 0 is
+snow. The signal weakens through a breakdown and locks at the drop; `amount` scales how much of
+the weakness shows. As the signal weakens: a faint ghost of the picture to the right, a smear,
+the color draining, hum bars climbing (darker with the bass), a fine herringbone moiré, torn rows,
+and below 0.45 strength the picture loses vertical hold and rolls. Snow appears below 0.7
+strength and covers the picture at 0. Snow and tearing change 15 times a second.
+
+| key      | default | meaning                                                   |
+| -------- | ------- | --------------------------------------------------------- |
+| `amount` | 1       | how much of the weakness shows                            |
+| `signal` | 0.7     | signal strength between breakdown and drop, 0 to 1        |
+| `scope`  | `frame` | `frame`, or `art` to keep ghost, tearing and roll off the type |
+
+| target           | default route               | effect                                    |
+| ---------------- | --------------------------- | ----------------------------------------- |
+| `fx-signal-fade` | `in:breakdown`, `window: 8` | weakens the signal by up to half          |
+| `fx-signal-lock` | `since:drop`, `window: 4`   | locks it clean at the drop, easing back   |
+| `fx-signal-hum`  | `bass`, `smooth: 0.2`       | darker hum bars                           |
+
+The herringbone's stripes are 4 px apart at 1080p with 7% contrast, below the band that strains
+the eye. CSS: `--fx-signal-hum` (`rgb(0 0 0 / 0.5)`), `--fx-signal-herringbone-contrast` (0.07),
+`--fx-signal-blend` (`screen`), `--fx-signal-snow-level` (0.75). Elements: `.sc-fx-signal-hum`,
+`.sc-fx-signal-herringbone`, `.sc-fx-signal-snow`.

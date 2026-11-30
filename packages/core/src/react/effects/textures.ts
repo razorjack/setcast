@@ -1,4 +1,5 @@
-import { hash } from '../../effect-random.ts';
+import type { CSSProperties } from 'react';
+import { hash, randomInt } from '../../effect-random.ts';
 import { useHoldUntil } from '../renderer.tsx';
 
 /** Tile side in pixels; tiles repeat, so the pattern has no visible seam. */
@@ -95,4 +96,19 @@ function preload(url: string): Promise<void> {
       reject(new Error(`An effect texture failed to load: ${url.slice(0, 40)}…`));
     image.src = url;
   });
+}
+
+/**
+ * A tile as a background of `width` by `height` pixels, at a whole-pixel place picked by `slot`
+ * and `salt`, so noise moves to a new place each slot without any state.
+ */
+export function tiledNoise(
+  url: string,
+  { width, height, slot, salt }: { width: number; height: number; slot: number; salt: number },
+): CSSProperties {
+  return {
+    backgroundImage: `url(${url})`,
+    backgroundSize: `${width}px ${height}px`,
+    backgroundPosition: `${randomInt(0, width - 1, salt, slot, 1)}px ${randomInt(0, height - 1, salt, slot, 2)}px`,
+  };
 }

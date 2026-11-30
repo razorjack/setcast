@@ -729,3 +729,26 @@
   background: var(--fx-vhs-dropout, #fff);
   mix-blend-mode: var(--fx-vhs-noise-blend, screen);
 }
+
+/* signal: hum bars, a fine herringbone moiré and snow. The ghost, smear, tearing and roll are
+   the effect's filter. */
+.sc-fx-signal-hum {
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, var(--fx-signal-hum, rgb(0 0 0 / 0.5)), transparent);
+}
+.sc-fx-signal-herringbone,
+.sc-fx-signal-snow {
+  inset: 0;
+}
+.sc-fx-signal-herringbone {
+  background-image: repeating-linear-gradient(
+    60deg,
+    rgb(255 255 255 / var(--fx-signal-herringbone-contrast, 0.07)) 0 1px,
+    transparent 1px var(--fx-signal-period, 4px)
+  );
+  mix-blend-mode: var(--fx-signal-blend, screen);
+}
+.sc-fx-signal-snow {
+  filter: brightness(var(--fx-signal-snow-level, 0.75));
+}

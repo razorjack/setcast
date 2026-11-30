@@ -87,6 +87,13 @@ export type GlitchConfig = z.infer<typeof GlitchConfigSchema>;
 export const VhsConfigSchema = effectSchema('vhs', 0.6, { scope: ScopeSchema });
 export type VhsConfig = z.infer<typeof VhsConfigSchema>;
 
+export const SignalConfigSchema = effectSchema('signal', 1, {
+  /** Signal strength: 1 is a clean picture, 0 is snow. */
+  signal: numberSetting('signal', 0, 1).default(0.7),
+  scope: ScopeSchema,
+});
+export type SignalConfig = z.infer<typeof SignalConfigSchema>;
+
 /** An `effects:` entry after its own schema filled in the defaults. */
 export type EffectConfig = { name: string; amount: number } & Record<string, unknown>;
 
@@ -163,6 +170,17 @@ effects.add({
     { source: 'since:drop', target: 'fx-vhs-clean', window: 2.5, curve: 'pow2' },
   ]),
 });
+effects.add({
+  name: 'signal',
+  schema: SignalConfigSchema,
+  layers: true,
+  routes: routes([
+    { source: 'in:breakdown', target: 'fx-signal-fade', window: 8 },
+    { source: 'since:drop', target: 'fx-signal-lock', window: 4 },
+    { source: 'bass', target: 'fx-signal-hum', smooth: 0.2 },
+  ]),
+});
+
 const EffectEntrySchema = z
   .object(
     {

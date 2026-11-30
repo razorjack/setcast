@@ -287,6 +287,7 @@ export {
   GradeConfigSchema,
   GrainConfigSchema,
   HazeConfigSchema,
+  SignalConfigSchema,
   VhsConfigSchema,
   effectRoutes,
   effects,
@@ -304,6 +305,7 @@ export {
   type GradeLook,
   type GrainConfig,
   type HazeConfig,
+  type SignalConfig,
   type VhsConfig,
 } from './effects.ts';
 export {

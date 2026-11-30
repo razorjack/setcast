@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { random, randomInt, rollOffset, slotAt, type TornRow } from '../../effect-random.ts';
+import { random, rollOffset, slotAt, type TornRow } from '../../effect-random.ts';
 import type { VhsConfig } from '../../effects.ts';
 import type { EffectFrame } from '../effects.tsx';
 import { useFrame, type RenderFrame } from '../frame.tsx';
 import { ChannelSplit, Roll, Smear, TornRows } from './distortion.tsx';
-import { noiseImage, TILE_SIZE, useTiles } from './textures.ts';
+import { noiseImage, tiledNoise, TILE_SIZE, useTiles } from './textures.ts';
 
 /** Tape noise changes this many times a second. */
 const NOISE_RATE = 12;
@@ -108,15 +108,12 @@ export function Vhs({ strength }: { config: VhsConfig; strength: number }) {
 
 /** The noise tile stretched into horizontal streaks, at a new whole-pixel place each slot. */
 function streaks(noise: string, tape: Tape, salt: number): CSSProperties {
-  const width = Math.round(TILE_SIZE * 6 * tape.scale);
-  const tall = Math.max(TILE_SIZE / 2, Math.round((TILE_SIZE / 2) * tape.scale));
-  const x = randomInt(0, width - 1, SALT, tape.slot, salt);
-  const y = randomInt(0, tall - 1, SALT, tape.slot, salt + 1);
-  return {
-    backgroundImage: `url(${noise})`,
-    backgroundSize: `${width}px ${tall}px`,
-    backgroundPosition: `${x}px ${y}px`,
-  };
+  return tiledNoise(noise, {
+    width: Math.round(TILE_SIZE * 6 * tape.scale),
+    height: Math.max(TILE_SIZE / 2, Math.round((TILE_SIZE / 2) * tape.scale)),
+    slot: tape.slot,
+    salt: SALT + salt,
+  });
 }
 
 function headNoise(noise: string, tape: Tape, height: number): CSSProperties {
