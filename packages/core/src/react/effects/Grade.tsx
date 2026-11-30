@@ -20,7 +20,7 @@ export function gradeFilter({ config, strength, frame }: EffectFrame<GradeConfig
   const punch = frame.modulation['fx-grade-punch'] ?? 0;
   return (
     <>
-      {LOOKS[config.look]}
+      {LOOKS[config.look]()}
       <feColorMatrix
         type="saturate"
         values={((1 - FADE_DEPTH * fade) * (1 + PUNCH_SATURATION * punch)).toFixed(4)}
@@ -66,16 +66,20 @@ function saturation(keep: number): number[][] {
   );
 }
 
-const LOOKS: Record<GradeLook, ReactNode> = {
+/**
+ * Each look's primitives. They are functions because a renderer may compile JSX against a global
+ * `React` that does not exist yet while modules load (Remotion's bundler does).
+ */
+const LOOKS: Record<GradeLook, () => ReactNode> = {
   /** Bleach bypass: silver left in the print, so the color is thin and the contrast hard. */
-  bleach: (
+  bleach: () => (
     <>
       <feColorMatrix type="matrix" values={matrix(saturation(0.4))} />
       <Contrast amount={1.35} />
     </>
   ),
   /** Cross-processed slide film: yellow-green highlights over lifted, cyan shadows. */
-  cross: (
+  cross: () => (
     <feComponentTransfer>
       <feFuncR type="gamma" amplitude="1.12" exponent="1.25" offset="-0.02" />
       <feFuncG type="gamma" amplitude="1.08" exponent="0.9" offset="0" />
@@ -83,7 +87,7 @@ const LOOKS: Record<GradeLook, ReactNode> = {
     </feComponentTransfer>
   ),
   /** Monochrome printed in the theme's tint, `--fx-grade-tint`. */
-  mono: (
+  mono: () => (
     <>
       <feColorMatrix
         type="matrix"
@@ -95,7 +99,7 @@ const LOOKS: Record<GradeLook, ReactNode> = {
     </>
   ),
   /** Night vision: brightness amplified into green phosphor, the shadows lifted out of black. */
-  night: (
+  night: () => (
     <>
       <feColorMatrix
         type="matrix"
@@ -109,7 +113,7 @@ const LOOKS: Record<GradeLook, ReactNode> = {
     </>
   ),
   /** Warm: the light of a low sun, reds lifted and blues held back. */
-  warm: (
+  warm: () => (
     <feColorMatrix
       type="matrix"
       values={matrix([
@@ -120,7 +124,7 @@ const LOOKS: Record<GradeLook, ReactNode> = {
     />
   ),
   /** Cold: steel and fluorescent tubes, reds held back and the shadows blue. */
-  cold: (
+  cold: () => (
     <feColorMatrix
       type="matrix"
       values={matrix([

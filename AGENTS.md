@@ -212,6 +212,11 @@ Gotchas:
   The 2026-10-29 fast-fixture timings omit repaint cost and cannot qualify the final policy. See
   docs/research/paint-history-2026-10-31/README.md and the retained 2026-10-29 worker study.
 
+- Remotion's bundler compiles core's JSX in classic mode (`React.createElement`) against a
+  global `React` that is not yet defined while modules evaluate. JSX at module top level (a
+  table of elements, for example) throws `React is not defined` in every Remotion render, while
+  the browser exporter works. Build such tables as functions; grade's looks do.
+
 - Renderer benchmarks must load projects through public core/node and theme entry points, not
   CLI source helpers. Remotion's declaration build includes `bench`; importing CLI source from a
   benchmark can emit `.d.ts` files into `packages/cli/src` and break the next formatting check.
