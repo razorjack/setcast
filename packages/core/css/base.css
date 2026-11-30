@@ -710,3 +710,22 @@
     var(--fx-haze-density) * (var(--fx-haze-opacity, 0.32) + var(--fx-haze-glow) * 0.1)
   );
 }
+
+/* vhs: head-switching noise along the bottom, oxide dropouts and tracking bars. The picture's
+   bleed, softness, tearing and roll are the effect's filter. */
+.sc-fx-vhs-head,
+.sc-fx-vhs-tracking {
+  left: 0;
+  right: 0;
+  mix-blend-mode: var(--fx-vhs-noise-blend, screen);
+}
+.sc-fx-vhs-head {
+  bottom: 0;
+}
+.sc-fx-vhs-tracking {
+  filter: contrast(1.6) brightness(0.9);
+}
+.sc-fx-vhs-dropout {
+  background: var(--fx-vhs-dropout, #fff);
+  mix-blend-mode: var(--fx-vhs-noise-blend, screen);
+}

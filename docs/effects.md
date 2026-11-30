@@ -200,3 +200,26 @@ drop or an entrance burst. Bursts move and split the picture; they add no light.
 
 Drops and entrances are read from the mix state directly, because no route source describes a
 play entrance; `on:` turns them off. The effect has no layers and no CSS variables.
+
+## vhs
+
+A worn tape. The baseline is chroma bleeding to the right of the picture, a slight softness, a
+torn head-switching band along the bottom edge with its noise, and thin oxide dropouts. A `rewind`
+annotation rolls the picture twice through the frame, with the black blanking bar and noise
+tracking bars; a breakdown lets a tracking band climb the frame while the color fades; a drop
+snaps the picture clean and the wear returns over 2.5 s. Tape noise changes 12 times a second.
+
+| key      | default | meaning                                                  |
+| -------- | ------- | -------------------------------------------------------- |
+| `amount` | 0.6     | baseline wear                                            |
+| `scope`  | `frame` | `frame`, or `art` to keep bleed and tearing off the type |
+
+| target          | default route                              | effect                                     |
+| --------------- | ------------------------------------------ | ------------------------------------------ |
+| `fx-vhs-rewind` | `since:rewind`, `window: 1.6`              | the roll and tracking bars of a rewind     |
+| `fx-vhs-drift`  | `in:breakdown`, `window: 6`                | tracking drifts, color fades               |
+| `fx-vhs-clean`  | `since:drop`, `window: 2.5`, `curve: pow2` | clears the wear and drift, then lets it back |
+
+At `scope: frame` the baseline bleed stays 1–3 px at 1080p, so credits stay readable; the roll is
+a 1.6 s burst. CSS: `--fx-vhs-noise-blend` (`screen`), `--fx-vhs-dropout` (`#fff`). Elements:
+`.sc-fx-vhs-head`, `.sc-fx-vhs-dropout`, `.sc-fx-vhs-tracking`.

@@ -406,6 +406,7 @@ effects:
 | `crt` | a tube screen: scanlines, phosphor grille, curved glass, a glow that swells with the bass | `amount: 0.6`, `lines: 360`, `mask: true` |
 | `haze` | club smoke drifting over the art and under the credits, carried by the music's energy | `amount: 0.5`, `drift: 1` |
 | `glitch` | short digital bursts on drops, entrances and onsets: torn rows, split channels, posterized bands | `amount: 0.6`, `on: [drop, entrance, onset]`, `seed: 1`, `scope: frame` (or `art`) |
+| `vhs` | a worn tape: chroma bleed, softness, head-switching noise; rewinds roll the picture, breakdowns drift, drops snap clean | `amount: 0.6`, `scope: frame` (or `art`) |
 
 `scope: art` applies a filter effect to your art only, so the theme's type and colors stay as
 they are. Every reaction is a modulation route you can re-route or silence, and a route on `fx-<name>`

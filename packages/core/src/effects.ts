@@ -84,6 +84,9 @@ export const GlitchConfigSchema = effectSchema('glitch', 0.6, {
 });
 export type GlitchConfig = z.infer<typeof GlitchConfigSchema>;
 
+export const VhsConfigSchema = effectSchema('vhs', 0.6, { scope: ScopeSchema });
+export type VhsConfig = z.infer<typeof VhsConfigSchema>;
+
 /** An `effects:` entry after its own schema filled in the defaults. */
 export type EffectConfig = { name: string; amount: number } & Record<string, unknown>;
 
@@ -149,6 +152,16 @@ effects.add({
   name: 'glitch',
   schema: GlitchConfigSchema,
   routes: routes([{ source: 'onset', target: 'fx-glitch-trigger' }]),
+});
+effects.add({
+  name: 'vhs',
+  schema: VhsConfigSchema,
+  layers: true,
+  routes: routes([
+    { source: 'since:rewind', target: 'fx-vhs-rewind', window: 1.6 },
+    { source: 'in:breakdown', target: 'fx-vhs-drift', window: 6 },
+    { source: 'since:drop', target: 'fx-vhs-clean', window: 2.5, curve: 'pow2' },
+  ]),
 });
 const EffectEntrySchema = z
   .object(
