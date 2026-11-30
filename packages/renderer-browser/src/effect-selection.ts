@@ -35,9 +35,14 @@ export function knownEffects(names: readonly string[]) {
   };
 }
 
-/** The registered effects among `names`, once each and in registry order, for cache keys. */
-export const canonicalEffects = (names: readonly string[]): string[] =>
-  effects.names().filter((name) => names.includes(name));
+/**
+ * `names` once each, registered effects in registry order, for cache keys. Unknown names follow,
+ * so loading still reports them.
+ */
+export function canonicalEffects(names: readonly string[]): string[] {
+  const unknown = names.filter((name) => !effects.has(name));
+  return [...effects.names().filter((name) => names.includes(name)), ...new Set(unknown)];
+}
 
 /** `active` with `name` switched on or off, in registry order. */
 export function toggledEffects(active: readonly string[], name: string): string[] {

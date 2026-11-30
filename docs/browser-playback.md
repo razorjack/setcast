@@ -113,7 +113,9 @@ a selection, a theme switch keeps it. Use the project's effects removes the para
 waits while a theme or selection loads, because the effects it applies are not known until then.
 Unknown names in the address are reported and dropped, and playback continues with the others.
 A selection applies to the project and to every recorded `scenes:` entry; each scene keeps the
-parameters of the effects it configures, and a saved scene writes them into each scene copy. `H` hides the dock, which then returns while the pointer touches the
+parameters of the effects it configures, and a saved scene writes them into each scene copy.
+The menu starts from the project's own effects even while a recorded scene with other effects
+is on screen. `setcast live` does not take `effects=` from the address. `H` hides the dock, which then returns while the pointer touches the
 bottom edge, and `?` lists every shortcut.
 Restart the command after editing the project. Ctrl+C closes the server.
 

@@ -1,4 +1,5 @@
 import { loadLiveProject } from '@setcast/core/node';
+import { SetcastError } from '@setcast/core';
 import { play, type ThemeCatalog } from '@setcast/renderer-browser';
 import { themes } from '@setcast/themes';
 import { parseCommandArgs, parseNumber } from '../args.ts';
@@ -38,11 +39,13 @@ export async function run(argv: string[]): Promise<void> {
   const catalog: ThemeCatalog = {
     choices: Object.values(themes).map(({ name, description }) => ({ name, description })),
     load: async (theme, effects) => {
-      const next = await loadLiveProject(loaded.dir, {
-        themes,
-        theme: theme ?? values.theme,
-        effects,
-      });
+      if (effects) {
+        throw new SetcastError(
+          'setcast live does not take effects from the address.',
+          'Remove effects= from the address; live effects come from live.yaml and saved scenes.',
+        );
+      }
+      const next = await loadLiveProject(loaded.dir, { themes, theme: theme ?? values.theme });
       return next.project;
     },
   };

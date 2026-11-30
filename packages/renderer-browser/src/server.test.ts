@@ -1,7 +1,12 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { normalizeMix, SetcastError, type ResolvedProject } from '@setcast/core';
+import {
+  normalizeMix,
+  resolveEffectConfig,
+  SetcastError,
+  type ResolvedProject,
+} from '@setcast/core';
 import { expect, test, vi } from 'vite-plus/test';
 
 vi.mock('./bundle.ts', () => ({
@@ -116,9 +121,10 @@ test('player resolves each offered theme once, lists the project theme first and
 test('preview effect selections are validated, cached per revision and must match it', async () => {
   const { preview } = await import('./preview/server.ts');
   let files = project;
+  let grain = resolveEffectConfig({ name: 'grain' });
   const loadWithEffects = vi.fn(async (effects: readonly string[]) => ({
     ...files,
-    effects: effects.map((name) => ({ name, amount: 1 })),
+    effects: effects.map((name) => (name === 'grain' ? grain : resolveEffectConfig({ name }))),
   }));
   const server = await preview(project, { projectDir: '.', port: 0, loadWithEffects });
   const effects = async (query: string) => {
@@ -137,6 +143,10 @@ test('preview effect selections are validated, cached per revision and must matc
           'Unknown effect "blur" in the address. Available effects: grain, grade, crt, haze, glitch, vhs, signal.',
       },
     });
+    grain = { ...grain, amount: 0.9 };
+    expect((await effects('grain')).body.message).toBe(
+      'The project changed while these effects loaded.',
+    );
     files = { ...project, title: 'Unpublished edit' };
     expect((await effects('crt')).body.message).toBe(
       'The project changed while these effects loaded.',

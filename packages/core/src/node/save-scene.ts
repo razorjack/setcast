@@ -4,7 +4,7 @@ import { copySceneDirectory, sceneDirectory } from './copy-scenes.ts';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { SceneSelectionSchema, type SceneSelection } from '../live/scene-selection.ts';
 import { sceneAppearance, type SceneAppearance, type SceneProject } from '../project.ts';
 import { PANEL_DEFAULTS } from '../config.ts';
@@ -207,15 +207,14 @@ async function rewriteScene(
   resolved: SceneProject | undefined,
 ) {
   if (selection.art === 'project' && !selection.effects) return;
-  const file = join(directory, 'live.yaml');
-  const scene = parse(await readFile(file, 'utf8'));
+  const scene = await sourceConfig(directory, 'live.yaml');
   if (selection.art !== 'project') {
     const art = { background: selection.art === 'file' ? selection.artwork : undefined };
     await copyMedia(root, directory, art);
     scene.background = art.background;
   }
   if (selection.effects) scene.effects = structuredClone(resolved?.effects ?? []);
-  await writeFile(file, stringify(scene));
+  await writeFile(join(directory, 'live.yaml'), stringify(scene));
 }
 
 async function copyVisualizerMedia(
