@@ -76,7 +76,9 @@ identical pixels.
 
 Layers are omitted on a transparent output (`output.transparent`), with a loading warning,
 because a full-frame layer would replace the foreground's alpha. Filters still apply to the
-foreground. Effects work in `setcast live`; whole-set inputs such as `--travel-*` are absent there,
+foreground and keep fully transparent pixels clear, except where they move or soften it. The
+channel split of glitch, vhs and signal raises the alpha of partly transparent pixels, such as a
+translucent panel, because it recombines the separated channels by screening them. Effects work in `setcast live`; whole-set inputs such as `--travel-*` are absent there,
 so effects that use them fall back to time.
 
 ## Rules every effect follows
