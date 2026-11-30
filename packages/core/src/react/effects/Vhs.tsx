@@ -14,6 +14,8 @@ const REWIND_TURNS = 2;
 const HEAD_BAND = 0.014;
 /** Pixels per second the drifting tracking band climbs, at 1080p. */
 const TRACKING_SPEED = 90;
+/** The strength at which rewinds and breakdowns reach their full size; below it they shrink. */
+const FULL_REACTION = 0.5;
 const SALT = 0x7e5;
 
 /** The tape's condition on one frame, shared by the filter and the layers. */
@@ -22,7 +24,11 @@ interface Tape {
   wear: number;
   /** 1 as a rewind begins, falling to 0 as it settles. */
   rewind: number;
-  /** How far tracking has drifted through a breakdown, 0..1. */
+  /** How hard the rewind hits, 0..1, scaled by the strength. */
+  rewindLevel: number;
+  /** Whole frame heights the rewind rolls through: none on a faint tape. */
+  rewindTurns: number;
+  /** How far tracking has drifted through a breakdown, 0..1, scaled by the strength. */
   drift: number;
   scale: number;
   slot: number;
@@ -31,10 +37,14 @@ interface Tape {
 function tapeOf(frame: RenderFrame, strength: number): Tape {
   const { modulation, composition, timeSeconds } = frame;
   const clean = modulation['fx-vhs-clean'] ?? 0;
+  const reaction = Math.min(1, strength / FULL_REACTION);
+  const rewind = modulation['fx-vhs-rewind'] ?? 0;
   return {
     wear: strength * (1 - 0.85 * clean),
-    rewind: modulation['fx-vhs-rewind'] ?? 0,
-    drift: (modulation['fx-vhs-drift'] ?? 0) * (1 - clean),
+    rewind,
+    rewindLevel: rewind * reaction,
+    rewindTurns: Math.round(REWIND_TURNS * reaction),
+    drift: (modulation['fx-vhs-drift'] ?? 0) * (1 - clean) * reaction,
     scale: Math.min(composition.width, composition.height) / 1080,
     slot: slotAt(timeSeconds, NOISE_RATE),
   };
@@ -49,7 +59,7 @@ export function vhsFilter({ strength, frame }: EffectFrame<VhsConfig>): ReactNod
   const { height } = frame.composition;
   const bleed = Math.round((1 + 2.5 * tape.wear + 2 * tape.drift) * tape.scale);
   const rows = [...headRows(tape, height), ...trackingRows(tape, frame.timeSeconds, height)];
-  const roll = tape.rewind > 0 ? rollOffset((1 - tape.rewind) * REWIND_TURNS, height) : 0;
+  const roll = tape.rewind > 0 ? rollOffset((1 - tape.rewind) * tape.rewindTurns, height) : 0;
   return (
     <>
       <ChannelSplit red={bleed} blue={-Math.ceil(bleed / 2)} input="SourceGraphic" result="bleed" />
@@ -82,10 +92,10 @@ function headRows(tape: Tape, height: number): TornRow[] {
 
 /** Through a breakdown, a band of rows that climbs the frame and shivers sideways. */
 function trackingRows(tape: Tape, time: number, height: number): TornRow[] {
-  if (tape.drift === 0 && tape.rewind === 0) return [];
-  const band = Math.round(height * (0.05 + 0.08 * tape.rewind));
+  if (tape.drift === 0 && tape.rewindLevel === 0) return [];
+  const band = Math.round(height * (0.05 + 0.08 * tape.rewindLevel));
   const y = height - Math.round((time * TRACKING_SPEED * tape.scale) % (height + band));
-  const reach = (4 + 10 * tape.drift + 30 * tape.rewind) * tape.scale;
+  const reach = (4 + 10 * tape.drift + 30 * tape.rewindLevel) * tape.scale;
   const dx = Math.round(reach * (random(SALT, tape.slot, 2) - 0.3));
   return dx === 0 ? [] : [{ y, height: band, dx }];
 }
@@ -138,11 +148,11 @@ function dropouts(tape: Tape) {
 
 /** Noise bars over the drifting tracking band, and two more rolling with a rewind. */
 function trackingBars(noise: string, tape: Tape, time: number, height: number) {
-  const level = Math.max(tape.drift * 0.6, tape.rewind);
+  const level = Math.max(tape.drift * 0.6, tape.rewindLevel);
   if (level === 0) return null;
-  const band = Math.round(height * (0.03 + 0.05 * tape.rewind));
+  const band = Math.round(height * (0.03 + 0.05 * tape.rewindLevel));
   const climb = Math.round(time * TRACKING_SPEED * tape.scale);
-  const count = tape.rewind > 0 ? 3 : 1;
+  const count = tape.rewindLevel > 0 ? 3 : 1;
   return Array.from({ length: count }, (_, index) => {
     const y = height - ((climb + Math.round((index * height) / 3)) % (height + band));
     const style: CSSProperties = {
