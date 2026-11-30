@@ -14,7 +14,8 @@ effects:
 
 `effects:` takes one block or a list, applied in order; `[]` applies none. Without the key, a
 project applies the effects its theme names (`Theme.effects`); a project's key replaces the
-theme's list wholesale. Errors name the entry, such as `effects[1].amount`. `live.yaml` takes the
+theme's list wholesale. Darkroom is the only built-in theme with a default, `grain` at amount
+0.4: grain belongs to a darkroom print. Errors name the entry, such as `effects[1].amount`. `live.yaml` takes the
 same key, and effects belong to a scene's appearance: recorded `scenes:`, saved scenes, live pads
 and journal snapshots carry them like the theme. `setcast schema effect` prints the input schema.
 

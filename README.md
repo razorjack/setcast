@@ -392,7 +392,7 @@ qualification](docs/gpu-visualizer.md) and the [`examples/live-field`](examples/
 `effects:` adds a mood over any theme: one block or a list, applied in order; `[]` applies none.
 Each effect is a complete look with one `amount` (0 to 1) and a few keys, and it reacts to the
 music and the mix timeline on its own. Without the key, the project applies the effects its theme
-names, if any.
+names: darkroom prints with film grain (`grain`, amount 0.4), and `effects: []` turns it off.
 
 ```yaml
 effects:

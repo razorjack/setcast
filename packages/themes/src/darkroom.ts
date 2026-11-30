@@ -9,4 +9,5 @@ export const darkroom: Theme = {
   modulation: [],
   visualizer: { name: 'spectrogram', seconds: 8, gain: 1.2, fill: 'art' },
   tracklist: { before: 2, after: 2 },
+  effects: { name: 'grain', amount: 0.4 },
 };

@@ -1354,6 +1354,10 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   one `--exposure`, a correction toward luma 0.42, because the cells are the only place the art
   is seen at full strength. The tracklist runs along the upper rebate like edge printing and
   moves on a frame with each listing (`--row-offset` along x).
+  It is the only built-in theme with a default effect, `grain` at 0.4: the grain shows in the
+  printed cells and stays invisible on the black between them. Afterhours and bunker were tried
+  with haze, which greyed their drop frames, and long-exposure with grain, which a long exposure
+  does not have.
 - Escapement shows `.sc-art`, the file itself, in its band rather than `.sc-bg-img`. The band
   crosses the whole frame, so the blurred copy behind contained art (square sleeves in landscape,
   landscape art in portrait) would show in it as hard edges. It fits the file whole into the
