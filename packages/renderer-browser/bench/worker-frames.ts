@@ -11,8 +11,10 @@ import {
   resolveEffectConfigs,
   type GraphicsBackend,
   type RenderRuntime,
+  type EffectConfig,
   type ResolvedProject,
 } from '@setcast/core';
+import { readWholeSet } from '@setcast/core/node';
 import { qualifySourcePixels } from './worker-pixels.ts';
 
 const { values } = parseArgs({
@@ -27,7 +29,7 @@ const { values } = parseArgs({
     effects: { type: 'string' },
   },
 });
-const effects = resolveEffectConfigs(JSON.parse(values.effects ?? '[]'));
+const effects = values.effects ? resolveEffectConfigs(JSON.parse(values.effects)) : undefined;
 if (!values.out) throw new Error('Pass --out NEW_DIRECTORY for worker pixel comparisons.');
 const gl = values.gl as GraphicsBackend;
 assert(gl === 'auto' || gl === 'default' || gl === 'angle', 'Use --gl auto, default or angle.');
@@ -101,11 +103,7 @@ await withRenderSession(async () => {
   for (let round = 0; round < repeat; round++) {
     for (const theme of values.theme ? [values.theme] : Object.keys(themes)) {
       const loaded = await fixtureProject(root, theme);
-      const project = {
-        ...loaded,
-        effects,
-        modulation: [...loaded.modulation, ...effectRoutes(effects)],
-      };
+      const project = effects ? await withEffects(loaded, effects) : loaded;
       if (values.video) project.background = 'motion.mp4';
       for (const [width, height] of [dimensions, [...dimensions].reverse()] as const) {
         const scene = { ...project, width: width!, height: height! };
@@ -196,4 +194,17 @@ async function renderHash(project: ResolvedProject, theme: string, concurrency: 
     ['-v', 'error', '-xerror', '-i', out, '-map', '0:v', '-f', 'hash', '-hash', 'sha256', '-'],
     { encoding: 'utf8' },
   ).trim();
+}
+
+/** The fixture with `--effects` in place of the theme's, read again for whole-set data they need. */
+async function withEffects(
+  project: ResolvedProject,
+  configs: EffectConfig[],
+): Promise<ResolvedProject> {
+  const configured = {
+    ...project,
+    effects: configs,
+    modulation: [...project.modulation, ...effectRoutes(configs)],
+  };
+  return { ...configured, ...(await readWholeSet(configured, root)) };
 }
