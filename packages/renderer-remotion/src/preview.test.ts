@@ -36,6 +36,7 @@ const project: ResolvedProject = {
   presentation: 'playlist',
   modulation: [],
   visualizers: [{ name: 'spectrum' }],
+  effects: [],
   envelope: null,
   travel: null,
   branding: null,

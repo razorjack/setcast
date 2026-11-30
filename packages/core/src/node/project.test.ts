@@ -183,6 +183,84 @@ annotations: [{ kind: drop, at: 14 }]
     });
   });
 
+  test('effects take a list applied in order, and errors name the entry and its range', async () => {
+    const yaml = (list: string) => `audio: assets/mix.wav\ntheme: test\neffects: ${list}\n`;
+    const { project } = await load(yaml('[{ name: grain, amount: 0.4 }, { name: grain }]'), 'fx');
+    expect(project.effects).toMatchObject([
+      { name: 'grain', amount: 0.4, size: 1 },
+      { name: 'grain', amount: 0.5 },
+    ]);
+    expect((await load(yaml('[]'), 'fx-none')).project.effects).toEqual([]);
+
+    await expect(load(yaml('[{ name: grain }, { name: grain, amount: 2 }]'))).rejects.toMatchObject(
+      {
+        issues: [{ path: 'effects[1].amount', message: 'amount must be a number from 0 to 1.' }],
+      },
+    );
+    await expect(load(yaml('{ name: smoke }'))).rejects.toMatchObject({
+      issues: [{ path: 'effects.name', message: expect.stringContaining('Available: grain') }],
+    });
+    await expect(load(yaml('{ name: grain, tint: red }'))).rejects.toMatchObject({
+      issues: [{ path: 'effects', message: expect.stringMatching(/^Unknown key "tint"\. grain/) }],
+    });
+  });
+
+  test("effect routes follow the theme's patch and precede the project's", async () => {
+    const patched: Theme = {
+      ...theme,
+      name: 'patched',
+      modulation: [{ source: 'rms', target: 'fx-grain-wear' }],
+    };
+    const { project } = await load(
+      `audio: assets/mix.wav
+theme: patched
+effects: [{ name: grain }, { name: grain, amount: 0.2 }]
+modulation: [{ source: rms, target: fx-grain-flicker, range: [0, 0] }]
+`,
+      'fx-routes',
+      { patched },
+    );
+    const targets = project.modulation.map((route) => `${route.target}:${route.source}`);
+    expect(targets).toEqual([
+      'fx-grain-wear:rms',
+      'fx-grain-flicker:bass',
+      'fx-grain-wear:in:breakdown',
+      'fx-grain-flicker:rms',
+    ]);
+  });
+
+  test("a theme's effects apply unless the project names its own; errors name the theme", async () => {
+    const filmic: Theme = { ...theme, name: 'filmic', effects: [{ name: 'grain', amount: 0.3 }] };
+    const themes = { filmic };
+    const applied = await load('audio: assets/mix.wav\ntheme: filmic\n', 'fx-theme', themes);
+    expect(applied.project.effects).toMatchObject([{ name: 'grain', amount: 0.3, dust: 0.5 }]);
+    const own = await load('audio: assets/mix.wav\ntheme: filmic\neffects: []\n', 'fx-own', themes);
+    expect(own.project.effects).toEqual([]);
+    expect(own.project.modulation.some((route) => route.target.startsWith('fx-'))).toBe(false);
+
+    const broken: Theme = { ...theme, name: 'broken', effects: { name: 'grain', size: 9 } };
+    await expect(
+      load('audio: assets/mix.wav\ntheme: broken\n', 'fx-broken', { broken }),
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/^Theme "broken" has an invalid default effect: .*size/),
+      hint: expect.stringContaining('same blocks as effects:'),
+    });
+  });
+
+  test('a transparent output warns that effects draw no layers', async () => {
+    const { warnings } = await load(
+      `audio: assets/mix.wav
+theme: test
+output: { transparent: true, codec: prores-4444, file: out/set.mov }
+effects: [{ name: grain }]
+`,
+      'fx-transparent',
+    );
+    expect(warnings.join('\n')).toMatch(
+      /^output.transparent keeps the foreground's alpha, so grain/m,
+    );
+  });
+
   test("a theme's tracklist shows unless the project turns it off; errors name the theme", async () => {
     const listing: Theme = { ...theme, name: 'listing', tracklist: { after: 3 } };
     const themes = { listing };

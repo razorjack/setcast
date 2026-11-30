@@ -99,6 +99,7 @@ export function appearanceConfig(appearance: SceneAppearance): YamlConfig {
     bpm: appearance.bpm ?? undefined,
     beatOffset: appearance.beatOffset,
     visualizer: structuredClone(appearance.visualizers),
+    effects: structuredClone(appearance.effects),
     plugins: appearance.plugins?.map((plugin) => plugin.package),
     modulation: appearance.modulation,
   };

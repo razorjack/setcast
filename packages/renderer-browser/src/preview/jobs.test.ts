@@ -26,6 +26,7 @@ const project: ResolvedProject = {
   presentation: 'playlist',
   modulation: [],
   visualizers: [],
+  effects: [],
   envelope: null,
   travel: null,
   panel: null,

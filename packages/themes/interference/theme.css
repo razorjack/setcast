@@ -88,7 +88,7 @@
   --grade: brightness(var(--art-gain)) saturate(var(--chroma)) contrast(1.06);
 }
 .theme-interference .sc-bg-img {
-  filter: var(--grade) brightness(calc(1 + var(--drop-flash) * 0.45));
+  filter: var(--grade) brightness(calc(1 + var(--drop-flash) * 0.45)) var(--fx-art-filter,);
   translate: calc(var(--noise-a) * var(--tear) * 2cqw) 0;
 }
 

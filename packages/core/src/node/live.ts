@@ -13,9 +13,11 @@ import {
   parseConfigYaml,
   requireFile,
   resolveTheme,
+  resolveEffects,
   resolveVisualizers,
   resolveAppearance,
   type LoadOptions,
+  type SceneDrawing,
 } from './project.ts';
 
 const LIVE_CONFIG = 'live.yaml';
@@ -60,7 +62,11 @@ export async function loadLiveProject(
       'Whole-set visualizers are omitted live because the performance has no known endpoint.',
     );
   }
-  const project = resolveLiveProject(config, theme, await composeCss(theme, css), available);
+  const project = resolveLiveProject(config, theme, {
+    css: await composeCss(theme, css),
+    visualizers: available,
+    effects: liveYaml(() => resolveEffects(config.effects, theme)),
+  });
   if (plugins.length) project.plugins = plugins;
   await requireVisualizerAssets(root, project, options.dependencies, LIVE_CONFIG);
   warnings.push(...liveWarnings(project, config));
@@ -71,11 +77,10 @@ export async function loadLiveProject(
 function resolveLiveProject(
   config: LiveConfig,
   theme: Theme,
-  css: string,
-  selected: ResolvedLiveProject['visualizers'],
+  drawing: SceneDrawing,
 ): ResolvedLiveProject {
   return {
-    ...resolveAppearance(config, theme, css, selected),
+    ...resolveAppearance(config, theme, drawing),
     audio: null,
     mix: null,
     clockOffset: 0,
@@ -100,8 +105,13 @@ function resolveLiveProject(
 }
 
 function resolveLiveVisualizers(config: LiveConfig, theme: Theme, catalog: typeof visualizers) {
+  return liveYaml(() => resolveVisualizers(config.visualizer, theme, catalog));
+}
+
+/** Reports a block's issues against live.yaml rather than setcast.yaml. */
+function liveYaml<T>(resolve: () => T): T {
   try {
-    return resolveVisualizers(config.visualizer, theme, catalog);
+    return resolve();
   } catch (error) {
     if (error instanceof ConfigError) throw new ConfigError(LIVE_CONFIG, error.issues);
     throw error;

@@ -20,6 +20,7 @@ export const LiveConfigSchema = ProjectConfigSchema.pick({
   css: true,
   modulation: true,
   visualizer: true,
+  effects: true,
   plugins: true,
   bpm: true,
   beatOffset: true,

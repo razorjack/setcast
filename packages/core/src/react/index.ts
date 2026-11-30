@@ -75,3 +75,10 @@ export {
   visualizers,
   type Visualizer,
 } from './visualizers.ts';
+export {
+  defineEffect,
+  effects,
+  type Effect,
+  type EffectFrame,
+  type EffectLayers,
+} from './effects.tsx';

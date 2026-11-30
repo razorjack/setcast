@@ -23,6 +23,12 @@ import {
   type TracklistCounts,
 } from '../mix/tracklist.ts';
 import { resolveVisualizerConfigs, type VisualizerConfig } from '../visualizers.ts';
+import {
+  effectRoutes,
+  effects as defaultEffects,
+  resolveEffectConfigs,
+  type EffectConfig,
+} from '../effects.ts';
 import { loadCss } from './css.ts';
 import { readImageSize } from './image-size.ts';
 import { loadScenes } from './scenes.ts';
@@ -105,7 +111,11 @@ function resolveProject(
   let presentation = config.presentation.mode;
   if (presentation === 'auto') presentation = new Timeline(mix).overlaps ? 'dj' : 'playlist';
   const project: ResolvedProject = {
-    ...resolveAppearance(config, theme, css, resolveVisualizers(config.visualizer, theme, catalog)),
+    ...resolveAppearance(config, theme, {
+      css,
+      visualizers: resolveVisualizers(config.visualizer, theme, catalog),
+      effects: resolveEffects(config.effects, theme),
+    }),
     clockOffset: config.clockOffset,
     clockTotal: config.clockTotal ?? null,
     audio: config.audio,
@@ -131,12 +141,21 @@ type AppearanceSettings = Pick<
   'title' | 'background' | 'backgroundFit' | 'modulation' | 'bpm' | 'beatOffset' | 'branding'
 >;
 
-/** A scene's appearance from its YAML, its theme and its composed CSS. */
+/** What a scene draws, resolved from its YAML and its theme. */
+export interface SceneDrawing {
+  css: string;
+  visualizers: VisualizerConfig[];
+  effects: EffectConfig[];
+}
+
+/**
+ * A scene's appearance from its YAML, its theme and what it draws. The effects' default routes
+ * follow the theme's and precede the project's, so `modulation:` can re-route them.
+ */
 export function resolveAppearance(
   config: AppearanceSettings,
   theme: Theme,
-  css: string,
-  visualizers: VisualizerConfig[],
+  { css, visualizers, effects }: SceneDrawing,
 ): SceneAppearance {
   return {
     title: config.title,
@@ -145,7 +164,8 @@ export function resolveAppearance(
     theme: theme.name,
     css,
     visualizers,
-    modulation: [...themeRoutes(theme), ...config.modulation],
+    effects,
+    modulation: [...themeRoutes(theme), ...effectRoutes(effects), ...config.modulation],
     bpm: config.bpm ?? null,
     beatOffset: config.beatOffset,
     branding: config.branding ?? null,
@@ -175,7 +195,24 @@ function projectWarnings(
   project: ResolvedProject,
   input: ProjectConfigInput,
 ): string[] {
-  return [...modulationWarnings(config, project.modulation), ...panelWarnings(project, input)];
+  return [
+    ...modulationWarnings(config, project.modulation),
+    ...panelWarnings(project, input),
+    ...transparentEffectWarnings(project),
+  ];
+}
+
+/** A transparent output keeps the foreground's alpha, so effects draw no full-frame layers. */
+export function transparentEffectWarnings(
+  project: Pick<ResolvedProject, 'effects' | 'transparent'>,
+): string[] {
+  if (!project.transparent) return [];
+  const layered = project.effects.filter((config) => defaultEffects.get(config.name).layers);
+  if (layered.length === 0) return [];
+  const names = [...new Set(layered.map((config) => config.name))].join(', ');
+  return [
+    `output.transparent keeps the foreground's alpha, so ${names} draw no layers; filters still apply to the foreground. Remove output.transparent to see the layers.`,
+  ];
 }
 
 function panelWarnings(project: ResolvedProject, input: ProjectConfigInput): string[] {
@@ -411,6 +448,26 @@ export function resolveVisualizers(
     throw new SetcastError(
       `Theme "${theme.name}" has an invalid default visualizer: ${issue.path} ${issue.message}`,
       "A theme's default visualizer uses the same blocks as visualizer: in setcast.yaml.",
+      { cause: error },
+    );
+  }
+}
+
+/** The project's `effects:` when it has one, otherwise the theme's default, otherwise none. */
+export function resolveEffects(
+  written: unknown,
+  theme: Theme,
+  catalog = defaultEffects,
+): EffectConfig[] {
+  if (written !== undefined) return resolveEffectConfigs(written, catalog);
+  try {
+    return resolveEffectConfigs(theme.effects ?? [], catalog);
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    const issue = error.issues[0]!;
+    throw new SetcastError(
+      `Theme "${theme.name}" has an invalid default effect: ${issue.path} ${issue.message}`,
+      "A theme's default effects use the same blocks as effects: in setcast.yaml.",
       { cause: error },
     );
   }

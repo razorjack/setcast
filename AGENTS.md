@@ -72,6 +72,8 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
 - **live session**: an open-ended `setcast live` run, with no recorded file or finite mix.
 - **session journal**: the JSONL record of a live session (`journal.ts`).
 - **render session**: one browser and bundle shared by several exports (`withRenderSession`).
+- **effect**: an opt-in whole-frame treatment from `effects:` (grain, grade, …) with an `amount`,
+  drawn as layers inside the stage and/or an SVG filter. Not "filter" or "post-process".
 
 ## Workflow
 
@@ -90,6 +92,7 @@ vp run export-acceptance   # requires ffmpeg + ffprobe; export timing, assets, t
 vp run theme-stills [dir] [--at 1:51]   # one still per built-in theme + a contact sheet
 vp run tracklist-stills [--theme name]  # each theme's tracklist: playlist, DJ, glide, portrait, no panels
 vp run branding-stills [--theme name]   # each theme's branding: corners, backdrop, ident, portrait
+vp run effect-stills [--effect n] [--theme n] [--art file]  # each effect: quiet, breakdown, rewind, drop, portrait
 vp run render-bench [dir] [--help]     # compare render settings; timings and MP4s in out/bench
 vp run ready               # check + test + ban-check + smoke (baseline CI checks)
 cd examples/demo && vp run render [--range 1:00-1:10]      # full render / slice
@@ -446,6 +449,9 @@ names, `names`). Instances: `importers` (`@setcast/core`), `visualizers` (`@setc
 Each plugin kind is a small interface plus a Zod schema for its config. Extension points (roadmap
 list; implemented today: visualizer, theme, tracklist importer):
 
+- effects: a schema, default modulation routes, and an SVG filter per frame and/or layers
+  (`defineEffect`; grain ✓); `effects:` takes one block or a list applied in order; see
+  `docs/effects.md`
 - visualizers `(RenderFrame, config) → JSX` (spectrum ✓, radial ✓, meters ✓, oscilloscope ✓,
   vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, field ✓, tunnel ✓,
   constellation ✓); `visualizer:` takes one block
@@ -623,6 +629,11 @@ the blend, scale the glow with `filter: brightness()`, or shape the level with `
 band lights the lights nearest the art's first hue and the grey ones, the second those nearest
 its second hue.
 
+Effects draw under `.sc-fx.sc-fx-<name>` (`data-layer` `under` or `over`, `--fx-strength`); the
+stage root carries `data-effects` with the configured names, and `--fx-art-filter` when an
+effect is art-scoped. A theme whose `.sc-bg` rule sets `filter` appends `var(--fx-art-filter,)`.
+The frame filter sits on `.sc-fx-frame`, outside `.setcast`. See `docs/effects.md`.
+
 `.sc-meters` is HTML, not SVG: one `.sc-meter` per band (`data-band="bass"`) with its level in
 `--level`, 0..1, holding `.sc-meter-bar` > `.sc-meter-level` and a `.sc-meter-label`. The theme
 draws the meter from `--level`; base.css positions it (`--meters-top`, `--meters-height`) and,
@@ -707,6 +718,21 @@ and session instructions clearly distinguished from current work. Do not duplica
 
 ## Decisions
 
+- Effects (`effects:`) are scene appearance, resolved like `visualizer:`: the project's key
+  replaces `Theme.effects` wholesale, and errors name `effects[i]`. Core registers each effect's
+  schema and default routes; `@setcast/core/react` adds its drawing (`defineEffect`). Strength is
+  `amount` times the `fx-<name>` target. Default routes on `fx-<name>-<reaction>` targets sit
+  between the theme's patch and the project's, and `in:<section>` lets them hold a section.
+  Mix state is read directly only where no route source exists (glitch entrances). Layers are
+  stage children whose root is not a stacking context, so blend modes reach the scene; the frame
+  filter wraps `.setcast` from outside, and an art filter reaches `.sc-bg` through
+  `--fx-art-filter`, with an identity filter between bursts so stacking stays constant. Noise
+  tiles are drawn from integer hashes into canvas pixels once per document (PNG data URLs, held
+  through readiness) rather than shipped as assets: exact in every tab, sized to the output, and
+  no data URI in every project's CSS. Transparent output omits layers with a warning; filters
+  apply to the foreground. Live `intensity` scales effects' audio reactions through the analyzer,
+  not `amount`. Full-frame SVG filters measured cheap in the browser exporter (see
+  `docs/effects.md#cost`); do not assume `backdrop-filter` costs apply to them.
 - `plugins:` explicitly loads installed visualizer packages with API version 1. Each supplies
   an isomorphic `/setcast` schema definition and `/setcast/browser` default component. Node uses
   a per-project catalog; packages must not register themselves globally. Generated browser entries

@@ -165,6 +165,7 @@ modulation:                  # audio and timeline → CSS custom properties (--m
   - { source: beat, target: kick, curve: pow3, when: drop }   # 1 on every beat, needs bpm:
 
 visualizer: { name: spectrum, bars: 48, gain: 1 }   # or a list, or leave it to the theme; see Visualizers
+effects: [{ name: grain, amount: 0.5 }]   # whole-frame moods applied in order; see Effects
 panel: { dwell: 14, fade: 1.2 }   # entrance dwell; false shows no panels, only the tracklist
 tracklist: { before: 2, after: 2 }   # listings around the current one; true, false, or the counts
 branding: { logo: assets/logo.svg, name: Null Vector, event: Neurofunk Sessions }   # see Branding
@@ -385,6 +386,26 @@ seeks, live playback and both exporters. See [GPU visualizer usage and
 qualification](docs/gpu-visualizer.md) and the [`examples/live-field`](examples/live-field),
 [`examples/live-tunnel`](examples/live-tunnel) and
 [`examples/live-constellation`](examples/live-constellation) presets.
+
+## Effects
+
+`effects:` adds a mood over any theme: one block or a list, applied in order; `[]` applies none.
+Each effect is a complete look with one `amount` (0 to 1) and a few keys, and it reacts to the
+music and the mix timeline on its own. Without the key, the project applies the effects its theme
+names, if any.
+
+```yaml
+effects:
+  - { name: grain, amount: 0.4 }
+```
+
+| name    | looks like                                                       | keys and defaults                                 |
+| ------- | ---------------------------------------------------------------- | ------------------------------------------------- |
+| `grain` | film grain, dust and scratches; the exposure flickers with the bass | `amount: 0.5`, `size: 1`, `dust: 0.5`, `flicker: 0.5` |
+
+Every reaction is a modulation route you can re-route or silence, and a route on `fx-<name>`
+scales an effect's strength, for example to clear it after a drop. [Effects](docs/effects.md)
+lists each effect's reactions, CSS variables and cost.
 
 ## Tracklist
 

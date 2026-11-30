@@ -170,6 +170,28 @@ describe('timeline sources', () => {
     expect(evaluateModulation([ramp], at(20))['bg-zoom']).toBe(0);
   });
 
+  test('in: climbs over the window after a section starts and holds until another begins', () => {
+    const sections = new Timeline(
+      normalizeMix(
+        {
+          annotations: [
+            { kind: 'breakdown', at: 10 },
+            { kind: 'drop', at: 30, intensity: 1 },
+          ],
+        },
+        60,
+      ),
+    );
+    const held = route({ source: 'in:breakdown', window: 4 });
+    const value = (time: number) =>
+      evaluateModulation([held], { ...at(time), mix: sections.at(time) })['bg-zoom'];
+
+    expect(value(9)).toBe(0);
+    expect(value(11)).toBe(0.25);
+    expect(value(29)).toBe(1);
+    expect(value(30)).toBe(0);
+  });
+
   test('an event that never happens rests at range[0]', () => {
     const never = decay({ source: 'since:rewind', range: [0.2, 1] });
     expect(evaluateModulation([never], at(10))['bg-zoom']).toBe(0.2);

@@ -8,6 +8,7 @@ import { CONFIGURATION_SCHEMA_KINDS, configurationSchema } from './configuration
 import { ProjectConfigSchema } from '../config.ts';
 import { LiveConfigSchema } from '../live/live-config.ts';
 import { resolveVisualizerConfigs, visualizers } from '../visualizers.ts';
+import { resolveEffectConfigs } from '../effects.ts';
 
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 
@@ -86,6 +87,30 @@ describe('authoring JSON Schema', () => {
       expect(() => resolveVisualizerConfigs(input)).toThrow();
     }
     for (const name of visualizers.names()) expect(validate({ name })).toBe(true);
+  });
+
+  test("effect blocks name their effect and keep each effect's controls", () => {
+    const validate = ajv.compile(configurationSchema('effect'));
+    for (const input of [
+      [],
+      { name: 'grain' },
+      [
+        { name: 'grain', amount: 0.4 },
+        { name: 'grain', dust: 0 },
+      ],
+    ]) {
+      expect(validate(input), JSON.stringify(validate.errors)).toBe(true);
+      expect(() => resolveEffectConfigs(input)).not.toThrow();
+    }
+    for (const input of [
+      { amount: 0.5 },
+      { name: 'unknown' },
+      { name: 'grain', look: 'mono' },
+      { name: 'grain', amount: 2 },
+    ]) {
+      expect(validate(input)).toBe(false);
+      expect(() => resolveEffectConfigs(input)).toThrow();
+    }
   });
 
   test('includes registered extension schemas without a separate built-in name list', () => {

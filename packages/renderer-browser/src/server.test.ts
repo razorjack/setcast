@@ -21,6 +21,7 @@ const project: ResolvedProject = {
   mix: normalizeMix({}, 10),
   presentation: 'playlist',
   visualizers: [],
+  effects: [],
   modulation: [],
   envelope: null,
   travel: null,

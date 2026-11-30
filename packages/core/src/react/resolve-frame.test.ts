@@ -30,6 +30,7 @@ const project: ResolvedProject = {
   ),
   presentation: 'playlist',
   visualizers: [],
+  effects: [],
   envelope: null,
   travel: null,
   branding: null,

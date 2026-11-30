@@ -601,3 +601,49 @@
     line-height: 1.2;
   }
 }
+
+/* effects. Each effect draws under `.sc-fx-<name>`, which carries --fx-strength (0..1). Its
+   layers sit over the art and under everything else (data-layer='under'), or over the whole
+   scene (data-layer='over'). The root forms no stacking context, so each layer's blend mode
+   blends with the scene. The frame filter sits outside the stage; `--fx-art-filter` carries an
+   art-scoped filter to .sc-bg, and a theme that filters .sc-bg appends `var(--fx-art-filter,)`. */
+.sc-bg {
+  filter: var(--fx-art-filter, none);
+}
+.sc-fx-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.sc-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sc-fx > * {
+  position: absolute;
+}
+.sc-fx[data-layer='over'] > * {
+  z-index: 5;
+}
+
+/* grain: a light ink over dark art by default; light-ground themes set a dark ink and multiply */
+.sc-fx-grain-grain,
+.sc-fx-grain-flicker {
+  inset: 0;
+}
+.sc-fx-grain-grain,
+.sc-fx-grain-dust,
+.sc-fx-grain-scratch {
+  background: var(--fx-grain-ink, #fff);
+  mix-blend-mode: var(--fx-grain-blend, overlay);
+}
+.sc-fx-grain-grain {
+  mask-repeat: repeat;
+  opacity: calc(var(--fx-strength) * var(--fx-grain-opacity, 0.5));
+}
+.sc-fx-grain-dust {
+  border-radius: 50%;
+}

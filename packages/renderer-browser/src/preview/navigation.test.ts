@@ -20,6 +20,7 @@ const project: ResolvedProject = {
   fps: 30,
   presentation: 'dj',
   visualizers: [],
+  effects: [],
   envelope: null,
   travel: null,
   branding: null,

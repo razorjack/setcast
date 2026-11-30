@@ -6,6 +6,7 @@ import type { Announcement, Branding } from './branding.ts';
 import type { MixDocument } from './mix/mix-schema.ts';
 import type { ModRoute } from './modulation.ts';
 import type { TracklistCounts } from './mix/tracklist.ts';
+import type { EffectConfig } from './effects.ts';
 import type { VisualizerConfig } from './visualizers.ts';
 
 /**
@@ -36,6 +37,8 @@ export type ResolvedProject = {
   modulation: ModRoute[];
   /** The `visualizer:` entries in drawing order, each after its own schema filled in the defaults. */
   visualizers: VisualizerConfig[];
+  /** The `effects:` entries in the order they apply, each after its own schema filled in the defaults. */
+  effects: EffectConfig[];
   plugins?: ResolvedPlugin[];
   /**
    * The whole set's energy, when a visualizer draws it (`drawsWholeSet`). Loading a project leaves
@@ -104,6 +107,7 @@ export type SceneAppearance = Pick<
   | 'theme'
   | 'css'
   | 'visualizers'
+  | 'effects'
   | 'plugins'
   | 'modulation'
   | 'bpm'
@@ -119,6 +123,7 @@ export function sceneAppearance(scene: SceneProject): SceneAppearance {
     theme: scene.theme,
     css: scene.css,
     visualizers: scene.visualizers,
+    effects: scene.effects,
     ...(scene.plugins ? { plugins: scene.plugins } : {}),
     modulation: scene.modulation,
     bpm: scene.bpm,

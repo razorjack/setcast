@@ -133,7 +133,6 @@ export { Registry } from './registry.ts';
 export {
   SECONDS_CAP,
   beatVars,
-  readsTravel,
   stageData,
   stageVars,
   playVars,
@@ -279,6 +278,32 @@ export {
   type VisualizerSpec,
 } from './visualizers.ts';
 
+export {
+  GrainConfigSchema,
+  effectRoutes,
+  effects,
+  readsTravel,
+  resolveEffectConfig,
+  resolveEffectConfigs,
+  strengthTarget,
+  type EffectConfig,
+  type EffectInput,
+  type EffectSpec,
+  type GrainConfig,
+} from './effects.ts';
+export {
+  BURST_CLEARANCE_SECONDS,
+  BURST_SLOT_SECONDS,
+  ONSET_BURST_SECONDS,
+  hash,
+  random,
+  randomInt,
+  rollOffset,
+  slotAt,
+  startsBurst,
+  tornRows,
+  type TornRow,
+} from './effect-random.ts';
 export { pcmAnalyzer, coversPcmLookback, type PcmWindow } from './audio/pcm.ts';
 export { FFT_SIZE } from './audio/spectrum.ts';
 export { framesWithinMix } from './mix/frame-time.ts';

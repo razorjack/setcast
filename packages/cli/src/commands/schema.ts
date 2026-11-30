@@ -8,13 +8,13 @@ import {
 } from '@setcast/core';
 import { parseCommandArgs } from '../args.ts';
 
-export const help = `setcast schema [project|live|visualizer|venue|test-pattern|midi]
+export const help = `setcast schema [project|live|visualizer|effect|venue|test-pattern|midi]
 
 Print a JSON Schema for authoring configuration (default: project).
 Output is draft-2020-12 JSON on stdout. Generate a local file for editor association, e.g.
   setcast schema live > live.schema.json
 
-Schemas come from this installed version and its registered visualizers. They describe input
+Schemas come from this installed version and its registered visualizers and effects. They describe input
 before normalization. Use setcast validate for runtime configuration, timeline and asset checks.
 Use --project <dir> to include that recorded project's explicitly configured plugin schemas.
 No renderer, server, media probe or network request is started.`;

@@ -312,6 +312,11 @@ export const ProjectConfigSchema = z
        * Absent means the theme's default.
        */
       visualizer: z.unknown().optional(),
+      /**
+       * One block or a list applied in order; `resolveEffectConfigs` checks each against its own
+       * schema. Absent means the theme's default.
+       */
+      effects: z.unknown().optional(),
       panel: PanelSchema.prefault({}),
       /** The listings around the current one. Absent means the theme's default. */
       tracklist: TracklistSchema.optional(),

@@ -326,6 +326,20 @@ dark type on a light ground sets `--brand-halo` (halo color, default black) and 
 (the announcement's ground, default translucent black) to its paper. Both elements are measured
 like the panels: `--bg-luma-behind` and `--bg-detail-behind` describe the art behind them.
 
+## Effects
+
+`Theme.effects` names effects the theme applies when `setcast.yaml` has no `effects:` key,
+written like that key: one block or a list. Enable one only where it belongs to the theme's
+identity, at a modest `amount`. A theme that adopts an effect drops its own equivalent treatment so
+the two do not stack. An invalid default is reported under the theme's name.
+
+Effects add `.sc-fx.sc-fx-<name>` roots inside the stage (`data-layer` `under` or `over`, with
+`--fx-strength`), `data-effects` on the stage root and, for an art-scoped effect, `--fx-art-filter`.
+A theme whose `.sc-bg` rule sets `filter` appends `var(--fx-art-filter,)` to keep art-scoped
+effects working. A light-ground theme sets the ink variables (`--fx-grain-ink`, `--fx-grain-blend`,
+`--fx-grain-opacity`, and the matching variables of other effects) on `.setcast.theme-<name>`.
+[Effects](effects.md) lists every effect's elements, variables and modulation targets.
+
 ## Scoped modulation
 
 Routes accept `scope: mix` (default) or `scope: play`. Mix routes produce stage `--mod-*`

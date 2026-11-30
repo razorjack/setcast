@@ -106,7 +106,7 @@
       pow(clamp(0.1, var(--art-luma) / var(--bg-luma, var(--art-luma)), 4), var(--bg-correction, 1))
     )
     contrast(calc(1.3 + var(--drop-flash) * 0.5)) brightness(calc(1 + var(--rewind-flash) * 0.8))
-    url(./print.svg#print);
+    url(./print.svg#print) var(--fx-art-filter,);
   opacity: calc(1 - var(--drain, 0) * 0.55);
 }
 /* the subject lifted clear of the stripes, as far as the resting stripes still cover the art's

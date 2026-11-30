@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { summarizeEnvelope, travelOf } from '../audio/analysis.ts';
 import { SetcastError } from '../errors.ts';
 import type { ResolvedProject } from '../project.ts';
-import { readsTravel } from '../stage.ts';
+import { readsTravel } from '../effects.ts';
 import { drawsWholeSet } from '../visualizers.ts';
 import { readSetEnergy, readsWholeSet } from './audio.ts';
 

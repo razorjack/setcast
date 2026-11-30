@@ -9,25 +9,40 @@ import {
   type FrameArea,
 } from '../background.ts';
 import { showsIdentity } from '../branding.ts';
+import type { ResolvedProject } from '../project.ts';
 import { beatVars, stageData, stageVars, travelVars } from '../stage.ts';
-import { Background, useBackgroundArt } from './components/Background.tsx';
+import { Background, useBackgroundArt, type BackgroundArt } from './components/Background.tsx';
 import { Branding } from './components/Branding.tsx';
 import { Header } from './components/Header.tsx';
 import { NowPlaying } from './components/NowPlaying.tsx';
 import { Tracklist } from './components/Tracklist.tsx';
 import { UpNext } from './components/UpNext.tsx';
-import { useFrame } from './frame.tsx';
+import { useFrame, type RenderFrame } from './frame.tsx';
 import { useFontsReady } from './renderer.tsx';
 import { resolveVisualizer } from './visualizers.ts';
+import {
+  artFilterVar,
+  effectFilters,
+  EffectFilterDefinitions,
+  EffectLayersOf,
+  filterChain,
+  useActiveEffects,
+  type ActiveEffect,
+  type EffectFilter,
+} from './effects.tsx';
 
 /**
  * The whole scene: theme CSS, background, visualizers, header, now-playing panel, either the
- * tracklist or up next, and branding.
+ * tracklist or up next, branding and effects. The effects' frame filter sits on a wrapper outside
+ * the theme's `.setcast` element, so it changes no containing block or selector match.
  */
 export function Stage() {
-  const { composition } = useFrame();
+  const frame = useFrame();
+  const { composition } = frame;
   const transparent = composition.project.transparent;
   const brightness = composition.performance?.brightness ?? 1;
+  const effects = useActiveEffects(frame);
+  const filters = effectFilters(effects, frame);
   return (
     <div
       className="sc-output"
@@ -39,16 +54,26 @@ export function Stage() {
         opacity: transparent ? brightness : undefined,
       }}
     >
-      <div style={{ position: 'relative', zIndex: 0 }}>
-        <SceneStage />
+      <div
+        className="sc-fx-frame"
+        style={{ position: 'relative', zIndex: 0, filter: filterChain(filters, 'frame') }}
+      >
+        <SceneStage effects={effects} filters={filters} />
       </div>
       {!transparent && <OutputDimmer brightness={brightness} />}
     </div>
   );
 }
 
-function SceneStage() {
-  const { composition, mix, modulation, timeSeconds } = useFrame();
+/** This frame's effects, which the stage draws as layers and whose filters it defines. */
+interface StageEffects {
+  effects: readonly ActiveEffect[];
+  filters: readonly EffectFilter[];
+}
+
+function SceneStage({ effects, filters }: StageEffects) {
+  const frame = useFrame();
+  const { composition, mix } = frame;
   const { project, width, height } = composition;
   useFontsReady(project.css);
   const background = project.transparent ? null : currentBackground(mix, project.background);
@@ -68,13 +93,7 @@ function SceneStage() {
     width,
     height,
     visibility: measuringArt ? 'hidden' : undefined,
-    ...stageVars(mix, timeSeconds, composition.durationSeconds),
-    ...beatVars(timeSeconds, project.bpm, project.beatOffset),
-    ...travelVars(project.travel, timeSeconds),
-    ...modulationVars(modulation),
-    ...backgroundVars(backgroundArt),
-    '--performance-intensity': composition.performance?.intensity ?? 1,
-    '--performance-brightness': composition.performance?.brightness ?? 1,
+    ...stageVariables(frame, backgroundArt, filters),
   };
 
   return (
@@ -86,11 +105,13 @@ function SceneStage() {
       data-transparent={project.transparent}
       data-bg-calm={backgroundArt?.stats.calm.anchor}
       data-presentation={project.presentation}
+      data-effects={effectNames(project.effects)}
       data-brand-position={showsIdentity(project.branding) ? project.branding.position : undefined}
       style={style}
     >
       <style>{project.css}</style>
       <StageBackground transparent={project.transparent} />
+      {!project.transparent && <EffectLayersOf active={effects} place="Under" />}
       {visualizers.map(({ Component, config }, index) => (
         <Component key={index} config={config} />
       ))}
@@ -98,9 +119,34 @@ function SceneStage() {
       <NowPlaying />
       {project.tracklist ? <Tracklist counts={project.tracklist} /> : <UpNext />}
       <Branding />
+      {!project.transparent && <EffectLayersOf active={effects} place="Over" />}
+      <EffectFilterDefinitions filters={filters} />
     </div>
   );
 }
+
+/** The stage's custom properties: the mix, tempo, travel, modulation, the art and effects. */
+function stageVariables(
+  { composition, mix, modulation, timeSeconds }: RenderFrame,
+  backgroundArt: BackgroundArt | null,
+  filters: readonly EffectFilter[],
+): CSSProperties {
+  const { project, performance } = composition;
+  return {
+    ...stageVars(mix, timeSeconds, composition.durationSeconds),
+    ...beatVars(timeSeconds, project.bpm, project.beatOffset),
+    ...travelVars(project.travel, timeSeconds),
+    ...modulationVars(modulation),
+    ...backgroundVars(backgroundArt),
+    ...artFilterVar(project.effects, filters),
+    '--performance-intensity': performance?.intensity ?? 1,
+    '--performance-brightness': performance?.brightness ?? 1,
+  };
+}
+
+/** The configured effects, so a theme can adapt to one with `[data-effects~='vhs']`. */
+const effectNames = (configs: ResolvedProject['effects']) =>
+  configs.length ? [...new Set(configs.map((config) => config.name))].join(' ') : undefined;
 
 function StageBackground({ transparent }: { transparent?: boolean }) {
   if (transparent) return <style>{TRANSPARENT_STAGE_CSS}</style>;

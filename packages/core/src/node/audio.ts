@@ -10,7 +10,7 @@ import {
 } from '../audio/analysis.ts';
 import type { Pcm } from '../audio/audio.ts';
 import type { ResolvedProject } from '../project.ts';
-import { readsTravel } from '../stage.ts';
+import { readsTravel } from '../effects.ts';
 import { drawsWholeSet } from '../visualizers.ts';
 import { Resampler } from './resampler.ts';
 import { SetcastError } from '../errors.ts';

@@ -38,6 +38,7 @@ export interface ValidationDocument {
     fps: number;
     durationSeconds: number | null;
     visualizers: string[];
+    effects: string[];
   } | null;
 }
 export interface ValidationReport {
@@ -209,6 +210,7 @@ function summarize(
     fps: project.fps,
     durationSeconds: project.mix ? toSeconds(project.mix.duration) : null,
     visualizers: project.visualizers.map((visualizer) => visualizer.name),
+    effects: project.effects.map((effect) => effect.name),
   };
 }
 

@@ -7,12 +7,14 @@ import { TimeSchema } from '../time-schema.ts';
 import { MidiProfileSchema } from '../live/midi.ts';
 import { GpuCanvasConfigSchema } from '../gpu.ts';
 import { visualizers } from '../visualizers.ts';
+import { effects } from '../effects.ts';
 import { SetcastError } from '../errors.ts';
 
 export const CONFIGURATION_SCHEMA_KINDS = [
   'project',
   'live',
   'visualizer',
+  'effect',
   'venue',
   'test-pattern',
   'midi',
@@ -22,10 +24,18 @@ export type ConfigurationSchemaKind = (typeof CONFIGURATION_SCHEMA_KINDS)[number
 /** Authoring schemas describe inputs; runtime loaders still check assets and semantic constraints. */
 export function configurationSchema(kind: ConfigurationSchemaKind, catalog = visualizers) {
   const visualizer = visualizerSchema(catalog);
+  const effect = effectSchema();
   const schemas = {
-    project: ProjectConfigSchema.extend({ visualizer: visualizer.optional() }),
-    live: LiveConfigSchema.extend({ visualizer: visualizer.optional() }),
+    project: ProjectConfigSchema.extend({
+      visualizer: visualizer.optional(),
+      effects: effect.optional(),
+    }),
+    live: LiveConfigSchema.extend({
+      visualizer: visualizer.optional(),
+      effects: effect.optional(),
+    }),
     visualizer,
+    effect,
     venue: VenueSchema,
     'test-pattern': TestPatternPresetSchema,
     midi: MidiProfileSchema,
@@ -40,7 +50,7 @@ export function configurationSchema(kind: ConfigurationSchemaKind, catalog = vis
     ...z.toJSONSchema(schema, {
       io: 'input',
       target: 'draft-2020-12',
-      metadata: descriptions(visualizer),
+      metadata: descriptions(visualizer, effect),
     }),
     title: `Setcast ${kind} configuration`,
     $comment:
@@ -60,11 +70,21 @@ function visualizerSchema(catalog: typeof visualizers) {
   return z.union([entry, z.array(entry)]);
 }
 
-function descriptions(visualizer: z.ZodType) {
+/** Every effect names itself; there is no default effect. */
+function effectSchema() {
+  const entry = z.union(effects.names().map((name) => effects.get(name).schema));
+  return z.union([entry, z.array(entry)]);
+}
+
+function descriptions(visualizer: z.ZodType, effect: z.ZodType) {
   const metadata = z.registry<{ description: string; examples?: unknown[] }>();
   metadata.add(visualizer, {
     description:
       'One visualizer block or an ordered list; [] draws none. Omit visualizer to use the theme default.',
+  });
+  metadata.add(effect, {
+    description:
+      'One effect block or an ordered list applied in order; [] applies none. Omit effects to use the theme default.',
   });
   metadata.add(TimeSchema, {
     description:

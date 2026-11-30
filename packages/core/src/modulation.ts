@@ -3,6 +3,7 @@ import { FEATURE_SOURCES, type AudioAnalyzer, type FeatureSource } from './audio
 import { ANNOTATION_KINDS, SECTION_KINDS } from './mix/mix-schema.ts';
 import { clamp } from './motion.ts';
 import { beatPhase } from './stage.ts';
+import { toSeconds } from './time.ts';
 import {
   sinceAnnotation,
   untilAnnotation,
@@ -23,14 +24,17 @@ export type Curve = keyof typeof CURVES;
 /**
  * Event-driven sources. `since:drop` is 1 at the drop and falls to 0 over `window` seconds.
  * `until:drop` is the anticipation: it climbs to 1 as the drop approaches and releases to 0 once
- * the drop lands, where `since:drop` takes over.
+ * the drop lands, where `since:drop` takes over. `in:breakdown` holds a section: it climbs to 1
+ * over `window` seconds after the section starts and stays there until another section begins.
  */
 export type TimelineSource =
   | `since:${(typeof ANNOTATION_KINDS)[number]}`
-  | `until:${(typeof ANNOTATION_KINDS)[number]}`;
-export const TIMELINE_SOURCES: TimelineSource[] = ANNOTATION_KINDS.flatMap(
-  (type): TimelineSource[] => [`since:${type}`, `until:${type}`],
-);
+  | `until:${(typeof ANNOTATION_KINDS)[number]}`
+  | `in:${(typeof SECTION_KINDS)[number]}`;
+export const TIMELINE_SOURCES: TimelineSource[] = [
+  ...ANNOTATION_KINDS.flatMap((type): TimelineSource[] => [`since:${type}`, `until:${type}`]),
+  ...SECTION_KINDS.map((kind): TimelineSource => `in:${kind}`),
+];
 
 /** Tempo sources: 1 on the beat (or the bar's downbeat), falling to 0 just before the next. 0 without `bpm:`. */
 export const BEAT_SOURCES = ['beat', 'bar'] as const;
@@ -42,6 +46,9 @@ const SOURCES = [...FEATURE_SOURCES, ...TIMELINE_SOURCES, ...BEAT_SOURCES] as [
   ...ModSource[],
 ];
 
+const SOURCE_KINDS =
+  'Audio: bass, mids, highs, rms, onset. Timeline: since:<event>, until:<event> or in:<section>. Tempo: beat, bar.';
+
 export const ModRouteSchema = z.strictObject({
   scope: z
     .enum(['mix', 'play'], { error: 'Use mix for stage routes or play for per-panel routes.' })
@@ -49,8 +56,8 @@ export const ModRouteSchema = z.strictObject({
   source: z.enum(SOURCES, {
     error: (issue) =>
       typeof issue.input === 'string'
-        ? `Unknown source "${issue.input}". Audio: bass, mids, highs, rms, onset. Timeline: since:<event> or until:<event>. Tempo: beat, bar.`
-        : 'source is required. Audio: bass, mids, highs, rms, onset. Timeline: since:<event> or until:<event>. Tempo: beat, bar.',
+        ? `Unknown source "${issue.input}". ${SOURCE_KINDS}`
+        : `source is required. ${SOURCE_KINDS}`,
   }),
   /** Exposed to CSS as `--mod-<target>`. */
   target: z
@@ -79,7 +86,7 @@ export const ModRouteSchema = z.strictObject({
     .min(0, { error: 'smooth must be from 0 to 2 seconds.' })
     .max(2, { error: 'smooth must be from 0 to 2 seconds.' })
     .default(0),
-  /** Seconds a `since:` / `until:` source ramps over. Audio sources ignore it. */
+  /** Seconds a `since:`, `until:` or `in:` source ramps over. Audio sources ignore it. */
   window: z
     .number({ error: 'window must be greater than 0 and no more than 60 seconds.' })
     .positive({ error: 'window must be greater than 0 seconds.' })
@@ -144,7 +151,8 @@ function sourceValue(route: ModRoute, context: ModContext): number {
   }
   if (!isTimeline(source)) return smoothedFeature(source, route.smooth, context);
 
-  const [direction, type] = source.split(':') as ['since' | 'until', string];
+  const [direction, type] = source.split(':') as ['since' | 'until' | 'in', string];
+  if (direction === 'in') return sectionRamp(type, route.window, context);
   const seconds =
     direction === 'since'
       ? sinceAnnotation(
@@ -160,6 +168,13 @@ function sourceValue(route: ModRoute, context: ModContext): number {
           context.play?.run,
         );
   return 1 - seconds / route.window;
+}
+
+/** 0 outside the section, rising to 1 over `window` seconds after it starts. */
+function sectionRamp(kind: string, window: number, context: ModContext): number {
+  const section = context.play ? context.play.section : context.mix.mixSection;
+  if (section?.kind !== kind) return 0;
+  return toSeconds(context.mix.time - section.start) / window;
 }
 
 /** Frame-independent smoothing: a recency-weighted average over the trailing window. */

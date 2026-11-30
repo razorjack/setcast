@@ -23,6 +23,7 @@ function project(overrides: Partial<ResolvedProject> = {}): ResolvedProject {
     audio: 'audio.wav',
     css: 'a { transform: translateX(calc(var(--travel-bass) * 1px)); }',
     visualizers: resolveVisualizerConfigs({ name: 'overview' }),
+    effects: [],
     envelope: null,
     travel: null,
     ...overrides,

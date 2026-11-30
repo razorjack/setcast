@@ -842,5 +842,9 @@
 .setcast.theme-pirate {
   --brand-top: calc(var(--margin) + 7cqh);
   --brand-halo: var(--paper);
+  /* effects draw in this theme's ink on its light ground */
+  --fx-grain-ink: var(--toner);
+  --fx-grain-blend: multiply;
+  --fx-grain-opacity: 0.16;
   --brand-plate: var(--paper);
 }

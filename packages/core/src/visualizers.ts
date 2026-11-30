@@ -5,13 +5,13 @@ import type { ResolvedProject } from './project.ts';
 import { Registry } from './registry.ts';
 import { GpuCanvasConfigSchema } from './gpu.ts';
 
-/** A number in a `visualizer:` block, with one message for every way it can be wrong. */
-function numberSetting(key: string, min: number, max: number) {
+/** A number in a `visualizer:` or `effects:` block, with one message for every way it can be wrong. */
+export function numberSetting(key: string, min: number, max: number) {
   const error = `${key} must be a number from ${min} to ${max}.`;
   return z.number({ error }).min(min, { error }).max(max, { error });
 }
 
-function wholeNumberSetting(key: string, min: number, max: number) {
+export function wholeNumberSetting(key: string, min: number, max: number) {
   const error = `${key} must be a whole number from ${min} to ${max}.`;
   return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
 }
@@ -290,7 +290,7 @@ export function resolveVisualizerConfig(
   path = 'visualizer',
   catalog = visualizers,
 ): VisualizerConfig {
-  const entry = parseEntry(VisualizerEntrySchema, written, path);
+  const entry = parseBlock(VisualizerEntrySchema, written, path);
   if (!catalog.has(entry.name)) {
     throw new ConfigError('setcast.yaml', [
       {
@@ -299,10 +299,11 @@ export function resolveVisualizerConfig(
       },
     ]);
   }
-  return parseEntry(catalog.get(entry.name).schema, entry, path) as VisualizerConfig;
+  return parseBlock(catalog.get(entry.name).schema, entry, path) as VisualizerConfig;
 }
 
-function parseEntry<T>(schema: z.ZodType<T>, written: unknown, path: string): T {
+/** Parses one block of a `setcast.yaml` list; `path` locates it, such as `effects[1]`. */
+export function parseBlock<T>(schema: z.ZodType<T>, written: unknown, path: string): T {
   const parsed = schema.safeParse(written);
   if (parsed.success) return parsed.data;
   throw new ConfigError('setcast.yaml', underPath(path, zodIssues(parsed.error)));

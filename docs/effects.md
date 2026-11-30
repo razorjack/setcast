@@ -1,0 +1,106 @@
+# Effects
+
+An effect is a whole-frame treatment that sets the mood of a set on top of any theme: film grain,
+a color grade, a CRT, club haze, digital glitches, a VHS tape or a weak broadcast signal. Each is a
+complete look with one `amount` (0..1) and a few parameters. Effects respond to the music and the
+mix timeline through modulation routes that `modulation:` can re-route or silence.
+
+```yaml
+effects:
+  - name: vhs
+    amount: 0.6
+  - name: grain
+```
+
+`effects:` takes one block or a list, applied in order; `[]` applies none. Without the key, a
+project applies the effects its theme names (`Theme.effects`); a project's key replaces the
+theme's list wholesale. Errors name the entry, such as `effects[1].amount`. `live.yaml` takes the
+same key, and effects belong to a scene's appearance: recorded `scenes:`, saved scenes, live pads
+and journal snapshots carry them like the theme. `setcast schema effect` prints the input schema.
+
+## Strength and reactions
+
+An effect's strength on a frame is `amount` times the modulation target `fx-<name>`, clamped to
+0..1. No route writes `fx-<name>` by default, so the strength is `amount`. A route on it fades an
+effect with the music or the timeline:
+
+```yaml
+modulation:
+  - { source: since:drop, target: fx-vhs, range: [1, 0], window: 8 }   # clean for 8 s after a drop
+```
+
+Each effect's built-in reactions are default routes on documented targets (`fx-<name>-<reaction>`,
+listed below). They follow the theme's patch and precede the project's routes, so a project route
+on the same target replaces one. A route with `range: [0, 0]` silences a reaction. The
+`in:<section>` source, added for effects but usable anywhere, is 1 while a section is current: it
+climbs over `window` seconds after the section starts and drops to 0 when another begins.
+
+Live performance `intensity` scales the audio features that every route reads, so it scales the
+audio reactions of effects as it scales visualizers. It does not scale `amount`. Brightness and
+blackout cover effects, because the dimmer sits above them. Journal replay reproduces live
+effects: they are part of the scene snapshot, and timeline reactions rest in live mode like any
+timeline route.
+
+## Mechanisms
+
+Effects draw in two ways:
+
+- **Layers**: elements inside the stage, under `.sc-fx.sc-fx-<name>`. `data-layer='under'`
+  layers sit over the art and below visualizers and credits; `data-layer='over'` layers sit over
+  the whole scene at `z-index: 5`, above branding (4). The root carries `--fx-strength` (0..1).
+  It forms no stacking context, so each layer's `mix-blend-mode` blends with the scene.
+- **Filters**: an SVG filter per effect and frame. A `scope: frame` filter applies to a wrapper
+  outside `.setcast` (`.sc-fx-frame`), so no theme selector, container query or containing block
+  changes. A `scope: art` filter applies to `.sc-bg` through `--fx-art-filter`. A theme whose
+  `.sc-bg` rule sets its own `filter` appends `var(--fx-art-filter,)`; bristol, darkroom and
+  interference do. While an art-scoped effect is configured, `.sc-bg` always has a filter (an
+  identity filter between bursts), so the stacking of the art's own layers never changes between
+  frames. The filter elements sit inside the stage (`.sc-fx-filters`), so their CSS properties
+  such as `flood-color` read theme variables.
+
+The stage root carries `data-effects="vhs grain"` with the configured effect names, so a theme can
+adapt to an active effect: `.theme-x[data-effects~='vhs'] .sc-title { … }`.
+
+Every value derives from the `RenderFrame`: frame time, audio, mix state and modulation. There is
+no CSS animation, `Math.random` or state across frames. Randomness is an integer hash of a time
+slot and a salt (`hash`, `random` in `@setcast/core`). Noise textures are drawn once per document
+from those hashes into exact canvas pixels, held through the renderer's readiness, and moved by
+whole pixels. A still therefore equals the same frame in playback, and every render tab draws
+identical pixels.
+
+Layers are omitted on a transparent output (`output.transparent`), with a loading warning,
+because a full-frame layer would replace the foreground's alpha. Filters still apply to the
+foreground. Effects work in `setcast live`; whole-set inputs such as `--travel-*` are absent there,
+so effects that use them fall back to time.
+
+## Rules every effect follows
+
+- Credits, tracklist and branding stay readable. Distortion and chroma shift reach text only in
+  short bursts or at a capped strength; `scope: art` keeps a filter off the text entirely.
+- Regular patterns (scanlines, masks, herringbone) are fine-pitched, low in contrast, or both.
+- Noise steps at most 12 times a second where it can, and stays coarse and low in amplitude, so
+  H.264 and YouTube's re-encode keep it.
+- Bursts and flickers stay under 3 per second, and no burst steps luminance by 10% or more.
+- Ink and blend are CSS variables, so a light-ground theme sets a dark ink.
+- Every effect holds at 9:16, and motion is in whole pixels.
+
+## grain
+
+Film emulsion: grain, sparse dust and scratches, and an exposure that flickers with the bass. A
+new grain pattern every 1/12 s, film's own rate; dust and scratches increase through a breakdown.
+
+| key       | default | meaning                                               |
+| --------- | ------- | ----------------------------------------------------- |
+| `amount`  | 0.5     | strength                                              |
+| `size`    | 1       | grain size, 0.5 to 3, as a multiple of a 1080p grain  |
+| `dust`    | 0.5     | dust and scratch density, 0 to 1                      |
+| `flicker` | 0.5     | exposure flicker depth, 0 to 1 (at most 4% luminance) |
+
+| target             | default route                     | effect                       |
+| ------------------ | --------------------------------- | ---------------------------- |
+| `fx-grain-flicker` | `bass`, `smooth: 0.1`             | brightens the exposure       |
+| `fx-grain-wear`    | `in:breakdown`, `window: 8`       | more dust and scratches      |
+
+CSS: `--fx-grain-ink` (`#fff`), `--fx-grain-blend` (`overlay`), `--fx-grain-opacity` (0.5).
+Elements: `.sc-fx-grain-grain`, `.sc-fx-grain-dust`, `.sc-fx-grain-scratch`,
+`.sc-fx-grain-flicker`. A light-ground theme sets a dark ink and `multiply`.
