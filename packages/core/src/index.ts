@@ -294,6 +294,7 @@ export {
   readsTravel,
   resolveEffectConfig,
   resolveEffectConfigs,
+  selectEffects,
   strengthTarget,
   type EffectConfig,
   type EffectInput,

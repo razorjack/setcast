@@ -14,18 +14,21 @@ import { clearSpinnerOnError, spinner, warn } from './ui.ts';
 const warned = new Set<string>();
 
 /**
- * Loads the project in `dir`; `theme` replaces the one its setcast.yaml names. A command that
- * loads the project once per theme prints each warning once.
+ * Loads the project in `dir`; `theme` replaces the one its setcast.yaml names, and `effects` names
+ * the effects to apply instead of its selection. A command that loads the project once per theme
+ * prints each warning once.
  */
 export async function load(
   dir = '.',
   theme?: string,
   dependencies?: Set<string>,
+  effects?: readonly string[],
 ): Promise<LoadedProject> {
   const loaded = await loadProject(resolve(dir), {
     themes,
     dependencies,
     theme,
+    effects,
     probeDuration: (audio, root) => probeAudio({ audio }, root),
   });
   for (const warning of loaded.warnings) {

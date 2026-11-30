@@ -31,7 +31,7 @@ export interface LoadedLiveProject {
 /** Missing live.yaml uses defaults; an existing file is always validated. No audio is probed. */
 export async function loadLiveProject(
   dir: string,
-  options: Pick<LoadOptions, 'themes' | 'theme' | 'dependencies'> = {},
+  options: Pick<LoadOptions, 'themes' | 'theme' | 'effects' | 'dependencies'> = {},
 ): Promise<LoadedLiveProject> {
   const root = resolve(dir);
   await requireDirectory(root);
@@ -65,7 +65,7 @@ export async function loadLiveProject(
   const project = resolveLiveProject(config, theme, {
     css: await composeCss(theme, css),
     visualizers: available,
-    effects: liveYaml(() => resolveEffects(config.effects, theme)),
+    effects: liveYaml(() => resolveEffects(config.effects, theme, options.effects)),
   });
   if (plugins.length) project.plugins = plugins;
   await requireVisualizerAssets(root, project, options.dependencies, LIVE_CONFIG);

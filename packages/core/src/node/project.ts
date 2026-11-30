@@ -27,6 +27,7 @@ import {
   effectRoutes,
   effects as defaultEffects,
   resolveEffectConfigs,
+  selectEffects,
   type EffectConfig,
 } from '../effects.ts';
 import { loadCss } from './css.ts';
@@ -53,6 +54,11 @@ export interface LoadOptions {
   themes?: Record<string, Theme>;
   /** A theme to use instead of the one `setcast.yaml` names, such as the CLI's `--theme`. */
   theme?: string;
+  /**
+   * The names of the effects to apply instead of the project's selection, as a viewer toggles them
+   * in the player. Effects the project or theme configures keep their parameters (`selectEffects`).
+   */
+  effects?: readonly string[];
 }
 
 export async function loadProject(
@@ -60,6 +66,7 @@ export async function loadProject(
   {
     themes = {},
     theme: themeOverride,
+    effects: effectsOverride,
     probeDuration,
     dependencies = new Set<string>(),
   }: LoadOptions,
@@ -80,10 +87,11 @@ export async function loadProject(
   const project = resolveProject(config, theme, mix, {
     css: await composeCss(theme, userCssFile, dependencies),
     catalog,
+    effects: effectsOverride,
   });
   if (plugins.length) project.plugins = plugins;
   await requireVisualizerAssets(root, project, dependencies);
-  if (config.scenes && themeOverride === undefined)
+  if (config.scenes && themeOverride === undefined && effectsOverride === undefined)
     project.scenes = await loadScenes(root, config, toSeconds(mix.duration), {
       themes,
       dependencies,
@@ -106,7 +114,11 @@ function resolveProject(
   config: ProjectConfig,
   theme: Theme,
   mix: ResolvedProject['mix'],
-  { css, catalog }: { css: string; catalog: typeof defaultVisualizers },
+  {
+    css,
+    catalog,
+    effects,
+  }: { css: string; catalog: typeof defaultVisualizers; effects?: readonly string[] },
 ): ResolvedProject {
   let presentation = config.presentation.mode;
   if (presentation === 'auto') presentation = new Timeline(mix).overlaps ? 'dj' : 'playlist';
@@ -114,7 +126,7 @@ function resolveProject(
     ...resolveAppearance(config, theme, {
       css,
       visualizers: resolveVisualizers(config.visualizer, theme, catalog),
-      effects: resolveEffects(config.effects, theme),
+      effects: resolveEffects(config.effects, theme, effects),
     }),
     clockOffset: config.clockOffset,
     clockTotal: config.clockTotal ?? null,
@@ -459,12 +471,20 @@ export function resolveVisualizers(
   }
 }
 
-/** The project's `effects:` when it has one, otherwise the theme's default, otherwise none. */
+/**
+ * The project's `effects:` when it has one, otherwise the theme's default, otherwise none; `selected`
+ * names replace that selection, keeping the parameters of the effects it configures.
+ */
 export function resolveEffects(
   written: unknown,
   theme: Theme,
-  catalog = defaultEffects,
+  selected?: readonly string[],
 ): EffectConfig[] {
+  const configured = configuredEffects(written, theme);
+  return selected ? selectEffects(configured, selected) : configured;
+}
+
+function configuredEffects(written: unknown, theme: Theme, catalog = defaultEffects) {
   if (written !== undefined) return resolveEffectConfigs(written, catalog);
   try {
     return resolveEffectConfigs(theme.effects ?? [], catalog);

@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { effectRoutes, readsTravel, resolveEffectConfigs } from './effects.ts';
+import { effectRoutes, readsTravel, resolveEffectConfigs, selectEffects } from './effects.ts';
 import type { ResolvedProject } from './project.ts';
 
 const project = (over: Partial<ResolvedProject>) =>
@@ -24,5 +24,27 @@ test('haze in the project or a recorded scene needs the whole-set travel', () =>
   const scene = { at: 10, scene: project({ effects: haze }) };
   expect(readsTravel(project({ scenes: [scene] as unknown as ResolvedProject['scenes'] }))).toBe(
     true,
+  );
+});
+
+test('selected effects keep configured parameters and order; added ones follow in registry order', () => {
+  const configured = resolveEffectConfigs([
+    { name: 'vhs', amount: 0.3 },
+    { name: 'grain', size: 2 },
+  ]);
+  const selected = selectEffects(configured, ['signal', 'grain', 'crt', 'vhs']);
+  expect(selected.map((config) => config.name)).toEqual(['vhs', 'grain', 'crt', 'signal']);
+  expect(selected[0]!.amount).toBe(0.3);
+  expect(selected[1]!.size).toBe(2);
+  expect(selected[2]).toEqual(resolveEffectConfigs({ name: 'crt' })[0]);
+  expect(selectEffects(configured, [])).toEqual([]);
+});
+
+test('selecting an unknown effect names it and lists the available ones', () => {
+  expect(() => selectEffects([], ['grain', 'blur'])).toThrow(
+    expect.objectContaining({
+      message: 'Unknown effect "blur"',
+      hint: 'Available effects: grain, grade, crt, haze, glitch, vhs, signal.',
+    }),
   );
 });

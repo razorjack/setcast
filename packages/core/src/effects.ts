@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ConfigError, zodIssues } from './errors.ts';
+import { ConfigError, SetcastError, zodIssues } from './errors.ts';
 import { ModPatchSchema, type ModRoute, type ModRouteInput } from './modulation.ts';
 import type { ResolvedProject, SceneProject } from './project.ts';
 import { Registry } from './registry.ts';
@@ -261,6 +261,31 @@ const perKey = (issue: z.core.$ZodIssue): z.core.$ZodIssue[] =>
   issue.code === 'unrecognized_keys'
     ? issue.keys.map((key) => ({ ...issue, path: [...issue.path, key] }))
     : [issue];
+
+/**
+ * The effects a viewer switched on, by name: those in `configured` keep their parameters and order,
+ * and the others follow in registry order with their schema defaults.
+ */
+export function selectEffects(
+  configured: readonly EffectConfig[],
+  names: readonly string[],
+  catalog = effects,
+): EffectConfig[] {
+  const unknown = names.filter((name) => !catalog.has(name));
+  if (unknown.length > 0) {
+    throw new SetcastError(
+      `Unknown effect ${unknown.map(quoted).join(', ')}`,
+      `Available effects: ${catalog.names().join(', ')}.`,
+    );
+  }
+  const selected = new Set(names);
+  const kept = configured.filter((config) => selected.has(config.name));
+  const added = catalog
+    .names()
+    .filter((name) => selected.has(name) && !kept.some((config) => config.name === name))
+    .map((name) => resolveEffectConfig({ name }, 'effects', catalog));
+  return [...kept, ...added];
+}
 
 /** The default routes of each effect in `configs`, once per effect, in the order they apply. */
 export function effectRoutes(configs: readonly EffectConfig[], catalog = effects): ModRoute[] {
