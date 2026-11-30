@@ -450,9 +450,9 @@ are plain `<img>`/`<video>` with a no-op `hold`, used in tests.
 ### Plugin registry
 
 `packages/core/src/registry.ts`: `Registry<T>` (`add`, `get` with a helpful error listing known
-names, `names`). Instances: `importers` (`@setcast/core`), `visualizers` (`@setcast/core/react`).
+names, `names`). Instances: `importers` and `effects` (`@setcast/core`), `visualizers` (`@setcast/core/react`).
 Each plugin kind is a small interface plus a Zod schema for its config. Extension points (roadmap
-list; implemented today: visualizer, theme, tracklist importer):
+list; implemented today: effect, visualizer, theme, tracklist importer):
 
 - effects: a schema, default modulation routes, and an SVG filter per frame and/or layers
   (`defineEffect`; grain ✓, grade ✓, crt ✓, haze ✓, glitch ✓, vhs ✓, signal ✓); `effects:` takes one block or a list applied in order; see

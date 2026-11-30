@@ -12,7 +12,10 @@ effects:
   - name: grain
 ```
 
-`effects:` takes one block or a list, applied in order; `[]` applies none. Without the key, a
+`effects:` takes one block or a list, applied in order; `[]` applies none. Order applies within
+each mechanism (see Mechanisms): filters chain in list order and layers stack in list order. A
+frame filter wraps the whole stage from outside, so it processes every layer wherever the list
+places it: `[grade, grain]` and `[grain, grade]` both grade the grain. Without the key, a
 project applies the effects its theme names (`Theme.effects`); a project's key replaces the
 theme's list wholesale. Darkroom is the only built-in theme with a default, `grain` at amount
 0.4: grain belongs to a darkroom print. Errors name the entry, such as `effects[1].amount`. `live.yaml` takes the
@@ -52,9 +55,10 @@ Effects draw in two ways:
   It forms no stacking context, so each layer's `mix-blend-mode` blends with the scene.
 - **Filters**: an SVG filter per effect and frame. A `scope: frame` filter applies to a wrapper
   outside `.setcast` (`.sc-fx-frame`), so no theme selector, container query or containing block
-  changes. A `scope: art` filter applies to `.sc-bg` through `--fx-art-filter`. A theme whose
-  `.sc-bg` rule sets its own `filter` appends `var(--fx-art-filter,)`; bristol, darkroom and
-  interference do. While an art-scoped effect is configured, `.sc-bg` always has a filter (an
+  changes. A `scope: art` filter applies to `.sc-bg` through `--fx-art-filter`. It applies after
+  the theme's own filter on `.sc-bg-img`, so bristol's two inks are graded or glitched as printed.
+  A theme whose `.sc-bg` rule sets its own `filter` appends `var(--fx-art-filter,)`; no built-in
+  theme does. While an art-scoped effect is configured, `.sc-bg` always has a filter (an
   identity filter between bursts), so the stacking of the art's own layers never changes between
   frames. The filter elements sit inside the stage (`.sc-fx-filters`), so their CSS properties
   such as `flood-color` read theme variables.
@@ -81,7 +85,9 @@ so effects that use them fall back to time.
 - Regular patterns (scanlines, masks, herringbone) are fine-pitched, low in contrast, or both.
 - Noise steps at most 12 times a second where it can, and stays coarse and low in amplitude, so
   H.264 and YouTube's re-encode keep it.
-- Bursts and flickers stay under 3 per second, and no burst steps luminance by 10% or more.
+- Bursts start at most twice in any second and flickers stay under 3 per second; no burst steps
+  luminance by 10% or more. A change that does not repeat, such as signal locking at a drop,
+  changes the picture by a bounded step.
 - Ink and blend are CSS variables, so a light-ground theme sets a dark ink.
 - Every effect holds at 9:16, and motion is in whole pixels.
 
@@ -163,7 +169,9 @@ different directions. They move with the music's accumulated energy (`project.tr
 sums as `--travel-bass` and `--travel-high`), so the smoke surges through loud passages and idles
 in quiet ones without swinging back on each kick, plus a slow drift of its own. A project with
 haze reads the whole set before rendering, like a project whose CSS reads `--travel-*`. Live
-output has no whole-set travel, so the smoke drifts by time. The light catches it after a drop.
+output has no whole-set travel, so the smoke drifts by time; a replay of the session journal
+over the master drifts with the music instead, so its smoke does not match the live output frame
+for frame. The light catches it after a drop.
 
 | key      | default | meaning                                                     |
 | -------- | ------- | ----------------------------------------------------------- |
@@ -188,9 +196,10 @@ costs nothing most of the time.
 
 A drop starts a 0.2 s burst at once and a play entrance a 0.13 s one. Onset bursts sit on a grid
 of 0.2 s slots: the `fx-glitch-trigger` route is sampled at each slot's start (`modulationAt`),
-fires when it beats a seeded threshold, and starts a 0.1 s burst only on a rising edge, so onset
-bursts are at least two slots apart, under 3 per second. No onset burst starts within 0.4 s of a
-drop or an entrance burst. Bursts move and split the picture; they add no light.
+fires when it beats a seeded threshold, and starts a 0.1 s burst only after two quiet slots. The
+route is evaluated with the mix as it stood at the slot's start. Every burst, whatever started it,
+starts at least 0.6 s after the one before, so no second holds more than two: a drop or entrance
+within 0.6 s of an earlier one starts none, and no onset burst starts within 0.6 s of either. Bursts move and split the picture; they add no light.
 
 | key      | default                     | meaning                                         |
 | -------- | --------------------------- | ----------------------------------------------- |
@@ -213,6 +222,8 @@ torn head-switching band along the bottom edge with its noise, and thin oxide dr
 annotation rolls the picture twice through the frame, with the black blanking bar and noise
 tracking bars; a breakdown lets a tracking band climb the frame while the color fades; a drop
 snaps the picture clean and the wear returns over 2.5 s. Tape noise changes 12 times a second.
+Rewinds and breakdowns reach their full size at strength 0.5 and shrink below it; below 0.125 a
+rewind no longer rolls the picture.
 
 | key      | default | meaning                                                  |
 | -------- | ------- | -------------------------------------------------------- |
@@ -232,11 +243,12 @@ a 1.6 s burst. CSS: `--fx-vhs-noise-blend` (`screen`), `--fx-vhs-dropout` (`#fff
 ## signal
 
 Analog broadcast interference with one main parameter, `signal`: 1 is a clean picture and 0 is
-snow. The signal weakens through a breakdown and locks at the drop; `amount` scales how much of
+snow. The signal weakens through a breakdown and locks at the drop, easing clean over 0.3 s; `amount` scales how much of
 the weakness shows. As the signal weakens: a faint ghost of the picture to the right, a smear,
 the color draining, hum bars climbing (darker with the bass), a fine herringbone moiré, torn rows,
 and below 0.45 strength the picture loses vertical hold and rolls. Snow appears below 0.7
-strength and covers the picture at 0. Snow and tearing change 15 times a second.
+strength. At 0, snow veils at most 40% of the picture and hum bars darken at most a quarter, so
+credits stay readable and the lock at a drop changes the picture by a bounded step. Snow and tearing change 15 times a second.
 
 | key      | default | meaning                                                   |
 | -------- | ------- | --------------------------------------------------------- |
@@ -247,7 +259,7 @@ strength and covers the picture at 0. Snow and tearing change 15 times a second.
 | target           | default route               | effect                                    |
 | ---------------- | --------------------------- | ----------------------------------------- |
 | `fx-signal-fade` | `in:breakdown`, `window: 8` | weakens the signal by up to half          |
-| `fx-signal-lock` | `since:drop`, `window: 4`   | locks it clean at the drop, easing back   |
+| `fx-signal-lock` | `since:drop`, `window: 4`   | locks it clean at the drop, easing back; the effect averages it over 0.3 s |
 | `fx-signal-hum`  | `bass`, `smooth: 0.2`       | darker hum bars                           |
 
 The herringbone's stripes are 4 px apart at 1080p with 7% contrast, below the band that strains
