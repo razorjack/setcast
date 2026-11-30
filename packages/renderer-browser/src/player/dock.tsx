@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { effects, toSeconds, formatTime, type ResolvedProject } from '@setcast/core';
+import { toSeconds, formatTime, type ResolvedProject } from '@setcast/core';
 import type { ThemeListing } from '../catalog.ts';
 import type { Transport } from '../transport.ts';
 import { ArtMenu } from './art.tsx';
@@ -212,6 +212,8 @@ function ThemeMenu({
 
 interface EffectToggles {
   /** The effects switched on, or switching on while `busy`. */
+  /** The effects the project can apply, in menu order. */
+  available: string[];
   active: string[];
   /** The viewer's selection, or null while the project's own applies. */
   selection: string[] | null;
@@ -220,7 +222,7 @@ interface EffectToggles {
   reset: () => void;
 }
 
-function EffectsMenu({ active, selection, busy, toggle, reset }: EffectToggles) {
+function EffectsMenu({ available, active, selection, busy, toggle, reset }: EffectToggles) {
   return (
     <Menu
       id="sc-effects-menu"
@@ -230,7 +232,7 @@ function EffectsMenu({ active, selection, busy, toggle, reset }: EffectToggles) 
       busy={busy}
     >
       <div className="sc-effects">
-        {effects.names().map((name) => (
+        {available.map((name) => (
           <button
             key={name}
             className="sc-theme"

@@ -2,7 +2,7 @@ import { projectPlugins, assertPluginSet } from '@setcast/core/node';
 import type { ResolvedPlugin } from '@setcast/core';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { realpath, readFile } from 'node:fs/promises';
-import { errorMessage, SetcastError, type SceneProject } from '@setcast/core';
+import { effectNames, errorMessage, SetcastError, type SceneProject } from '@setcast/core';
 import { bundlePlayer } from './bundle.ts';
 import { mediaType, projectAsset, serveAsset } from './assets.ts';
 import { projectCatalog, type ProjectCatalog, type ThemeCatalog } from './catalog.ts';
@@ -187,13 +187,14 @@ const READ_ROUTES: Record<string, ReadRoute> = {
     sendJson(request, response, site.catalog.listings),
   '/project.json': (site, url, request, response) => {
     const requested = effectsParam(url.searchParams);
-    const problem = requested && knownEffects(requested).problem;
+    const available = site.preview ? effectNames(site.preview.project) : site.catalog.effects;
+    const problem = requested && knownEffects(requested, available).problem;
     if (problem) {
       response.writeHead(400, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ message: problem }));
       return;
     }
-    const effects = requested && canonicalEffects(requested);
+    const effects = requested && canonicalEffects(requested, available);
     if (site.preview) return sendResolved(() => site.preview!.resolve(effects), request, response);
     const theme = url.searchParams.get('theme') ?? site.catalog.theme;
     return sendResolved(() => site.catalog.load(theme, effects), request, response, {

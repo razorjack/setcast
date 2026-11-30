@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ResolvedProject, SceneProject } from '@setcast/core';
 import type { ThemeListing } from '../catalog.ts';
-import { errorMessage } from '@setcast/core';
+import { effectNames, errorMessage } from '@setcast/core';
 import {
   effectsParam,
   effectsQuery,
@@ -148,25 +148,29 @@ function effectToggles(
   apply: (names: string[] | null) => void,
 ) {
   const active = pending?.names ?? project.effects.map((config) => config.name);
+  const available = effectNames(project);
   const busy = loading !== null || pending !== null;
   const toggle = (name: string) => {
-    if (!busy) apply(toggledEffects(active, name));
+    if (!busy) apply(toggledEffects(active, name, available));
   };
   const reset = () => {
     if (!busy) apply(null);
   };
-  return { active, selection: effects, busy, toggle, reset };
+  return { available, active, selection: effects, busy, toggle, reset };
 }
 
 export type ThemeSelection<Project extends SceneProject> = ReturnType<typeof useThemes<Project>>;
 
 export const requestedTheme = () => new URLSearchParams(location.search).get('theme');
 
-/** The effects in the URL. Unknown names leave the URL and come back as a problem to report. */
-export function requestedEffects() {
+/**
+ * The effects in the URL. Names outside `available` (the project's `effectNames`) leave the URL and
+ * come back as a problem to report.
+ */
+export function requestedEffects(available: readonly string[]) {
   const requested = effectsParam(new URLSearchParams(location.search));
   if (requested === null) return { effects: null, problem: null };
-  const { known, problem } = knownEffects(requested);
+  const { known, problem } = knownEffects(requested, available);
   if (problem) history.replaceState(null, '', withEffectsParam(new URL(location.href), known));
   return { effects: known, problem };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
-import { framesWithinMix, type ResolvedProject } from '@setcast/core';
+import { effectNames, framesWithinMix, type ResolvedProject } from '@setcast/core';
 import { usePreviewRevision } from './revision.ts';
 import { useFramePreview } from './frame-preview.ts';
 import { usePreviewPlayback, type PreviewPreferences } from './playback.ts';
@@ -23,7 +23,8 @@ export function mountPreview(element: HTMLElement) {
 }
 function Preview() {
   const state = usePreviewRevision();
-  const effects = usePreviewEffects(state.selectsEffects);
+  const names = state.project ? effectNames(state.project) : null;
+  const effects = usePreviewEffects(state.selectsEffects, names);
   const reference = useReference();
   const selection = useRef<PreviewSelection | null>(null);
   const position = useRef<number | null>(null);
@@ -170,7 +171,11 @@ function WorkspaceInspector({ state }: { state: ReturnType<typeof useWorkspace> 
     <aside className="sp-inspector" aria-label="Frame inspector">
       <MusicalNavigation project={project} frame={session.requested} seek={session.seek} />
       <PreviewRange range={range} frame={session.requested} seek={session.seek} />
-      <PreviewEffects effects={effects} configured={project.effects.map((config) => config.name)} />
+      <PreviewEffects
+        effects={effects}
+        available={effectNames(project)}
+        configured={project.effects.map((config) => config.name)}
+      />
       <ExportFrameControls
         queue={queue}
         effects={effects.selection}

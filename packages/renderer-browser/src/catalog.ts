@@ -1,5 +1,5 @@
 import { assertPluginSet, projectPlugins } from '@setcast/core/node';
-import { SetcastError, type SceneProject } from '@setcast/core';
+import { effectNames, SetcastError, type SceneProject } from '@setcast/core';
 
 export interface ThemeChoice {
   name: string;
@@ -34,6 +34,8 @@ export interface ProjectCatalog {
   load: (theme: string, effects?: readonly string[] | null) => Promise<Buffer>;
   /** The theme the project was loaded with. */
   theme: string;
+  /** The effects a viewer can switch on: the built-ins, then the project's effect packages. */
+  effects: string[];
 }
 
 export function projectCatalog(project: SceneProject, catalog?: ThemeCatalog): ProjectCatalog {
@@ -73,7 +75,7 @@ export function projectCatalog(project: SceneProject, catalog?: ThemeCatalog): P
     return loading;
   };
 
-  return { listings, load, theme: project.theme };
+  return { listings, load, theme: project.theme, effects: effectNames(project) };
 }
 
 const serialize = (project: SceneProject) => Buffer.from(JSON.stringify(project));

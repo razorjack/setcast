@@ -1,7 +1,13 @@
 import { LivePlayer } from '../live/player.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { errorMessage, clamp, type ResolvedProject, type SceneProject } from '@setcast/core';
+import {
+  effectNames,
+  errorMessage,
+  clamp,
+  type ResolvedProject,
+  type SceneProject,
+} from '@setcast/core';
 import type { Transport } from '../transport.ts';
 import { DropOverlay, useArt } from './art.tsx';
 import { useAutoHide } from './autohide.ts';
@@ -39,17 +45,17 @@ export function mountPlayer(element: HTMLElement) {
  * that fails. Unknown effect names are dropped and reported.
  */
 async function loadInitialProject() {
+  const own = await fetchProject<SceneProject>(null);
   const theme = requestedTheme();
-  const { effects, problem } = requestedEffects();
-  if (!theme && effects === null)
-    return { project: await fetchProject<SceneProject>(null), effects, notice: problem };
+  const { effects, problem } = requestedEffects(effectNames(own));
+  if (!theme && effects === null) return { project: own, effects, notice: problem };
   try {
     return { project: await fetchProject<SceneProject>(theme, effects), effects, notice: problem };
   } catch (error) {
     history.replaceState(null, '', location.pathname);
     const reason = errorMessage(error);
     return {
-      project: await fetchProject<SceneProject>(null),
+      project: own,
       effects: null,
       notice: `Cannot show ${theme ?? 'the chosen effects'}: ${reason}`,
     };

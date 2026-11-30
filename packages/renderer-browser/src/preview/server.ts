@@ -1,6 +1,6 @@
-import { projectPlugins, assertPluginSet } from '@setcast/core/node';
+import { projectPlugins, assertPluginSet, sceneEffectCatalog } from '@setcast/core/node';
 import {
-  effects as registry,
+  effectNames,
   resolveEffectConfig,
   SetcastError,
   type ExportSettings,
@@ -46,7 +46,7 @@ export async function preview(project: ResolvedProject, options: PreviewOptions)
     selectsEffects: options.loadWithEffects !== undefined,
     resolve: (effects) => {
       if (effects === null) return Promise.resolve(state.project);
-      const selection = canonicalEffects(effects);
+      const selection = canonicalEffects(effects, effectNames(state.project));
       return resolveVariant(variants, selection, state.project, options.loadWithEffects);
     },
   };
@@ -148,14 +148,18 @@ function requireRevision(variant: ResolvedProject, project: ResolvedProject): Re
 
 function selectedFrom(variant: SceneProject, published: SceneProject | undefined): boolean {
   if (!published) return false;
+  const catalog = sceneEffectCatalog(variant);
   return variant.effects.every((config) => {
     const own = published.effects.find((entry) => entry.name === config.name);
-    const expected = own ?? resolveEffectConfig({ name: config.name });
+    const expected = own ?? resolveEffectConfig({ name: config.name }, 'effects', catalog);
     return JSON.stringify(config) === JSON.stringify(expected);
   });
 }
 
-/** Everything an effect selection leaves unchanged: not its routes, nor the whole-set reads. */
+/**
+ * Everything an effect selection leaves unchanged: not its routes, nor the whole-set reads, nor
+ * the effect packages a recorded scene loads to apply a selected package effect.
+ */
 function withoutEffects({ scenes, ...project }: ResolvedProject) {
   return {
     ...appearanceWithoutEffects(project),
@@ -168,15 +172,19 @@ function appearanceWithoutEffects<Scene extends Omit<SceneProject, 'scenes'>>({
   envelope: _envelope,
   travel: _travel,
   modulation,
+  plugins,
   ...scene
 }: Scene) {
-  const routes = effectDefaultRoutes();
-  return { ...scene, modulation: modulation.filter((route) => !routes.has(JSON.stringify(route))) };
+  const routes = effectDefaultRoutes({ plugins });
+  return {
+    ...scene,
+    modulation: modulation.filter((route) => !routes.has(JSON.stringify(route))),
+    plugins: plugins?.filter((plugin) => plugin.kind !== 'effect'),
+  };
 }
 
-const effectDefaultRoutes = () =>
-  new Set(
-    registry
-      .names()
-      .flatMap((name) => registry.get(name).routes.map((route) => JSON.stringify(route))),
-  );
+function effectDefaultRoutes(scene: Pick<SceneProject, 'plugins'>) {
+  const catalog = sceneEffectCatalog(scene);
+  const routes = catalog.names().flatMap((name) => catalog.get(name).routes);
+  return new Set(routes.map((route) => JSON.stringify(route)));
+}
