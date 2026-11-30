@@ -73,7 +73,7 @@
 }
 .theme-darkroom .sc-bg-img {
   opacity: calc(0.04 + var(--set-progress, 0) * 0.22);
-  filter: brightness(var(--exposure)) grayscale(0.3) var(--fx-art-filter,);
+  filter: brightness(var(--exposure)) grayscale(0.3);
 }
 .theme-darkroom .sc-bg-vignette {
   background: radial-gradient(120% 110% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55));
