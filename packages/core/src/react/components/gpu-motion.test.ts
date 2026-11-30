@@ -37,7 +37,7 @@ describe('field motion', () => {
     expect(invalid.success).toBe(false);
     if (invalid.success) return;
     expect(invalid.error.issues.map(({ path, message }) => ({ path, message }))).toEqual([
-      { path: ['seed'], message: 'seed must be a whole number from 0 to 4294967295.' },
+      { path: ['seed'], message: 'seed must be a whole number from 0 to 4294967295, not -1.' },
       { path: ['resolution'], message: 'resolution must be a number from 0.25 to 1.' },
     ]);
   });
@@ -116,14 +116,14 @@ describe('tunnel and constellation configuration', () => {
     if (tunnel.success) return;
     expect(tunnel.error.issues.map(({ message }) => message)).toEqual([
       'sides must be 0 for round rings, or a whole number from 3 to 12.',
-      'rings must be a whole number from 2 to 24.',
+      'rings must be a whole number from 2 to 24, not 1.5.',
       'Unknown key "depth". tunnel takes: seed, speed, sides, rings, spokes, twist, spin, gain, resolution, recoverySeconds.',
     ]);
     const constellation = ConstellationConfigSchema.safeParse({ links: -1, resolution: 0.1 });
     expect(constellation.success).toBe(false);
     if (constellation.success) return;
     expect(constellation.error.issues.map(({ message }) => message)).toEqual([
-      'links must be a number from 0 to 1.5.',
+      'links must be a number from 0 to 1.5, not -1.',
       'resolution must be a number from 0.25 to 1.',
     ]);
   });

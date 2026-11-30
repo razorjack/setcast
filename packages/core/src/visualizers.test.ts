@@ -28,7 +28,7 @@ describe('visualizer schemas', () => {
 
   test('a setting out of range states its range', () => {
     expect(issuesOf({ name: 'spectrum', bars: 100 })).toEqual([
-      { path: 'visualizer.bars', message: 'bars must be a whole number from 8 to 64.' },
+      { path: 'visualizer.bars', message: 'bars must be a whole number from 8 to 64, not 100.' },
     ]);
   });
 

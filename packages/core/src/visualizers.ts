@@ -5,14 +5,19 @@ import type { ResolvedProject } from './project.ts';
 import { Registry } from './registry.ts';
 import { GpuCanvasConfigSchema } from './gpu.ts';
 
+/** A value as a message quotes it: `2`, `"red"`, `[1,2]`. */
+export const quoted = (input: unknown): string => JSON.stringify(input) ?? String(input);
+
 /** A number in a `visualizer:` or `effects:` block, with one message for every way it can be wrong. */
 export function numberSetting(key: string, min: number, max: number) {
-  const error = `${key} must be a number from ${min} to ${max}.`;
+  const error = (issue: { input?: unknown }) =>
+    `${key} must be a number from ${min} to ${max}, not ${quoted(issue.input)}.`;
   return z.number({ error }).min(min, { error }).max(max, { error });
 }
 
 export function wholeNumberSetting(key: string, min: number, max: number) {
-  const error = `${key} must be a whole number from ${min} to ${max}.`;
+  const error = (issue: { input?: unknown }) =>
+    `${key} must be a whole number from ${min} to ${max}, not ${quoted(issue.input)}.`;
   return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
 }
 

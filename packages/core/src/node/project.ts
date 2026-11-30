@@ -202,12 +202,18 @@ function projectWarnings(
   ];
 }
 
-/** A transparent output keeps the foreground's alpha, so effects draw no full-frame layers. */
+/**
+ * A transparent output keeps the foreground's alpha, so effects draw no full-frame layers. Recorded
+ * scenes inherit the output, so their effects count too.
+ */
 export function transparentEffectWarnings(
-  project: Pick<ResolvedProject, 'effects' | 'transparent'>,
+  project: Pick<ResolvedProject, 'effects' | 'transparent' | 'scenes'>,
 ): string[] {
   if (!project.transparent) return [];
-  const layered = project.effects.filter((config) => defaultEffects.get(config.name).layers);
+  const sceneEffects = (project.scenes ?? []).flatMap(({ scene }) => scene.effects);
+  const layered = [...project.effects, ...sceneEffects].filter(
+    (config) => defaultEffects.get(config.name).layers,
+  );
   if (layered.length === 0) return [];
   const names = [...new Set(layered.map((config) => config.name))].join(', ');
   return [

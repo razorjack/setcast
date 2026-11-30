@@ -6,7 +6,8 @@ const project = (over: Partial<ResolvedProject>) =>
   ({ css: '', effects: [], ...over }) as ResolvedProject;
 
 test('effect routes apply once per effect, in the order the effects first appear', () => {
-  const configs = resolveEffectConfigs([{ name: 'haze' }, { name: 'grain' }, { name: 'haze' }]);
+  const [haze, grain] = resolveEffectConfigs([{ name: 'haze' }, { name: 'grain' }]);
+  const configs = [haze!, grain!, haze!];
   expect(effectRoutes(configs).map((route) => route.target)).toEqual([
     'fx-haze-density',
     'fx-haze-glow',

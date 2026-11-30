@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vite-plus/test';
 import { ConfigError, SetcastError } from '../errors.ts';
 import type { Theme } from '../theme.ts';
-import { loadProject } from './project.ts';
+import { resolveEffectConfigs } from '../effects.ts';
+import type { ResolvedProject } from '../project.ts';
+import { loadProject, transparentEffectWarnings } from './project.ts';
 
 let dir: string;
 let theme: Theme;
@@ -185,18 +187,23 @@ annotations: [{ kind: drop, at: 14 }]
 
   test('effects take a list applied in order, and errors name the entry and its range', async () => {
     const yaml = (list: string) => `audio: assets/mix.wav\ntheme: test\neffects: ${list}\n`;
-    const { project } = await load(yaml('[{ name: grain, amount: 0.4 }, { name: grain }]'), 'fx');
+    const { project } = await load(yaml('[{ name: grain, amount: 0.4 }, { name: grade }]'), 'fx');
     expect(project.effects).toMatchObject([
       { name: 'grain', amount: 0.4, size: 1 },
-      { name: 'grain', amount: 0.5 },
+      { name: 'grade', amount: 0.7 },
     ]);
     expect((await load(yaml('[]'), 'fx-none')).project.effects).toEqual([]);
 
-    await expect(load(yaml('[{ name: grain }, { name: grain, amount: 2 }]'))).rejects.toMatchObject(
+    await expect(load(yaml('[{ name: grade }, { name: grain, amount: 2 }]'))).rejects.toMatchObject(
       {
-        issues: [{ path: 'effects[1].amount', message: 'amount must be a number from 0 to 1.' }],
+        issues: [
+          { path: 'effects[1].amount', message: 'amount must be a number from 0 to 1, not 2.' },
+        ],
       },
     );
+    await expect(load(yaml('[{ name: grain }, { name: grain }]'))).rejects.toMatchObject({
+      issues: [{ path: 'effects[1].name', message: expect.stringMatching(/^grain is already/) }],
+    });
     await expect(load(yaml('{ name: smoke }'))).rejects.toMatchObject({
       issues: [{ path: 'effects.name', message: expect.stringContaining('Available: grain') }],
     });
@@ -204,15 +211,18 @@ annotations: [{ kind: drop, at: 14 }]
       issues: [
         {
           path: 'effects.look',
-          message: 'look must be one of bleach, cross, mono, night, warm, cold.',
+          message: 'look must be one of bleach, cross, mono, night, warm, cold, not "sepia".',
         },
       ],
     });
     await expect(load(yaml('{ name: grade, scope: text }'))).rejects.toMatchObject({
-      issues: [{ path: 'effects.scope', message: 'scope must be frame or art.' }],
+      issues: [{ path: 'effects.scope', message: 'scope must be frame or art, not "text".' }],
     });
-    await expect(load(yaml('{ name: grain, tint: red }'))).rejects.toMatchObject({
-      issues: [{ path: 'effects', message: expect.stringMatching(/^Unknown key "tint"\. grain/) }],
+    await expect(load(yaml('{ name: grade, intensity: 1, colour: red }'))).rejects.toMatchObject({
+      issues: [
+        { path: 'effects.intensity', message: 'Unknown key. grade takes: amount, look, scope.' },
+        { path: 'effects.colour', message: 'Unknown key. grade takes: amount, look, scope.' },
+      ],
     });
   });
 
@@ -225,7 +235,7 @@ annotations: [{ kind: drop, at: 14 }]
     const { project } = await load(
       `audio: assets/mix.wav
 theme: patched
-effects: [{ name: grain }, { name: grain, amount: 0.2 }]
+effects: [{ name: grain, amount: 0.2 }]
 modulation: [{ source: rms, target: fx-grain-flicker, range: [0, 0] }]
 `,
       'fx-routes',
@@ -270,6 +280,13 @@ effects: [{ name: grain }]
     expect(warnings.join('\n')).toMatch(
       /^output.transparent keeps the foreground's alpha, so grain/m,
     );
+    const scenes = [{ at: 10, scene: { effects: resolveEffectConfigs({ name: 'haze' }) } }];
+    const fromScene = transparentEffectWarnings({
+      transparent: true,
+      effects: [],
+      scenes: scenes as unknown as ResolvedProject['scenes'],
+    });
+    expect(fromScene).toEqual([expect.stringMatching(/so haze draw no layers/)]);
   });
 
   test("a theme's tracklist shows unless the project turns it off; errors name the theme", async () => {

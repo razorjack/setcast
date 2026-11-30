@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { ConfigError } from './errors.ts';
+import { ConfigError, zodIssues } from './errors.ts';
 import { ModPatchSchema, type ModRoute, type ModRouteInput } from './modulation.ts';
 import type { ResolvedProject, SceneProject } from './project.ts';
 import { Registry } from './registry.ts';
-import { numberSetting, parseBlock, wholeNumberSetting } from './visualizers.ts';
+import { numberSetting, parseBlock, quoted, wholeNumberSetting } from './visualizers.ts';
 
 /**
- * An effect's block. `amount` is its strength; an unknown key is reported with the keys the effect
- * does take.
+ * An effect's block. `amount` is its strength; each unknown key is reported at its own path with the
+ * keys the effect does take.
  */
 function effectSchema<Name extends string, Shape extends z.ZodRawShape>(
   name: Name,
@@ -22,17 +22,16 @@ function effectSchema<Name extends string, Shape extends z.ZodRawShape>(
       ...shape,
     },
     {
-      error: (issue) => {
-        if (issue.code !== 'unrecognized_keys') return undefined;
-        return `Unknown key "${issue.keys[0]}". ${takes}`;
-      },
+      error: (issue) => (issue.code === 'unrecognized_keys' ? `Unknown key. ${takes}` : undefined),
     },
   );
 }
 
 /** Where a filter effect applies: the whole frame, or only the background art. */
 const ScopeSchema = z
-  .enum(['frame', 'art'], { error: 'scope must be frame or art.' })
+  .enum(['frame', 'art'], {
+    error: (issue) => `scope must be frame or art, not ${quoted(issue.input)}.`,
+  })
   .default('frame');
 
 export const GrainConfigSchema = effectSchema('grain', 0.5, {
@@ -50,7 +49,10 @@ export type GradeLook = (typeof GRADE_LOOKS)[number];
 
 export const GradeConfigSchema = effectSchema('grade', 0.7, {
   look: z
-    .enum(GRADE_LOOKS, { error: `look must be one of ${GRADE_LOOKS.join(', ')}.` })
+    .enum(GRADE_LOOKS, {
+      error: (issue) =>
+        `look must be one of ${GRADE_LOOKS.join(', ')}, not ${quoted(issue.input)}.`,
+    })
     .default('bleach'),
   scope: ScopeSchema,
 });
@@ -60,7 +62,9 @@ export const CrtConfigSchema = effectSchema('crt', 0.6, {
   /** Scanlines across the frame's short side; the pitch rounds to whole pixels. */
   lines: wholeNumberSetting('lines', 120, 1080).default(360),
   /** Draws the aperture grille, the fine vertical stripes of red, green and blue phosphor. */
-  mask: z.boolean({ error: 'mask must be true or false.' }).default(true),
+  mask: z
+    .boolean({ error: (issue) => `mask must be true or false, not ${quoted(issue.input)}.` })
+    .default(true),
 });
 export type CrtConfig = z.infer<typeof CrtConfigSchema>;
 
@@ -72,7 +76,8 @@ export type HazeConfig = z.infer<typeof HazeConfigSchema>;
 
 export const GLITCH_TRIGGERS = ['drop', 'entrance', 'onset'] as const;
 export type GlitchTrigger = (typeof GLITCH_TRIGGERS)[number];
-const triggersError = `on must be a list of ${GLITCH_TRIGGERS.join(', ')}.`;
+const triggersError = (issue: { input?: unknown }) =>
+  `on must be a list of ${GLITCH_TRIGGERS.join(', ')}, not ${quoted(issue.input)}.`;
 
 export const GlitchConfigSchema = effectSchema('glitch', 0.6, {
   /** What starts a burst. */
@@ -198,7 +203,30 @@ const EffectEntrySchema = z
  */
 export function resolveEffectConfigs(written: unknown, catalog = effects): EffectConfig[] {
   if (!Array.isArray(written)) return [resolveEffectConfig(written, 'effects', catalog)];
-  return written.map((entry, index) => resolveEffectConfig(entry, `effects[${index}]`, catalog));
+  const configs = written.map((entry, index) =>
+    resolveEffectConfig(entry, `effects[${index}]`, catalog),
+  );
+  rejectRepeats(configs);
+  return configs;
+}
+
+/**
+ * Each effect applies once: its strength and reactions are the shared `fx-<name>` targets, so a
+ * second entry could not be modulated on its own, and two glitch entries would double the bursts.
+ */
+function rejectRepeats(configs: readonly EffectConfig[]): void {
+  const seen = new Set<string>();
+  for (const [index, config] of configs.entries()) {
+    if (seen.has(config.name)) {
+      throw new ConfigError('setcast.yaml', [
+        {
+          path: `effects[${index}].name`,
+          message: `${config.name} is already in effects; each effect applies once. Merge the two ${config.name} entries into one.`,
+        },
+      ]);
+    }
+    seen.add(config.name);
+  }
 }
 
 export function resolveEffectConfig(
@@ -215,8 +243,24 @@ export function resolveEffectConfig(
       },
     ]);
   }
-  return parseBlock(catalog.get(entry.name).schema, entry, path) as EffectConfig;
+  return parseEffect(catalog.get(entry.name).schema, entry, path);
 }
+
+/** An effect's block parsed by its schema, with one issue at each unknown key's own path. */
+function parseEffect(schema: z.ZodType, entry: unknown, path: string): EffectConfig {
+  const parsed = schema.safeParse(entry);
+  if (parsed.success) return parsed.data as EffectConfig;
+  const issues = zodIssues(new z.ZodError(parsed.error.issues.flatMap(perKey)));
+  throw new ConfigError(
+    'setcast.yaml',
+    issues.map((issue) => ({ ...issue, path: issue.path ? `${path}.${issue.path}` : path })),
+  );
+}
+
+const perKey = (issue: z.core.$ZodIssue): z.core.$ZodIssue[] =>
+  issue.code === 'unrecognized_keys'
+    ? issue.keys.map((key) => ({ ...issue, path: [...issue.path, key] }))
+    : [issue];
 
 /** The default routes of each effect in `configs`, once per effect, in the order they apply. */
 export function effectRoutes(configs: readonly EffectConfig[], catalog = effects): ModRoute[] {
