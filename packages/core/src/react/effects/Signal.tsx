@@ -4,6 +4,7 @@ import type { SignalConfig } from '../../effects.ts';
 import type { EffectFrame } from '../effects.tsx';
 import { useFrame, type RenderFrame } from '../frame.tsx';
 import { Ghost, Roll, Smear, TornRows } from './distortion.tsx';
+import { routeAt } from './routes.ts';
 import { noiseImage, tiledNoise, TILE_SIZE, useTiles } from './textures.ts';
 
 /** Snow and tearing change this many times a second. */
@@ -14,6 +15,15 @@ const FADE_DEPTH = 0.5;
 const ROLL_WEAKNESS = 0.55;
 /** Frame heights per second the hum bars climb. */
 const HUM_SPEED = 0.12;
+/**
+ * The most snow and hum bars ever cover, so credits stay readable on no signal at all and the
+ * picture changes by a bounded step when the signal locks at a drop.
+ */
+const SNOW_COVER = 0.4;
+const HUM_COVER = 0.5;
+/** The lock eases in over this long, so locking at a drop is not a one-frame jump. */
+const LOCK_EASE_SECONDS = 0.3;
+const LOCK_SAMPLES = 6;
 const SALT = 0x5167;
 
 /** How the signal stands on one frame, shared by the filter and the layers. */
@@ -32,7 +42,7 @@ interface Reception {
 function receptionOf(frame: RenderFrame, config: SignalConfig, strength: number): Reception {
   const { modulation, composition, timeSeconds } = frame;
   const fade = modulation['fx-signal-fade'] ?? 0;
-  const lock = modulation['fx-signal-lock'] ?? 0;
+  const lock = easedLock(frame);
   const faded = config.signal * (1 - FADE_DEPTH * fade);
   const signal = faded + (1 - faded) * lock;
   return {
@@ -41,6 +51,16 @@ function receptionOf(frame: RenderFrame, config: SignalConfig, strength: number)
     scale: Math.min(composition.width, composition.height) / 1080,
     slot: slotAt(timeSeconds, NOISE_RATE),
   };
+}
+
+/** The lock route averaged over the last 0.3 s, each moment with the mix as it stood then. */
+function easedLock(frame: RenderFrame): number {
+  let total = 0;
+  for (let sample = 0; sample < LOCK_SAMPLES; sample++) {
+    const time = frame.timeSeconds - (sample * LOCK_EASE_SECONDS) / LOCK_SAMPLES;
+    total += routeAt(frame, 'fx-signal-lock', time) ?? 0;
+  }
+  return total / LOCK_SAMPLES;
 }
 
 /** A ghost of the picture, its color and sharpness draining, torn rows and a rolling frame. */
@@ -109,7 +129,7 @@ function humBar({ weakness, hum }: Reception, time: number, height: number): CSS
   return {
     top: height - climb,
     height: band,
-    opacity: (weakness * (0.25 + 0.75 * hum)).toFixed(4),
+    opacity: (HUM_COVER * weakness * (0.25 + 0.75 * hum)).toFixed(4),
   };
 }
 
@@ -129,6 +149,6 @@ function snowStyle(snow: string, { weakness, scale, slot }: Reception): CSSPrope
   const level = Math.max(0, (weakness - 0.3) / 0.7);
   return {
     ...tiledNoise(snow, { width: side, height: side, slot, salt: SALT }),
-    opacity: (level * level).toFixed(4),
+    opacity: (SNOW_COVER * level * level).toFixed(4),
   };
 }
