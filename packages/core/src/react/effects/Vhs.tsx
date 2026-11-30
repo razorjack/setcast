@@ -26,8 +26,8 @@ interface Tape {
   rewind: number;
   /** How hard the rewind hits, 0..1, scaled by the strength. */
   rewindLevel: number;
-  /** Whole frame heights the rewind rolls through: none on a faint tape. */
-  rewindTurns: number;
+  /** How much of the rewind's rolling picture shows over the steady one, 0..1. */
+  reaction: number;
   /** How far tracking has drifted through a breakdown, 0..1, scaled by the strength. */
   drift: number;
   scale: number;
@@ -43,7 +43,7 @@ function tapeOf(frame: RenderFrame, strength: number): Tape {
     wear: strength * (1 - 0.85 * clean),
     rewind,
     rewindLevel: rewind * reaction,
-    rewindTurns: Math.round(REWIND_TURNS * reaction),
+    reaction,
     drift: (modulation['fx-vhs-drift'] ?? 0) * (1 - clean) * reaction,
     scale: Math.min(composition.width, composition.height) / 1080,
     slot: slotAt(timeSeconds, NOISE_RATE),
@@ -59,7 +59,7 @@ export function vhsFilter({ strength, frame }: EffectFrame<VhsConfig>): ReactNod
   const { height } = frame.composition;
   const bleed = Math.round((1 + 2.5 * tape.wear + 2 * tape.drift) * tape.scale);
   const rows = [...headRows(tape, height), ...trackingRows(tape, frame.timeSeconds, height)];
-  const roll = tape.rewind > 0 ? rollOffset((1 - tape.rewind) * tape.rewindTurns, height) : 0;
+  const roll = tape.rewind > 0 ? rollOffset((1 - tape.rewind) * REWIND_TURNS, height) : 0;
   return (
     <>
       <ChannelSplit red={bleed} blue={-Math.ceil(bleed / 2)} input="SourceGraphic" result="bleed" />
@@ -75,6 +75,7 @@ export function vhsFilter({ strength, frame }: EffectFrame<VhsConfig>): ReactNod
         offset={roll}
         height={height}
         bar={Math.round(height * 0.035)}
+        amount={tape.reaction}
         input="torn"
         result="rolled"
       />

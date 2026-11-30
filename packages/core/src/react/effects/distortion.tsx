@@ -76,49 +76,83 @@ export function ChannelSplit({
   );
 }
 
+const BLACKEN = '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0';
+
 /**
  * The picture rolled down by `offset` pixels and wrapped, with the black blanking bar of `bar`
- * pixels where the bottom meets the top, as on a set that has lost vertical hold. The bar covers
- * only the picture, so transparent output stays transparent there.
+ * pixels where the bottom meets the top, as on a set that has lost vertical hold. The bar turns
+ * the picture black at its own alpha, so transparent output keeps its alpha. `amount` mixes the
+ * rolled picture over the steady one, so a roll fades in and out rather than jumping into place.
  */
 export function Roll({
   offset,
   height,
   bar,
+  amount,
   input,
   result,
 }: {
   offset: number;
   height: number;
   bar: number;
+  amount: number;
   input: string;
   result: string;
 }) {
-  if (offset === 0)
+  if (offset === 0 || amount === 0)
     return (
       <feMerge result={result}>
         <feMergeNode in={input} />
       </feMerge>
     );
+  const part = (name: string) => `${result}-${name}`;
+  const rolled = amount < 1 ? part('rolled') : result;
   return (
     <>
-      <feOffset in={input} dy={offset} result={`${result}-down`} />
-      <feOffset in={input} dy={offset - height} result={`${result}-up`} />
-      <feMerge result={`${result}-picture`}>
-        <feMergeNode in={`${result}-down`} />
-        <feMergeNode in={`${result}-up`} />
+      <feOffset in={input} dy={offset} result={part('down')} />
+      <feOffset in={input} dy={offset - height} result={part('up')} />
+      <feMerge result={part('picture')}>
+        <feMergeNode in={part('down')} />
+        <feMergeNode in={part('up')} />
       </feMerge>
-      <feFlood floodColor="black" y={offset - bar} height={bar} result={`${result}-bar`} />
-      <feComposite
-        in={`${result}-bar`}
-        in2={`${result}-picture`}
-        operator="in"
-        result={`${result}-blank`}
+      <BlankRows y={offset - bar} height={bar} input={part('picture')} result={rolled} />
+      {amount < 1 && <MixOver input={rolled} under={input} amount={amount} result={result} />}
+    </>
+  );
+}
+
+/** Rows `y` to `y + height` turned black at the picture's own alpha; the rest stays as it is. */
+function BlankRows({
+  y,
+  height,
+  input,
+  result,
+}: {
+  y: number;
+  height: number;
+  input: string;
+  result: string;
+}) {
+  return (
+    <>
+      <feFlood floodColor="black" y={y} height={height} result={`${result}-band`} />
+      <feComposite in={input} in2={`${result}-band`} operator="out" result={`${result}-outside`} />
+      <feColorMatrix
+        in={input}
+        type="matrix"
+        values={BLACKEN}
+        y={y}
+        height={height}
+        result={`${result}-black`}
       />
-      <feMerge result={result}>
-        <feMergeNode in={`${result}-picture`} />
-        <feMergeNode in={`${result}-blank`} />
-      </feMerge>
+      <feComposite
+        in={`${result}-black`}
+        in2={`${result}-outside`}
+        operator="arithmetic"
+        k2="1"
+        k3="1"
+        result={result}
+      />
     </>
   );
 }

@@ -11,8 +11,13 @@ import { noiseImage, tiledNoise, TILE_SIZE, useTiles } from './textures.ts';
 const NOISE_RATE = 15;
 /** How far a breakdown weakens the signal, as a share of its strength. */
 const FADE_DEPTH = 0.5;
-/** Below this strength (above this weakness) the picture loses vertical hold and rolls. */
+/**
+ * Above this weakness the picture loses vertical hold: the rolling picture fades in over the next
+ * `ROLL_FADE` of weakness, at a fixed speed in frame heights per second.
+ */
 const ROLL_WEAKNESS = 0.55;
+const ROLL_FADE = 0.2;
+const ROLL_SPEED = 0.3;
 /** Frame heights per second the hum bars climb. */
 const HUM_SPEED = 0.12;
 /**
@@ -70,8 +75,8 @@ export function signalFilter({ config, strength, frame }: EffectFrame<SignalConf
   const { height } = frame.composition;
   const tears = Math.round(weakness * weakness * 8);
   const rows = tornRows(hash(SALT, slot), tears, height, (8 + 50 * weakness) * scale);
-  const rolling = Math.max(0, weakness - ROLL_WEAKNESS);
-  const roll = rollOffset(frame.timeSeconds * rolling * 1.5, height);
+  const rolling = Math.min(1, Math.max(0, (weakness - ROLL_WEAKNESS) / ROLL_FADE));
+  const roll = rollOffset(frame.timeSeconds * ROLL_SPEED, height);
   return (
     <>
       <Ghost
@@ -92,6 +97,7 @@ export function signalFilter({ config, strength, frame }: EffectFrame<SignalConf
         offset={roll}
         height={height}
         bar={Math.round(height * 0.05)}
+        amount={rolling}
         input="torn"
         result="rolled"
       />
