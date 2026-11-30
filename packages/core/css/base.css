@@ -642,7 +642,7 @@
 }
 .sc-fx-grain-grain {
   mask-repeat: repeat;
-  opacity: calc(var(--fx-strength) * var(--fx-grain-opacity, 0.5));
+  opacity: calc(var(--fx-strength) * var(--fx-grain-opacity, 0.35));
 }
 .sc-fx-grain-dust {
   border-radius: 50%;

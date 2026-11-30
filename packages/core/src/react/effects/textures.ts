@@ -28,12 +28,17 @@ function tile(key: string, shade: (x: number, y: number) => readonly number[]): 
   return url;
 }
 
-/** White with a noisy alpha, for a mask: `salt` picks the pattern, `cover` the share of pixels shown. */
-export function noiseMask(salt: number, cover: number): string {
-  return tile(`noise-${salt}-${cover}`, (x, y) => {
-    const level = (hash(salt, x, y) & 0xffff) / 0xffff;
+/**
+ * White with soft clumps of alpha, for a grain mask: smooth noise on a 2-pixel lattice rather than
+ * independent pixels, which looks like emulsion and leaves the encoder far fewer fine details.
+ * `cover` is the share of the tile the clumps cover.
+ */
+export function grainMask(salt: number, cover: number): string {
+  const cells = TILE_SIZE / 2;
+  return tile(`grain-${salt}-${cover}`, (x, y) => {
+    const level = latticeNoise(salt, x / 2, y / 2, cells);
     const alpha = Math.max(0, (level - (1 - cover)) / cover);
-    return [255, 255, 255, Math.round(alpha * alpha * 255)];
+    return [255, 255, 255, Math.round(alpha * 255)];
   });
 }
 

@@ -86,8 +86,12 @@ so effects that use them fall back to time.
 
 ## grain
 
-Film emulsion: grain, sparse dust and scratches, and an exposure that flickers with the bass. A
-new grain pattern every 1/12 s, film's own rate; dust and scratches increase through a breakdown.
+Film emulsion: grain, sparse dust and scratches, and an exposure that flickers with the bass; dust
+and scratches increase through a breakdown. The grain is soft clumps of smooth noise rather than
+independent pixels, and a new pattern appears 8 times a second. Both keep it cheap to encode: on a
+10 s 1080p slice at CRF 18 it adds 86% to the flat demo art (5.0 MB to 9.3 MB) and 42% over a
+photograph (12 MB to 17 MB), and it survives a 4 Mbit/s re-encode as texture. Hard per-pixel noise
+stepping 12 times a second had added 180% on the demo.
 
 | key       | default | meaning                                               |
 | --------- | ------- | ----------------------------------------------------- |
@@ -101,7 +105,7 @@ new grain pattern every 1/12 s, film's own rate; dust and scratches increase thr
 | `fx-grain-flicker` | `bass`, `smooth: 0.1`             | brightens the exposure       |
 | `fx-grain-wear`    | `in:breakdown`, `window: 8`       | more dust and scratches      |
 
-CSS: `--fx-grain-ink` (`#fff`), `--fx-grain-blend` (`overlay`), `--fx-grain-opacity` (0.5).
+CSS: `--fx-grain-ink` (`#fff`), `--fx-grain-blend` (`overlay`), `--fx-grain-opacity` (0.35).
 Elements: `.sc-fx-grain-grain`, `.sc-fx-grain-dust`, `.sc-fx-grain-scratch`,
 `.sc-fx-grain-flicker`. A light-ground theme sets a dark ink and `multiply`.
 

@@ -2,10 +2,10 @@ import type { CSSProperties } from 'react';
 import { random, randomInt, slotAt } from '../../effect-random.ts';
 import type { GrainConfig } from '../../effects.ts';
 import { useFrame } from '../frame.tsx';
-import { noiseMask, TILE_SIZE, useTiles } from './textures.ts';
+import { grainMask, TILE_SIZE, useTiles } from './textures.ts';
 
-/** New grain this many times a second: film's own rate, and half the bits of a new pattern per frame. */
-const GRAIN_RATE = 12;
+/** New grain this many times a second: a third of the bits of a new pattern every frame. */
+const GRAIN_RATE = 8;
 /** A scratch stays this long, jittering, before another may take its place. */
 const SCRATCH_SECONDS = 1.5;
 /** The flicker's largest step in luminance; far below the 10% that counts as a flash. */
@@ -15,7 +15,7 @@ const SALT = 0x67a1;
 /** Film emulsion: grain, sparse dust and scratches, and an exposure that flickers with the bass. */
 export function Grain({ config, strength }: { config: GrainConfig; strength: number }) {
   const { timeSeconds, composition, modulation } = useFrame();
-  const mask = noiseMask(SALT, 0.55);
+  const mask = grainMask(SALT, 0.6);
   useTiles('grain', mask);
 
   const slot = slotAt(timeSeconds, GRAIN_RATE);
