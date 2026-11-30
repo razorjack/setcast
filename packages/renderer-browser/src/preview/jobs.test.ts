@@ -48,6 +48,7 @@ async function fixture(settings: { codec?: 'h264' | 'prores-4444' } = {}) {
     revision: 0,
     project: structuredClone(project),
     error: null,
+    selectsEffects: true,
     resolve: async (effects) => {
       if (effects === null) return state.project;
       return { ...state.project, effects: effects.map((name) => ({ name, amount: 1 })) };

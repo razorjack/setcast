@@ -1106,10 +1106,13 @@ and session instructions clearly distinguished from current work. Do not duplica
   server resolves `/project.json?theme=<name>&effects=<names>` on first request through the CLI's
   `loadProject` (plus the whole-set read when the selection needs it) and caches the JSON.
   Effect toggles resolve there, not as client overrides, because loading places effect routes
-  between the theme's and the project's and reads travel for haze. `LoadOptions.effects` keeps
-  configured parameters (`selectEffects`) and, like a theme override, drops recorded `scenes:`.
-  Without `effects=` the project's or theme's own selection applies. Preview resolves the same
-  parameter per revision through `loadWithEffects`, and its exports render the toggled effects. The project's own theme
+  between the theme's and the project's and reads travel for haze. `LoadOptions.effects` applies
+  to the project and each recorded scene, keeping configured parameters (`selectEffects`). The
+  server rejects unknown names with 400 and canonicalizes the rest before caching. Without
+  `effects=` the project's or theme's own selection applies. Preview resolves the same parameter
+  per revision through `loadWithEffects` and rejects a variant that differs from the published
+  revision in anything but effects, because the loader reads files the watcher may not have
+  published. Its exports render the toggled effects. The project's own theme
   is listed first, so a `.css` theme stays selectable. Credits and art are client-side overrides
   of `ResolvedProject` (`overrides.ts`): `panel`/`tracklist` keep their timing and counts, and a
   chosen file replaces the project's and every play's background as a blob URL with `#<name>`

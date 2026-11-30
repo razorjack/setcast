@@ -106,8 +106,43 @@ test('player resolves each offered theme once, lists the project theme first and
       await fetch(server.url + '/project.json?theme=pirate&effects=vhs,grain');
     await fetch(server.url + '/project.json?effects=');
     expect(load).toHaveBeenCalledTimes(5);
-    expect(load).toHaveBeenNthCalledWith(4, 'pirate', ['vhs', 'grain']);
+    expect(load).toHaveBeenNthCalledWith(4, 'pirate', ['grain', 'vhs']);
     expect(load).toHaveBeenNthCalledWith(5, undefined, []);
+  } finally {
+    await server.close();
+  }
+});
+
+test('preview effect selections are validated, cached per revision and must match it', async () => {
+  const { preview } = await import('./preview/server.ts');
+  let files = project;
+  const loadWithEffects = vi.fn(async (effects: readonly string[]) => ({
+    ...files,
+    effects: effects.map((name) => ({ name, amount: 1 })),
+  }));
+  const server = await preview(project, { projectDir: '.', port: 0, loadWithEffects });
+  const effects = async (query: string) => {
+    const response = await fetch(`${server.url}/project.json?effects=${query}`);
+    return { status: response.status, body: await response.json() };
+  };
+  try {
+    expect((await effects('grain,vhs')).body.effects).toHaveLength(2);
+    await effects('vhs,grain,vhs');
+    expect(loadWithEffects).toHaveBeenCalledTimes(1);
+    expect(loadWithEffects).toHaveBeenCalledWith(['grain', 'vhs']);
+    expect(await effects('blur')).toEqual({
+      status: 400,
+      body: {
+        message:
+          'Unknown effect "blur" in the address. Available effects: grain, grade, crt, haze, glitch, vhs, signal.',
+      },
+    });
+    files = { ...project, title: 'Unpublished edit' };
+    expect((await effects('crt')).body.message).toBe(
+      'The project changed while these effects loaded.',
+    );
+    server.update(files);
+    expect((await effects('crt')).body.title).toBe('Unpublished edit');
   } finally {
     await server.close();
   }
@@ -183,14 +218,23 @@ test('preview revisions publish valid projects and retain them after an invalid 
   const revision = async (known = -1) =>
     (await fetch(`${server.url}/preview.json?revision=${known}`)).json();
   try {
-    expect(await revision()).toEqual({ revision: 0, project, error: null });
-    expect(await revision(0)).toEqual({ revision: 0, error: null });
+    expect(await revision()).toEqual({ revision: 0, project, error: null, selectsEffects: false });
+    expect(await revision(0)).toEqual({ revision: 0, error: null, selectsEffects: false });
     server.report('Invalid annotation');
-    expect(await revision(0)).toEqual({ revision: 0, error: 'Invalid annotation' });
+    expect(await revision(0)).toEqual({
+      revision: 0,
+      error: 'Invalid annotation',
+      selectsEffects: false,
+    });
     expect(await (await fetch(`${server.url}/project.json`)).json()).toEqual(project);
     const next = { ...project, title: 'Updated' };
     server.update(next);
-    expect(await revision(0)).toEqual({ revision: 1, project: next, error: null });
+    expect(await revision(0)).toEqual({
+      revision: 1,
+      project: next,
+      error: null,
+      selectsEffects: false,
+    });
     expect(await (await fetch(`${server.url}/project.json`)).json()).toEqual(next);
     const frame = await fetch(`${server.url}/frame.html`);
     expect(frame.headers.get('content-type')).toBe('text/html');

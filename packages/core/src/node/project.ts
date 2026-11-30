@@ -56,7 +56,8 @@ export interface LoadOptions {
   theme?: string;
   /**
    * The names of the effects to apply instead of the project's selection, as a viewer toggles them
-   * in the player. Effects the project or theme configures keep their parameters (`selectEffects`).
+   * in the player, in the project and each recorded scene. Effects the project, a scene or a theme
+   * configures keep their parameters (`selectEffects`).
    */
   effects?: readonly string[];
 }
@@ -91,10 +92,11 @@ export async function loadProject(
   });
   if (plugins.length) project.plugins = plugins;
   await requireVisualizerAssets(root, project, dependencies);
-  if (config.scenes && themeOverride === undefined && effectsOverride === undefined)
+  if (config.scenes && themeOverride === undefined)
     project.scenes = await loadScenes(root, config, toSeconds(mix.duration), {
       themes,
       dependencies,
+      effects: effectsOverride,
     });
   projectPlugins(project);
   return {

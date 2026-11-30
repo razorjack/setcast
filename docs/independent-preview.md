@@ -64,9 +64,12 @@ toggled, so a reload or a shared link shows it; Use the project's effects remove
 names in the address are reported and dropped.
 
 The server loads the project with the selection through the normal loader, once per revision,
-and the frame page requests it by the same parameter. A selection survives project edits: each
-revision resolves it again, so an effect the edited project reconfigures takes the new
-parameters, and one it removes stays on with its defaults until it is switched off. Export
+and the frame page requests it by the same parameter. A toggle recreates the frame driver at
+the selected frame and pauses playback, as a project edit does. A selection survives project
+edits: each revision resolves it again, so an effect the edited project reconfigures takes the
+new parameters, and one it removes stays on with its defaults until it is switched off. A
+selection loaded from files the watcher has not published yet is rejected until the preview
+reloads, so the frame and exports never mix two revisions. Export
 selected range and Capture export frame render the toggled effects, which the Exports section
 names; each job records them. A displayed export frame must match the frame, revision and
 effect selection.
@@ -139,7 +142,8 @@ files under the displayed directory. Remove unwanted completed job directories w
 The library `preview(project, options)` remains read-only unless the caller supplies
 `exports: {directory, settings?}`. `update(project, settings?)` publishes encoding-setting changes
 alongside a new project revision. `loadWithEffects(names)` lets the preview resolve effect
-selections; without it, only the project's own effects are available. Only the trusted caller
+selections; without it, the Effects section is hidden and an address with `effects=` shows the
+project's own effects with a notice. Only the trusted caller
 chooses paths and settings. The HTTP API accepts bounded range/revision/effects JSON, checks exact Origin plus a per-server token, and rejects
 cross-site requests. It offers no arbitrary file writes, shell arguments, scene saves or upload
 endpoint. Download routes resolve only completed job IDs within their reserved directories.

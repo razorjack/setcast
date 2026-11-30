@@ -30,7 +30,7 @@ export async function saveScene(
     const selected = selectedConfig(config, project, selection);
     await copyMedia(root, output, selected);
     await copyVisualizerMedia(root, output, selected, project);
-    await copyScenes(root, output, selected, selection);
+    await copyScenes(root, output, { config: selected, selection, project });
     await writeFile(join(output, `${project.theme}.css`), project.css);
     await writeFile(join(output, configName), stringify(selected));
     const plugins = projectPlugins(project);
@@ -181,8 +181,11 @@ async function copyMedia(root: string, output: string, config: YamlConfig) {
 async function copyScenes(
   root: string,
   output: string,
-  config: YamlConfig,
-  selection: SceneSelection,
+  {
+    config,
+    selection,
+    project,
+  }: { config: YamlConfig; selection: SceneSelection; project: SceneProject },
 ) {
   if (!Array.isArray(config.scenes)) return;
   const scenes = [];
@@ -190,17 +193,29 @@ async function copyScenes(
     const source = await sceneDirectory(root, entry.preset);
     const preset = `scenes/${index}`;
     await copySceneDirectory(source, join(output, preset));
-    if (selection.art !== 'project') {
-      const file = join(output, preset, 'live.yaml');
-      const scene = parse(await readFile(file, 'utf8'));
-      const art = { background: selection.art === 'file' ? selection.artwork : undefined };
-      await copyMedia(root, join(output, preset), art);
-      scene.background = art.background;
-      await writeFile(file, stringify(scene));
-    }
+    await rewriteScene(root, join(output, preset), selection, project.scenes?.[index]?.scene);
     scenes.push({ ...entry, preset });
   }
   config.scenes = scenes;
+}
+
+/** A copied scene with the art and the effects chosen in the player, which apply to every scene. */
+async function rewriteScene(
+  root: string,
+  directory: string,
+  selection: SceneSelection,
+  resolved: SceneProject | undefined,
+) {
+  if (selection.art === 'project' && !selection.effects) return;
+  const file = join(directory, 'live.yaml');
+  const scene = parse(await readFile(file, 'utf8'));
+  if (selection.art !== 'project') {
+    const art = { background: selection.art === 'file' ? selection.artwork : undefined };
+    await copyMedia(root, directory, art);
+    scene.background = art.background;
+  }
+  if (selection.effects) scene.effects = structuredClone(resolved?.effects ?? []);
+  await writeFile(file, stringify(scene));
 }
 
 async function copyVisualizerMedia(

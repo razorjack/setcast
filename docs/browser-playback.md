@@ -109,10 +109,11 @@ theme and effect selection through the normal project loader, so effect reaction
 place between the theme's routes and the project's, and haze gets the whole-set travel. The
 address keeps the selection as `?effects=vhs,grain` (`?effects=` for none) once an effect is
 toggled; until then it has no parameter, and a theme switch applies that theme's default. With
-a selection, a theme switch keeps it. Use the project's effects removes the parameter. Unknown
-names in the address are reported and dropped, and playback continues with the others. A
-selection, like a theme choice, replaces a recorded `scenes:` sequence with the project's own
-appearance. `H` hides the dock, which then returns while the pointer touches the
+a selection, a theme switch keeps it. Use the project's effects removes the parameter. The menu
+waits while a theme or selection loads, because the effects it applies are not known until then.
+Unknown names in the address are reported and dropped, and playback continues with the others.
+A selection applies to the project and to every recorded `scenes:` entry; each scene keeps the
+parameters of the effects it configures, and a saved scene writes them into each scene copy. `H` hides the dock, which then returns while the pointer touches the
 bottom edge, and `?` lists every shortcut.
 Restart the command after editing the project. Ctrl+C closes the server.
 

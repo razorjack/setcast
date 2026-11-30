@@ -6,7 +6,7 @@ import { errorMessage, SetcastError, type SceneProject } from '@setcast/core';
 import { bundlePlayer } from './bundle.ts';
 import { mediaType, projectAsset, serveAsset } from './assets.ts';
 import { projectCatalog, type ProjectCatalog, type ThemeCatalog } from './catalog.ts';
-import { effectsParam } from './effect-selection.ts';
+import { canonicalEffects, effectsParam, knownEffects } from './effect-selection.ts';
 import { savedScene, savedScenes } from './scenes.ts';
 import type { PreviewJobApi } from './preview/jobs-http.ts';
 import type { PreviewRevision } from './preview/server.ts';
@@ -186,7 +186,14 @@ const READ_ROUTES: Record<string, ReadRoute> = {
   '/themes.json': (site, _url, request, response) =>
     sendJson(request, response, site.catalog.listings),
   '/project.json': (site, url, request, response) => {
-    const effects = effectsParam(url.searchParams);
+    const requested = effectsParam(url.searchParams);
+    const problem = requested && knownEffects(requested).problem;
+    if (problem) {
+      response.writeHead(400, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ message: problem }));
+      return;
+    }
+    const effects = requested && canonicalEffects(requested);
     if (site.preview) return sendResolved(() => site.preview!.resolve(effects), request, response);
     const theme = url.searchParams.get('theme') ?? site.catalog.theme;
     return sendResolved(() => site.catalog.load(theme, effects), request, response, {
@@ -217,6 +224,7 @@ function previewRevision(preview: PreviewRevision, url: URL) {
   return {
     revision: preview.revision,
     error: preview.error,
+    selectsEffects: preview.selectsEffects,
     project: current ? undefined : preview.project,
   };
 }

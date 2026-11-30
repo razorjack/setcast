@@ -9,9 +9,10 @@ import {
 
 /**
  * The effects toggled in the preview, kept in the URL's `effects` parameter. Null until the viewer
- * toggles one, so the project's own selection applies and follows its edits.
+ * toggles one, so the project's own selection applies and follows its edits. A preview whose
+ * server cannot resolve selections (`available` false) shows the project's own.
  */
-export function usePreviewEffects() {
+export function usePreviewEffects(available: boolean | undefined) {
   const [requested] = useState(requestedEffects);
   const [selection, setSelection] = useState(requested.effects);
   const [problem, setProblem] = useState(requested.problem);
@@ -20,7 +21,12 @@ export function usePreviewEffects() {
     setProblem(null);
     history.replaceState(null, '', withEffectsParam(new URL(location.href), names));
   };
-  return { selection, problem, select };
+  if (available === false && selection !== null) {
+    const unavailable =
+      "This preview shows only the project's own effects. Open the project with setcast preview to switch them.";
+    return { available: false, selection: null, problem: unavailable, select };
+  }
+  return { available: available !== false, selection, problem, select };
 }
 
 export type PreviewEffectSelection = ReturnType<typeof usePreviewEffects>;
@@ -50,6 +56,7 @@ export function PreviewEffects({
   /** The effects the project applies on its own. */
   configured: string[];
 }) {
+  if (!effects.available) return null;
   const active = effects.selection ?? configured;
   return (
     <section className="sp-effects">

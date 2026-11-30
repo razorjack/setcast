@@ -236,6 +236,7 @@ function EffectsMenu({ active, selection, busy, toggle, reset }: EffectToggles) 
             className="sc-theme"
             role="menuitemcheckbox"
             aria-checked={active.includes(name)}
+            disabled={busy}
             onClick={() => toggle(name)}
           >
             <span className="sc-theme-name">{name}</span>
@@ -247,7 +248,7 @@ function EffectsMenu({ active, selection, busy, toggle, reset }: EffectToggles) 
         {selection === null ? (
           "The project's own effects."
         ) : (
-          <button className="sc-button" onClick={reset}>
+          <button className="sc-button" disabled={busy} onClick={reset}>
             Use the project's effects
           </button>
         )}

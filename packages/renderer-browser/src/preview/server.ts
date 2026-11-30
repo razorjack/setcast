@@ -1,5 +1,10 @@
 import { projectPlugins, assertPluginSet } from '@setcast/core/node';
-import { SetcastError, type ExportSettings, type ResolvedProject } from '@setcast/core';
+import {
+  SetcastError,
+  type ExportSettings,
+  type ResolvedProject,
+  type SceneProject,
+} from '@setcast/core';
 import { bundlePlayer } from '../bundle.ts';
 import { serveCapture } from '../server.ts';
 import { PreviewJobs } from './jobs.ts';
@@ -13,6 +18,8 @@ export interface PreviewRevision {
   error: string | null;
   /** The current revision with the named effects in place of its selection; null is the project. */
   resolve: (effects: readonly string[] | null) => Promise<ResolvedProject>;
+  /** Whether `resolve` accepts selections, which needs `loadWithEffects`. */
+  selectsEffects: boolean;
 }
 
 export interface PreviewOptions {
@@ -33,9 +40,10 @@ export async function preview(project: ResolvedProject, options: PreviewOptions)
     revision: 0,
     project,
     error: null,
+    selectsEffects: options.loadWithEffects !== undefined,
     resolve: (effects) => {
       if (effects === null) return Promise.resolve(state.project);
-      return resolveVariant(variants, effects, options.loadWithEffects);
+      return resolveVariant(variants, effects, state.project, options.loadWithEffects);
     },
   };
   const jobs = options.exports
@@ -93,6 +101,7 @@ async function previewFiles(projectDir: string, plugins: ReturnType<typeof proje
 function resolveVariant(
   variants: Map<string, Promise<ResolvedProject>>,
   effects: readonly string[],
+  project: ResolvedProject,
   load: PreviewOptions['loadWithEffects'],
 ): Promise<ResolvedProject> {
   if (!load) {
@@ -106,10 +115,41 @@ function resolveVariant(
   const key = effects.join(',');
   const loaded = variants.get(key);
   if (loaded) return loaded;
-  const loading = load(effects);
+  const loading = load(effects).then((variant) => requireRevision(variant, project));
   variants.set(key, loading);
   loading.catch(() => {
     if (variants.get(key) === loading) variants.delete(key);
   });
   return loading;
+}
+
+/**
+ * A variant loads the files as they stand, which can hold an edit the watcher has not published
+ * yet. Apart from its effects it must equal the revision it is shown and exported with.
+ */
+function requireRevision(variant: ResolvedProject, project: ResolvedProject): ResolvedProject {
+  if (JSON.stringify(withoutEffects(variant)) === JSON.stringify(withoutEffects(project)))
+    return variant;
+  throw new SetcastError(
+    'The project changed while these effects loaded.',
+    'Wait for the preview to reload the project; it shows the effects again with the new revision.',
+  );
+}
+
+/** Everything an effect selection leaves unchanged: not its routes, nor the whole-set reads. */
+function withoutEffects({ scenes, ...project }: ResolvedProject) {
+  return {
+    ...appearanceWithoutEffects(project),
+    scenes: scenes?.map(({ at, scene }) => ({ at, scene: appearanceWithoutEffects(scene) })),
+  };
+}
+
+function appearanceWithoutEffects<Scene extends Omit<SceneProject, 'scenes'>>({
+  effects: _effects,
+  envelope: _envelope,
+  travel: _travel,
+  modulation,
+  ...scene
+}: Scene) {
+  return { ...scene, modulation: modulation.filter((route) => !route.target.startsWith('fx-')) };
 }

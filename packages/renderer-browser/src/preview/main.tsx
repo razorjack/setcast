@@ -23,7 +23,7 @@ export function mountPreview(element: HTMLElement) {
 }
 function Preview() {
   const state = usePreviewRevision();
-  const effects = usePreviewEffects();
+  const effects = usePreviewEffects(state.selectsEffects);
   const reference = useReference();
   const selection = useRef<PreviewSelection | null>(null);
   const position = useRef<number | null>(null);
@@ -54,7 +54,7 @@ function Preview() {
       )}
       {state.project ? (
         <Workspace
-          key={`${state.revision}:${attempt}:${effects.selection?.join(',') ?? ''}`}
+          key={`${state.revision}:${attempt}:${JSON.stringify(effects.selection)}`}
           project={state.project}
           effects={effects}
           reference={reference}

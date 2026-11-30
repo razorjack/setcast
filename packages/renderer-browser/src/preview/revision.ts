@@ -6,6 +6,7 @@ export function usePreviewRevision() {
     revision: number;
     project?: ResolvedProject;
     error: string | null;
+    selectsEffects?: boolean;
   }>({ revision: -1, error: null });
   useEffect(() => {
     const abort = new AbortController();

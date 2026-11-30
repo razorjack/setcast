@@ -11,7 +11,7 @@ export async function loadScenes(
   root: string,
   config: ProjectConfig,
   duration: number,
-  options: Pick<LoadOptions, 'themes' | 'dependencies'>,
+  options: Pick<LoadOptions, 'themes' | 'dependencies' | 'effects'>,
 ) {
   const scenes: NonNullable<ResolvedProject['scenes']> = [];
   for (const entry of config.scenes ?? []) {
@@ -27,6 +27,7 @@ export async function loadScenes(
       const { project } = await loadLiveProject(dir, {
         themes: options.themes,
         dependencies: options.dependencies,
+        effects: options.effects,
       });
       scenes.push({ at: entry.at, scene: rebaseScene(project, entry.preset) });
     } catch (error) {

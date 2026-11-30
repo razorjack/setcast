@@ -69,7 +69,7 @@ export function useThemes<Project extends SceneProject>(
     select,
     step,
     adopt,
-    effects: effectToggles(project, state.effects, pending, selectEffects),
+    effects: effectToggles(project, state, selectEffects),
   };
 }
 
@@ -137,16 +137,25 @@ function useThemeListings(report: Report) {
   return listings;
 }
 
-/** The effects menu's state; a pending selection shows before the project with it arrives. */
+/**
+ * The effects menu's state. A pending selection shows before the project with it arrives. Toggles
+ * wait for any request in flight: until a theme or the project's own selection has loaded, the
+ * effects it applies are unknown.
+ */
 function effectToggles(
   project: SceneProject,
-  selection: string[] | null,
-  pending: { names: string[] | null } | null,
+  { effects, loading, pending }: SelectionState<SceneProject>,
   apply: (names: string[] | null) => void,
 ) {
   const active = pending?.names ?? project.effects.map((config) => config.name);
-  const toggle = (name: string) => apply(toggledEffects(active, name));
-  return { active, selection, busy: pending !== null, toggle, reset: () => apply(null) };
+  const busy = loading !== null || pending !== null;
+  const toggle = (name: string) => {
+    if (!busy) apply(toggledEffects(active, name));
+  };
+  const reset = () => {
+    if (!busy) apply(null);
+  };
+  return { active, selection: effects, busy, toggle, reset };
 }
 
 export type ThemeSelection<Project extends SceneProject> = ReturnType<typeof useThemes<Project>>;
