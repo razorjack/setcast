@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { controlTargets, type ModRoute } from '@setcast/core';
 import { ScenePads } from './bank.tsx';
 import { MidiControls } from './midi-controls.tsx';
 import { SequenceControls } from './sequence-controls.tsx';
 import type { LiveShow } from './show.ts';
+import type { LivePerformance } from './performance.ts';
 
 interface Props {
   show: LiveShow;
@@ -37,6 +39,7 @@ export function PerformanceControls({ show, available, running }: Props) {
           {performance.blackout ? 'Restore output' : 'Blackout'}
         </button>
       </div>
+      <ControlFaders performance={performance} routes={show.shown.modulation} />
       <ScenePads
         bank={show.bank}
         recall={show.recall}
@@ -56,14 +59,49 @@ export function PerformanceControls({ show, available, running }: Props) {
   );
 }
 
+/** A slider for each control a route of the scene on output reads, labelled with its targets. */
+function ControlFaders({
+  performance,
+  routes,
+}: {
+  performance: LivePerformance;
+  routes: readonly ModRoute[];
+}) {
+  const controls = controlTargets(routes);
+  if (controls.length === 0)
+    return (
+      <p className="sc-performance-hint">
+        No route reads a control. Add a modulation route with source: control:1 to live.yaml to
+        drive its target from a slider here or a MIDI knob mapped to control-1.
+      </p>
+    );
+  return (
+    <div className="sc-performance-faders sc-performance-controls">
+      {controls.map(({ control, targets }) => (
+        <PerformanceFader
+          key={control}
+          name={`Control ${control}`}
+          detail={targets.join(', ')}
+          value={performance.control(control)}
+          max={1}
+          disabled={Boolean(performance.transition)}
+          change={(level) => performance.setControl(control, level)}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface FaderProps {
   name: string;
+  /** What the fader drives, shown after its name. */
+  detail?: string;
   value: number;
   max: number;
   disabled: boolean;
   change: (value: number) => void;
 }
-function PerformanceFader({ name, value, max, disabled, change }: FaderProps) {
+function PerformanceFader({ name, detail, value, max, disabled, change }: FaderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const pending = useRef<number | null>(null);
   const currentChange = useRef(change);
@@ -83,7 +121,10 @@ function PerformanceFader({ name, value, max, disabled, change }: FaderProps) {
   }, []);
   return (
     <label>
-      {name}
+      <span>
+        {name}
+        {detail && <small> · {detail}</small>}
+      </span>
       <output>{Math.round((draft ?? value) * 100)}%</output>
       <input
         aria-label={name}

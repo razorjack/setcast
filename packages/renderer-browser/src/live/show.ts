@@ -65,6 +65,8 @@ export function useLiveShow(
     midi,
     ready,
     activePreset: prepared.selection.preset ?? null,
+    /** The scene on output, whose routes decide which control sliders the panel shows. */
+    shown: prepared.project,
   };
 }
 

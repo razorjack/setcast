@@ -352,6 +352,15 @@
   width: 100%;
   accent-color: var(--cue);
 }
+.sc-performance-controls {
+  margin-top: 12px;
+}
+.sc-performance-hint {
+  margin: 12px 0 0;
+}
+.sc-performance-controls small {
+  color: var(--ink-2);
+}
 .sc-performance-faders [aria-pressed='true'] {
   background: #ba4328;
   color: white;
