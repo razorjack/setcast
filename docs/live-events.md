@@ -247,17 +247,21 @@ function readJson(text) {
 /** Posts once, and again with the same id while the outcome is unknown or the relay is busy. */
 async function send(event) {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'X-Setcast-Token': token },
-      body: JSON.stringify(event),
-      redirect: 'error',
-    }).catch(() => null);
-    const retry = !response || response.status === 504 || response.status === 503;
-    if (!retry || attempt === 3)
-      return response ? `${response.status} ${await response.text()}` : 'no connection';
+    const reply = await post(event).catch(() => null);
+    const retry = !reply || reply.status === 504 || reply.status === 503;
+    if (!retry || attempt === 3) return reply ? `${reply.status} ${reply.body}` : 'no connection';
     await new Promise((wake) => setTimeout(wake, 500));
   }
+}
+
+async function post(event) {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'X-Setcast-Token': token },
+    body: JSON.stringify(event),
+    redirect: 'error',
+  });
+  return { status: response.status, body: await response.text() };
 }
 ```
 
