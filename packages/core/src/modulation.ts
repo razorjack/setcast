@@ -14,6 +14,7 @@ import {
   type Annotation,
   type SectionKind,
 } from './mix/mix-schema.ts';
+import { describeValue } from './errors.ts';
 import { clamp } from './motion.ts';
 import { beatPhase } from './stage.ts';
 import { toSeconds } from './time.ts';
@@ -171,7 +172,9 @@ function readTimeline(
 }
 
 function sourceError(input: unknown): string {
-  if (typeof input !== 'string') return `source is required. ${SOURCE_GRAMMAR}`;
+  if (input === undefined) return `source is required. ${SOURCE_GRAMMAR}`;
+  if (typeof input !== 'string')
+    return `source must be text, such as bass or band:40-90; received ${describeValue(input)}. ${SOURCE_GRAMMAR}`;
   const parsed = readSource(input);
   return 'problem' in parsed ? parsed.problem : `Unknown source "${input}". ${SOURCE_GRAMMAR}`;
 }

@@ -322,6 +322,9 @@ describe('source grammar', () => {
   test('names what is wrong with a near miss and how to write it', () => {
     expect(problem('kick')).toMatch(/^Unknown source "kick"\. Audio: .*band:<low>-<high>/);
     expect(problem(undefined)).toMatch(/^source is required\. Audio:/);
+    expect(problem(42)).toMatch(
+      /^source must be text, such as bass or band:40-90; received 42\. Audio:/,
+    );
     expect(problem('since:vj')).toMatch(
       /^Source "since:vj" names no annotation kind\. Use a built-in kind \(drop, .*note\) or a namespaced kind with two parts, as in since:vj:strobe\.$/,
     );
