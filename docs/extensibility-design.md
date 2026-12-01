@@ -1,6 +1,6 @@
 # Extensibility design
 
-Status: accepted after two review passes, not yet implemented. Written 1 December 2026 against `907322d`.
+Status: accepted after two review passes; all eight phases are implemented (see the table below). Written 1 December 2026 against `907322d`.
 
 Setcast should be a framework that a programming-capable user, often working through an AI agent,
 can extend without forking it. Visualizers and effects can already come from installed packages
@@ -37,7 +37,7 @@ full, then the code its phase names.
 | 5 | Configuration variants and library use | done (`26974f1`..`eed91ae`) |
 | 6 | Overlays | done (`f1eb79c`..`5ff3fc6`) |
 | 7 | Live cues on stage | done (`211a782`..`21d06cf`) |
-| 8 | External events | not started |
+| 8 | External events | done (`b638dfa`..`527d509`) |
 
 ## Goals
 

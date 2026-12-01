@@ -528,6 +528,75 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed external events
+
+Phase 8 of the [extensibility design](extensibility-design.md), commits `b638dfa` through
+`527d509`. A local process can post one JSON event to `setcast live`'s `POST /events`: a cue
+(`{"type":"cue","kind":"drop"}`, or a namespaced kind with optional data) or a credit
+(`{"type":"credit","title":"…","artist":"…"}`), with an optional `id` for retries. `setcast live`
+prints a random token per run, required in `X-Setcast-Token` and compared in constant time; a
+foreign `Origin` is refused even with it. The server validates the event with core
+`readExternalEvent` before any window sees it (16 KiB body, `id` 1-128 visible ASCII, credit title
+1-500 characters after trimming, artist at most 500, the phase 7 cue rules), so an invalid event
+gets a 400 naming its field. One output window receives events over a streaming `fetch` of NDJSON
+lines (`POST /events/stream`) and answers each delivery (`POST /events/answer`); both page routes
+keep the exact-origin and `X-Setcast-Player` rule. Further windows wait and take over when the
+first closes; a window whose stream ends reconnects. The window stamps each event on arrival on
+the capture clock, fires a cue through `LiveCues.fire` and journals a credit through
+`JournalRecorder.credit` (the **Log track now** line shape, only while a journal records), and
+answers after the journal outcome. Responses carry `sample` (capture) and, when journaled,
+`journalSample`; `sample` equals `journalSample` plus the header's `originSample`. The server waits
+2 s (504), bounds outstanding deliveries to 32 and the receiver's unread stream to 1 MiB (503), and
+remembers applied and unknown ids for ten minutes, at most 10,000 (new ids beyond it get a 503);
+the window remembers applied ids from settlement. A retry of an unanswered id goes to the same
+window, which answers duplicate, or gets `unknown-outcome` after a takeover. `setcast play`,
+preview and export servers have no event routes. Docs: [live events](live-events.md) with the
+response and reason tables, a `curl` quick start and
+[`examples/live/forward-events.mjs`](../examples/live/forward-events.mjs), and updates to
+[live input](live-input.md#session-journal-and-replay) and
+[live performance](live-performance.md#cues).
+
+Departures from the design: every response body is JSON with `accepted`, and refusals carry
+`reason` and `message`; the design's 400, 403 and 504 bodies are plain messages. Added reasons:
+`invalid` (400), `token` and `origin` (403), `method` (405), `no-window` and `no-journal` (409),
+`busy` (503) and `no-answer` (504). A credit refused while capture is not running uses
+`not-running`, like a cue. `unknown-outcome` also answers when no window is connected. A late
+answer within 30 s settles an id that received a 504. The memories refuse new ids at their limit
+instead of evicting, and the output window reconnects its stream.
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `527d509`: `vp run ready` (901 tests and the smoke render), the
+events, cues, MIDI, performance, sequence, branding, output and player benches, `vp run
+package-smoke` with and without `--browser`, and `vp run export-acceptance` for Remotion
+(`--gl swangle`) and the browser adapter, because `server.ts` also serves capture. All passed.
+`bench/events.ts` (now in CI) covers the verification list: a burst of refused cues leaves one
+notice; without a journal a cue applies with `journaled: false` and a credit gets 409; a journal
+started a second into capture holds each event at its response's `journalSample`, and `sample`
+equals it plus `originSample`; a full queue and a failed append, for a cue and for a credit; a
+repeated `id` applies once; a missing token is refused; with two windows only the first receives;
+and a window closed after applying and before answering, and one closed before applying, both
+yield 504 and then `unknown-outcome` after a takeover. The `curl` quick start and the forwarding
+script ran as written against `setcast live examples/live` in zsh. One full `vp test` run during
+review failed 14 tests whose output was not kept; the three runs after it passed. Linux, Windows
+and a real hardware adapter were not tested.
+
+Two review rounds ran. Round 1 found eleven issues. Fixed: a late answer of one delivery could
+clear or overwrite another delivery's outcome; a window that stopped reading could buffer events
+without bound (now 503 past 1 MiB unread); a pending credit could expire from the window's memory;
+16 KiB of nested cue data overflowed validation; an oversized chunked upload could lose its 400; a
+top-level `__proto__` field was dropped silently; the forwarding script could send the token
+off-machine and missed body failures; the quick start exported a fixed token; and the bench lost
+page errors. Declined: idempotent journal appends for a lost acknowledgment (a loopback write path
+that loses its response has failed and stopped the journal, and the contract refuses such a
+credit), header-arrival ordering of concurrent requests (separate connections have no order a
+poster can rely on; sequential posting keeps order), and deadlines on the window's answer requests
+(they go to the same process that delivers). Round 2 found nine. Fixed: eviction at the id limit
+broke the ten-minute guarantee (new ids are now refused, on a monotonic clock); nested values in
+other fields could still crash `describeValue`; a window whose stream ended stopped receiving for
+good; the quick start's `read -p` failed in zsh; curl honored proxies; the page routes' trust of
+local processes was undocumented; and a failed test setup left its fixture. Declined again: the
+lost-acknowledgment case (documented instead) and further browser-side bounds, which the server's
+32 deliveries, the unread-stream limit and the journal's bounded queue already limit.
+
 ## Completed live cues on stage
 
 Phase 7 of the [extensibility design](extensibility-design.md), commits `211a782` through

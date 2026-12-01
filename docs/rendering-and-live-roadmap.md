@@ -153,7 +153,11 @@ and the [visualizer package contract](visualizer-plugins.md), including saved de
 ### P2. One concrete live metadata adapter
 
 **Status:** manual journals and finite replay exist; hardware deck occupancy and metadata protocol
-adapters do not. MIDI performance controls are not a track-metadata integration.
+adapters do not. MIDI performance controls are not a track-metadata integration. An adapter now
+has an endpoint: `setcast live` accepts cue and credit [events](live-events.md) from local
+processes (`POST /events`, a per-run token, retries by `id`) and stamps them on arrival in the
+output window. Source timing, latency compensation and reconnect handling at the source remain
+the adapter's work.
 
 **Next action:** choose one transport and obtain a reproducible captured fixture. Define its
 consumer before designing a broader adapter framework. Map observations to capture time with
@@ -194,8 +198,9 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
   concrete consumers and selected scope. Themes and tracklist importers from plugin packages and
   route sources for namespaced annotation kinds, frequency bands and live controls are
   implemented, as are configuration variants (`--config`), [library use](library.md),
-  [overlays](visualizer-plugins.md#overlays) and [live cues on stage](live-performance.md#cues);
-  external events, the last phase of the [extensibility design](extensibility-design.md), follow.
+  [overlays](visualizer-plugins.md#overlays), [live cues on stage](live-performance.md#cues) and
+  [external events](live-events.md), the last phase of the
+  [extensibility design](extensibility-design.md).
   A `--config` for `setcast live` can follow on request.
 - Effect follow-up: toggles in play and preview, plugin packages (including packages of several
   effects and local package directories) and MIDI control of effects through live controls

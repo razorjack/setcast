@@ -11,7 +11,7 @@ visualization. Default aesthetic: dark, sterile sci-fi / rusty tech (neurofunk, 
 Credited intervals and musical annotations share a finite mix timeline. A future live mode can use the same
 components rendering as an OBS browser-source overlay during Twitch streams, driven by real-time
 events from DJ hardware, recording an event log that regenerates the polished VOD afterward
-("stream once, publish twice"). Live audio visualization is available through `setcast live`, and operator or MIDI cues drive its stage; hardware events are not built yet. A manual session journal can regenerate a finite replay from a separately recorded master.
+("stream once, publish twice"). Live audio visualization is available through `setcast live`, and operator, MIDI or external-event cues drive its stage; a local process posts events to `POST /events` (`docs/live-events.md`), and no hardware adapter is built yet. A manual session journal can regenerate a finite replay from a separately recorded master.
 
 This project is engineered agentically. This file is the map. Read it fully before changing
 anything; update it when you make a non-obvious choice (Decisions) or discover a gotcha.
@@ -66,10 +66,13 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
 - **annotation**: a timed mark on the mix timeline (`annotations:`: drop, breakdown, buildup,
   section_end, rewind, technique, note or a namespaced kind). Not "cue" or "event". A live cue
   replays into one; a DJ's hardware cue point is unrelated.
-- **cue**: a live mark fired from the operator panel, a MIDI `cue:<kind>` action or a later
-  external source: drop, breakdown, buildup, rewind, section_end or a namespaced kind, on the
-  capture clock (`LiveCue`). Session state that drives the live stage; a journal `cue` line records
-  it and replay turns it into an annotation. Not "event" or "annotation".
+- **cue**: a live mark fired from the operator panel, a MIDI `cue:<kind>` action or a cue event:
+  drop, breakdown, buildup, rewind, section_end or a namespaced kind, on the capture clock
+  (`LiveCue`). Session state that drives the live stage; a journal `cue` line records it and
+  replay turns it into an annotation. Not "event" or "annotation".
+- **event**: one JSON object a local process posts to a live session's `POST /events`
+  (`ExternalEvent`, `type: cue | credit`). A cue event fires a cue; a credit event writes a journal
+  credit. Only the HTTP body is an event; what it fires is a cue, and a journal entry is a line.
 - **focus pin**: a `focus:` entry that holds a run in focus. Not "directive".
 - **scene**: saved appearance (`SceneAppearance`: title, art, theme, CSS, visualizers,
   modulation, tempo, branding). A saved scene is a `saved-scene-*` directory.
@@ -535,7 +538,9 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
 - side outputs: YouTube chapters + description from the timeline (`setcast chapters` ✓),
   thumbnail stills (`setcast still` ✓)
 - live adapters: Pro DJ Link (prolink-connect), Denon StagelinQ, VirtualDJ OS2L, Serato session
-  tail, MIDI/OSC; event-delay offset; convention: a cue named "DROP" becomes a `drop` event
+  tail, MIDI/OSC; they post cue and credit events to `setcast live`'s `POST /events` ✓
+  (`docs/live-events.md`, `examples/live/forward-events.mjs`); no adapter is built, and source
+  timing and latency compensation belong to the first one
 - the live loop: `setcast live` records `event-log.jsonl` → `setcast render` regenerates the VOD
 
 Community naming: `setcast-theme-*`, `setcast-viz-*`, `setcast-fx-*`, `setcast-adapter-*`,
@@ -1243,6 +1248,49 @@ and session instructions clearly distinguished from current work. Do not duplica
   `scene` hold entries while `starting` is true. Ramps and scenes from another capture are never
   held or written (`ownsCapture`), and `cue` takes the capture that stamped the cue for the same
   reason; entries held before a restart still belong to the journal and are written.
+- External events (phase 8): `play({ events: true })` (only `setcast live` passes it) adds an
+  `EventRelay` (`renderer-browser/src/events.ts`) and returns `eventToken`, 32 random bytes in
+  base64url that the CLI prints after the address. `POST /events` refuses a non-POST (405), an
+  `Origin` other than the player's (403 `origin`) and a missing or wrong `X-Setcast-Token` (403
+  `token`, SHA-256 digests compared with `timingSafeEqual`), in that order before reading the body,
+  then reads at most 16 KiB and validates with core `readExternalEvent` (`live/events.ts`: strict
+  cue and credit objects, `cueKindSchema`/`CueDataSchema`, `id` 1-128 visible ASCII, credit title
+  1-500 characters after trimming, artist at most 500), so a 400 names the field without a window.
+  The page side is `POST /events/stream` and `POST /events/answer` under `fromPlayer` (exact origin
+  and `X-Setcast-Player`), never the token: EventSource cannot send that header, and a same-origin
+  GET carries no `Origin`, so the stream is a streaming `fetch` POST of NDJSON lines
+  (`StreamMessage` in `event-protocol.ts`). The first subscriber receives; up to four more wait as
+  standby, the first of them promoted when the receiver's response closes (Chrome closes it at once
+  on close or reload). Deliveries keep request-completion order, carry a number, and wait 2 s for
+  the answer (504 `no-answer`); a window's close fails its open deliveries with 504 at once. A
+  delivery stays answerable for 30 s; at most 32 are outstanding, and more than 1 MiB unwritten on
+  the receiver's stream (`writableLength`) also refuses (503 `busy`). Server memory (`EventMemory`,
+  10 min of `performance.now()`) keeps applied ids (duplicate without forwarding) and unknown
+  outcomes with their window and delivery number. It never forgets an id early: a new id is
+  refused with 503 while memory plus in-flight ids reach 10,000, and `set` beyond the limit throws.
+  An application is final; a late refusal clears only the unknown outcome its own delivery left,
+  and a timeout never overwrites applied. An in-flight id shares the first request's promise, and a
+  retry of an unknown id is forwarded only to the same window, else 409 `unknown-outcome` (also with
+  no window at all). The body is read to its end without keeping more than 16 KiB, so an oversized
+  upload still gets its 400; `cueDataProblem` measures serialized size before any recursive check
+  and `describeValue` survives a `RangeError`, so 16 KiB of nesting cannot crash validation.
+  The output window's `EventReceiver` (`live/events.ts`, mounted in `useJournalCues`, so the
+  operator portal never subscribes) stamps each event synchronously in arrival order, fires cues
+  through `LiveCues.fire` and credits through `JournalRecorder.credit` (the Log track now line
+  shape, journaled only while `active`, never held while opening), keeps unsettled ids in a
+  `pending` map and applied ids in an `EventMemory` from settlement (a repeat waits for the first
+  and is a duplicate if it applied, a new attempt if it was refused), and answers after the
+  `JournalOutcome`. When its stream ends while mounted it reports once and subscribes again after
+  1 s, doubling to 10 s; the server sees a new window. `EventOutcome` is the response body; the
+  server maps `accepted` to 200, `invalid` to 400 and other refusals to 409. Every refusal that
+  reaches the window is reported in the single notice slot, so a burst replaces it rather than
+  stacking. Events from `setcast play`, preview and export servers fall through as unknown paths.
+  The page routes trust any local process that sends the exact origin and `X-Setcast-Player`, like
+  every player write; the token separates web pages and token-less posters, not local processes.
+  A credit whose append response is lost reports `failed` although the stopped journal may hold its
+  line; idempotent journal appends were declined (docs say to check the journal before resending).
+  `bench/events.ts` (CI) covers the verification list; held Playwright routes must be continued
+  before `unroute`, which otherwise continues them itself and makes `route.continue` throw.
 - Browser export exposes optional timing metrics. Readiness waits for two stable animation-frame
   callbacks, with fonts/images decoded inside the stability loop. Before changing this again,
   run both export acceptance suites and `node packages/renderer-browser/bench/frames.ts`.
@@ -1957,8 +2005,9 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- External events are designed in `docs/extensibility-design.md` (phase 8) and not yet built;
-  they send cues through `LiveCues.fire`. Live cues on stage (phase 7) are built.
+- Hardware metadata adapters (roadmap P2): which transport first, how to map a source's
+  observation time to the capture clock and correct drift, and whether credits appear on the live
+  stage. External events (phase 8) give an adapter the endpoint; events are stamped on arrival.
 
 ## Code values (binding)
 
