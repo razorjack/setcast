@@ -368,7 +368,7 @@ write it; a user route on it fades the effect with the music or the timeline:
 
 ```yaml
 modulation:
-  - { source: since:drop, target: fx-leak, range: [1, 0], window: 8 }   # gone 8 s after a drop
+  - { source: since:drop, target: fx-leak, range: [1, 0], window: 8 }   # off at a drop, back to full over 8 s
 ```
 
 Reactions are targets named `fx-<name>-<reaction>`. The drawing reads them from
