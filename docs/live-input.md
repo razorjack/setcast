@@ -145,8 +145,10 @@ play-scoped routes have no panels to affect. `--set-progress` stays
 at zero; CSS that derives motion exclusively from progress will not advance. Precomputed
 `--travel-*` variables are unavailable. Background drift still follows elapsed time.
 
-Continuous tempo following, live drop detection, DJ hardware events, audio recording and direct
-streaming are not implemented. The session journal below records manual metadata for replay.
+Continuous tempo following, live drop detection, DJ hardware adapters, audio recording and direct
+streaming are not implemented. A local process can send cues and credits through
+[live events](live-events.md), the endpoint such an adapter uses. The session journal below
+records manual metadata for replay.
 
 ## Timing and readiness
 
@@ -184,7 +186,8 @@ See [live performance controls](live-performance.md) for scene pads, brightness/
 blackout, bar-aligned fades and MIDI. Those actions also enter the journal for replay.
 
 **Start journal** writes a version 1 `session-*.jsonl` file beside live.yaml. The journal
-records credits entered with **Log track now**, cues, and scene changes. A manual credit is
+records credits entered with **Log track now** or sent as [live events](live-events.md), cues, and
+scene changes. A manual credit is
 replay metadata and adds no live track panel. A cue changes the live stage at once, with or
 without a journal (see [cues](live-performance.md#cues)). Starting the journal clears the cues on
 stage, so start it before the set. **Finish journal** writes an end marker. Starting or stopping the input ends the current
@@ -211,6 +214,16 @@ reject is refused instead:
 {"type":"cue","sample":120000,"kind":"vj:strobe"}
 {"type":"cue","sample":144000,"kind":"vj:wash","data":{"color":"amber"}}
 ```
+
+A credit line has a `title` of 1 to 500 characters and an `artist` of at most 500, empty when
+unknown. **Log track now** and a credit [event](live-events.md) write the same shape:
+
+```json
+{"type":"credit","sample":168000,"title":"Valley","artist":"Kemal"}
+```
+
+An event's journal line holds the `journalSample` its response reported; the response's `sample`
+is that number plus the header's `originSample`.
 
 Journals written before namespaced cues read and replay as before. Events must keep their
 order: a line whose sample is below the previous one is rejected.

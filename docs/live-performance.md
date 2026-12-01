@@ -75,13 +75,16 @@ has a worked example with a knob and a pad.
 A cue marks a moment in the music on the live stage: `drop`, `breakdown`, `buildup`, `rewind`,
 `section_end`, or a namespaced kind of your own with two nonempty parts, such as `vj:strobe`. The
 row under the sliders has a button for each built-in kind and a **Cue kind** field with **Fire cue**
-for a namespaced one. MIDI pads fire them through [`cue:<kind>` actions](#midi). Capture must be
-running; a cue fired without input is refused with a notice.
+for a namespaced one. MIDI pads fire them through [`cue:<kind>` actions](#midi), and a local
+process fires them with a cue [event](live-events.md). All three go through the same path and
+follow the same rules. Capture must be running; a cue fired without input is refused with a
+notice.
 
 An accepted cue enters the session at once, at the newest captured sample, whether or not a
 journal records. The stage shows it on the first frame that reaches that sample: frames trail
 capture by the analysis lookahead of 1025 samples (about 21 ms at 48 kHz) and the input's visual
-delay, so with a delay of 0.5 seconds a cue shows about half a second after it is fired. The
+delay, so with a delay of 0.5 seconds a cue shows about half a second after it is fired. An
+event's response can therefore arrive before its cue is visible. The
 [replay](live-input.md#session-journal-and-replay) of a journal shows the same reaction:
 
 - `drop`, `breakdown` and `buildup` start a mix section, and `section_end` ends it. The stage's

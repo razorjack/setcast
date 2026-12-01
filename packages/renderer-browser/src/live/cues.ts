@@ -30,8 +30,8 @@ interface CueOptions {
 
 /**
  * The session's cues on the capture clock, like announcements: session state that never enters
- * the live project, so a cue does not remount the scene. The operator's buttons, MIDI and any later
- * source fire through `fire`. A new capture restarts the clock and a journal start clears them.
+ * the live project, so a cue does not remount the scene. The operator's buttons, MIDI and external
+ * events fire through `fire`. A new capture restarts the clock and a journal start clears them.
  */
 export class LiveCues {
   list: readonly LiveCue[] = [];
