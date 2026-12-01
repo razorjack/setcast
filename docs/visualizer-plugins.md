@@ -151,12 +151,13 @@ What it shows in each case:
   play whose art the background shows. When several plays are in focus, only the first is
   credited.
 - **Label**: the play's recording `label`. Without one, the plate shows the catalog number alone.
-- **Catalog number**: the `extensions` entry named by `catalog`, from the play first and then from
-  its recording. A string or a number is shown; any other JSON value is ignored. Without a label
-  and a catalog number, the credit plate is not drawn.
+- **Catalog number**: the `extensions` entry named by `catalog`. A string or a number is shown;
+  any other JSON value is ignored. The play's entry is used when it can be shown, otherwise the
+  recording's. Without a label and a catalog number, the credit plate is not drawn.
 - **Countdown**: the time to the next drop in mix scope, in whole seconds rounded up, as `m:ss`. A
   drop scoped to plays does not count. With no drop ahead, or one further away than `countdown`,
-  the countdown plate is not drawn; it disappears at the drop.
+  the countdown plate is not drawn; it disappears at the drop. When the drop after it is already
+  within `countdown`, the plate stays and counts down to that drop instead.
 - **Fades**: the credit fades in over the first 0.6 s of the focused play's run and out over its
   last 0.6 s. The countdown fades in over 0.6 s once the drop comes within range. Both fade with
   opacity only, and the digits use tabular numerals, so neither plate moves or changes width.
@@ -274,7 +275,8 @@ panels: on every frame it receives `--bg-luma-behind` and `--bg-detail-behind`, 
 busyness of the art under its box (see
 [the renderer contract](theme-plugin-contract.md#css-state)). It has neither property
 while the stage shows no measured image art (no art, video art or transparent output) or when its
-box lies entirely outside the frame. Read both with fallbacks, and declare the values you derive
+box lies entirely outside the frame; in the second case Setcast sets both to `initial`, so the
+element does not inherit the values of a measured ancestor either. Read both with fallbacks, and declare the values you derive
 from them on the measured element itself:
 
 ```css
@@ -287,8 +289,10 @@ from them on the measured element itself:
 
 Use the values for appearance only, never for size or position: they are measured from the layout
 without them. The stage measures while it renders a frame, after every visualizer has rendered, so
-render a measured element as part of the frame. An element that a component adds later, after its
-own state changes, is measured from the next frame.
+render a measured element as part of the frame. An element that a component adds or marks later,
+after its own state changes (when a readiness hold resolves, for example), is measured again
+before the frame is captured. A change to a measured element's size or position without such a
+commit, such as an image inside it finishing loading, is measured on the next frame.
 
 Each measured element adds one layout read per frame. On an M1 Pro, timing the stage's
 measurement over 180 frames of a 1080p sterile-tech slice, measuring the five built-in elements

@@ -101,8 +101,9 @@ behind the element. A custom property resolves `var()` where it is declared, so 
 derived from it on the measured elements themselves; their descendants inherit each element's
 result. Use it for appearance, such as shadows, plate opacity or color, and not for size or
 position: it is measured from the layout without it. It is unset for video, when there is no
-art, for transparent output and on an element whose box lies entirely outside the frame, so
-`var(--bg-luma-behind, 0)` treats all of these as dark. The measurement assumes the art is
+art, for transparent output and on an element whose box lies entirely outside the frame (which
+gets `initial` rather than its parent's value), so `var(--bg-luma-behind, 0)` treats all of these
+as dark. The measurement assumes the art is
 centered the way `object-fit: cover` places it, so an `object-position` override or a large
 transform on `.sc-bg-img` moves the art away from what was measured. sterile-tech keeps its header
 and panels legible over bright art, in short like this:
