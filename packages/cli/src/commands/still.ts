@@ -77,13 +77,12 @@ async function runCommand(options: StillCommandOptions, loaded: LoadedProject): 
  */
 async function grabEveryTheme(options: StillCommandOptions, loaded: LoadedProject): Promise<void> {
   const names = themeChoices(loaded.packageThemes).map((theme) => theme.name);
+  const stills = await planEveryTheme(options, names);
   const column = Math.max(...names.map((name) => name.length));
   const reader = new WholeSetReader();
   let grabbedAt = 0;
 
-  for (const theme of names) {
-    const loaded = await load(options.dir, theme);
-    const plan = planStill(loaded, options);
+  for (const { theme, loaded, plan } of stills) {
     const project = await withWholeSet(loaded, reader);
     const themedPlan = { ...plan, out: themedFile(plan.out, theme) };
     const result = await grabStill(
@@ -95,6 +94,16 @@ async function grabEveryTheme(options: StillCommandOptions, loaded: LoadedProjec
   }
 
   outro(`${bold('Done')}  →  ${names.length} themes at ${bold(formatTime(grabbedAt))}`);
+}
+
+/** Every theme's project and plan, loaded before the first still so an invalid theme writes none. */
+async function planEveryTheme(options: StillCommandOptions, names: string[]) {
+  const stills = [];
+  for (const theme of names) {
+    const loaded = await load(options.dir, theme);
+    stills.push({ theme, loaded, plan: planStill(loaded, options) });
+  }
+  return stills;
 }
 
 function parseOptions(argv: string[]): StillCommandOptions {
