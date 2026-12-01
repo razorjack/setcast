@@ -163,6 +163,8 @@ export class JournalRecorder {
       this.props.started?.();
       const atOrigin = this.props.performance?.();
       const { selection, art } = this.props;
+      // A chosen file's blob URL is revoked when the viewer replaces it, so read it now.
+      void uploadArt(art);
       const saved = await playerWrite(
         '/journal/start',
         JSON.stringify({
@@ -352,6 +354,7 @@ export class JournalRecorder {
   private holdOpeningScene(selection: JournalProps['selection'], art: Art) {
     const audio = this.props.input.capture.audio;
     if (!audio) return;
+    void uploadArt(art);
     this.openingScene = {
       sample: Math.round(audio.capturedTime * audio.sampleRate),
       selection,
