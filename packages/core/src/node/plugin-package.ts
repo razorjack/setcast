@@ -536,7 +536,7 @@ const forbiddenHints: Record<string, string> = {
  * and CSS escapes such as `\69` are decoded first, so `!\69mportant` is found too.
  */
 export function stylesheetViolation(css: string): '@import' | '!important' | null {
-  const code = decodeEscapes(withoutComments(css));
+  const code = decodeEscapes(withoutComments(css.replace(/\r\n?|\f/g, '\n')));
   if (/@import\b/i.test(code)) return '@import';
   if (/!\s*important\b/i.test(code)) return '!important';
   return null;

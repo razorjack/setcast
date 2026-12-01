@@ -342,6 +342,8 @@ test('!important is found in every spelling CSS accepts, even inside a string', 
     'a { color: red !\\69mportant; }',
     'a { color: red !\\49 MPORTANT; }',
     'a { color: red !imp\\ortant; }',
+    'a { color: red !\\69\r\nmportant; }',
+    'a { color: red !\\69\fmportant; }',
   ])
     expect(stylesheetViolation(css)).toBe('!important');
   expect(stylesheetViolation('@IMPORT "x.css";')).toBe('@import');
