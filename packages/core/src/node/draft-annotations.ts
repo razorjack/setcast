@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { isSeq, parseDocument, type Document } from 'yaml';
+import { isAlias, isSeq, parseDocument, type Document } from 'yaml';
 import type { DraftAnnotation } from '../audio/analysis.ts';
 import { ProjectConfigSchema, type ProjectConfig } from '../config.ts';
 import { ConfigError, zodIssues } from '../errors.ts';
@@ -118,7 +118,7 @@ function parsedConfig(document: Document, name: string): ProjectConfig {
 
 /** Adds to the `annotations:` the user already wrote, so nothing of theirs is rewritten. */
 function appendAnnotations(document: Document, annotations: DraftAnnotation[]): void {
-  const existing = document.get('annotations');
+  const existing = writtenAnnotations(document);
   if (isSeq(existing)) {
     existing.flow = false;
     for (const annotation of annotations)
@@ -126,4 +126,19 @@ function appendAnnotations(document: Document, annotations: DraftAnnotation[]): 
     return;
   }
   if (annotations.length) document.set('annotations', annotations.map(draftAnnotationEntry));
+}
+
+/**
+ * The `annotations:` sequence to append to. An alias (`annotations: *shared`) is replaced by a copy
+ * of the sequence it names, so appending neither drops the written entries nor changes the anchor.
+ */
+function writtenAnnotations(document: Document): unknown {
+  const written = document.get('annotations', true);
+  if (!isAlias(written)) return written;
+  const target = written.resolve(document);
+  if (!isSeq(target)) return written;
+  const copy = target.clone();
+  copy.anchor = undefined;
+  document.set('annotations', copy);
+  return copy;
 }

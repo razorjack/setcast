@@ -56,3 +56,13 @@ test('an annotation outside the recording is reported against the file and not w
     mergeDraftAnnotations(root, draft, { configFile: 'typo.yaml', durationSeconds: 40 }),
   ).rejects.toThrow(`No typo.yaml found in ${root}`);
 });
+
+test('an aliased annotations list keeps its entries and its anchor', async () => {
+  const yaml =
+    'audio: mix.wav\nextensions:\n  my:marks: &marks\n    - {kind: breakdown, at: 10}\nannotations: *marks\n';
+  await writeFile(join(root, 'setcast.yaml'), yaml);
+  await mergeDraftAnnotations(root, draft, { durationSeconds: 60 });
+  const written = await readFile(join(root, 'setcast.yaml'), 'utf8');
+  expect(written).toContain('my:marks: &marks\n    - {kind: breakdown, at: 10}\nannotations:\n');
+  expect(written).toContain('  - {kind: breakdown, at: 10}\n  - kind: drop\n    at: 0:31');
+});
