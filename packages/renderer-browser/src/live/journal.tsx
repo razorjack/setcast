@@ -298,18 +298,19 @@ export class JournalRecorder {
   enqueue(sample: number, entry: string, task: () => Promise<void>): Promise<JournalOutcome> {
     if (this.pending >= QUEUE_LIMIT) {
       this.active = false;
-      const message = `Journal stopped: ${QUEUE_LIMIT} writes were still pending when the ${entry} arrived, so it was not recorded. Saved lines remain; wait for pending writes before starting another journal.`;
+      const message = `Journal ${this.file} stopped: ${QUEUE_LIMIT} writes were still pending when the ${entry} at sample ${sample} arrived, so it was not recorded. The lines before it remain in the file; wait for pending writes before starting another journal.`;
       this.props.report(message);
       this.changed();
       return Promise.resolve({ journaled: false, reason: 'queue-full', message });
     }
     this.pending++;
+    const stopped = (error: unknown) =>
+      `Journal ${this.file} stopped: the ${entry} at sample ${sample} was not written (${errorMessage(error)}). The lines before it remain in the file. Check that the project directory is writable and has free space, then start a new journal.`;
     this.queue = this.queue
       .then(task)
       .catch((error: unknown) => {
         this.active = false;
-        if (!this.failed)
-          this.props.report(`Journal stopped: ${String(error)}. Saved lines remain available.`);
+        if (!this.failed) this.props.report(stopped(error));
         this.failed = true;
         throw error;
       })
@@ -320,11 +321,7 @@ export class JournalRecorder {
     void this.queue.catch(() => {});
     return this.queue.then(
       () => ({ journaled: true, sample }),
-      (error: unknown) => ({
-        journaled: false,
-        reason: 'failed',
-        message: `Journal stopped: ${errorMessage(error)}`,
-      }),
+      (error: unknown) => ({ journaled: false, reason: 'failed', message: stopped(error) }),
     );
   }
   /** Appends `event`; null when no journal records. */

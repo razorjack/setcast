@@ -165,3 +165,20 @@ test('ramps and scenes from a capture started while the journal opens are not jo
   expect(events.map((event) => event.sample)).toEqual([0, 4800]);
   expect(scenes).toEqual([]);
 });
+
+test('a failed write stops the journal and names the file, the entry and its sample', async () => {
+  const notices: string[] = [];
+  const props = {
+    input: { capture: { audio: capture } },
+    report: (notice: string) => notices.push(notice),
+  };
+  const journal = new JournalRecorder(props as unknown as JournalRecorder['props'], () => {});
+  journal.file = 'journal-1.jsonl';
+  journal.active = true;
+  const outcome = journal.enqueue(4800, 'cue drop', () => Promise.reject(new Error('Disk full')));
+  const message =
+    'Journal journal-1.jsonl stopped: the cue drop at sample 4800 was not written (Disk full). The lines before it remain in the file. Check that the project directory is writable and has free space, then start a new journal.';
+  expect(await outcome).toEqual({ journaled: false, reason: 'failed', message });
+  expect(notices).toEqual([message]);
+  expect(journal.active).toBe(false);
+});
