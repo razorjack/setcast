@@ -498,6 +498,39 @@ test('a scene reached through a link resolves its packages from its real directo
   expect(packageRoots).toHaveLength(1);
 });
 
+test('saving selected effects through a linked scene keeps their media inside the scene', async () => {
+  const { project } = await workspace();
+  await localPackage(
+    join(project, 'plugins/media'),
+    `import { z } from ${zod}; import { effectSchema } from ${core};
+    export default { apiVersion: 1, effects: [{ name: 'media-tint', assets: ['image'],
+      schema: effectSchema('media-tint', 1, { image: z.string().optional() }) }] };`,
+    { name: 'media' },
+  );
+  await writeFiles(project, {
+    'master.wav': '',
+    'deep/a/theme.css': '.setcast { color: red; }',
+    'deep/a/bg.png': 'png',
+    'deep/a/live.yaml':
+      'theme: ./theme.css\nplugins: [../../plugins/media]\neffects: [{ name: media-tint, image: bg.png }]\n',
+    'scenes/.keep': '',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [./plugins/media]\nscenes: [{ at: 1, preset: scenes/alias }]\n',
+  });
+  await symlink('../deep/a', join(project, 'scenes/alias'));
+  const options = { probeDuration: async () => 10, effects: ['media-tint'] };
+  const { project: loaded } = await loadProject(project, options);
+  const saved = await saveScene(project, loaded, {
+    theme: loaded.theme,
+    art: 'project',
+    effects: ['media-tint'],
+  });
+  const scene = parse(await readFile(join(project, saved.directory, 'scenes/0/live.yaml'), 'utf8'));
+  expect(scene.effects).toEqual([expect.objectContaining({ image: 'bg.png' })]);
+  expect(scene.plugins).toEqual(['../../../plugins/media']);
+  await expect(loadProject(join(project, saved.directory), options)).resolves.toBeDefined();
+});
+
 test('rebasing an entry keeps naming the same directory; package names never change', () => {
   expect(rebasePluginEntry('./plugins/pair', '.', 'saved-scene-a')).toBe('../plugins/pair');
   expect(rebasePluginEntry('../../plugins/pair', 'scenes/a', 'saved/scenes/0')).toBe(

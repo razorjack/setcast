@@ -212,6 +212,7 @@ async function copyScenes(
     await copySceneDirectory(source, join(output, preset), packages);
     await rewriteScene(root, selection, {
       resolved,
+      preset: entry.preset,
       from: relative(root, source).split(sep).join('/'),
       to: posix.join(basename(output), preset),
     });
@@ -223,12 +224,13 @@ async function copyScenes(
 /**
  * A copied scene whose package paths name the same directories from its new place, with the art
  * and the effects chosen in the player, which apply to every scene. `from` and `to` are the
- * scene's old and new directories relative to `root`.
+ * scene's old real and new directories relative to `root`; `preset` is its directory as the
+ * project names it, which its loaded media paths start with.
  */
 async function rewriteScene(
   root: string,
   selection: SceneSelection,
-  { resolved, from, to }: { resolved: SceneProject | undefined; from: string; to: string },
+  { resolved, preset, from, to }: SceneMove,
 ) {
   const directory = join(root, to);
   const scene = await sourceConfig(directory, 'live.yaml');
@@ -243,11 +245,18 @@ async function rewriteScene(
     scene.background = art.background;
   }
   if (selection.effects) {
-    scene.effects = resolved ? sceneEffects(resolved, from) : [];
+    scene.effects = resolved ? sceneEffects(resolved, preset) : [];
     const packages = [...own, ...selectedPackages(written, resolved, to)];
     if (packages.length) scene.plugins = packages;
   }
   await writeFile(join(directory, 'live.yaml'), stringify(scene));
+}
+
+interface SceneMove {
+  resolved: SceneProject | undefined;
+  preset: string;
+  from: string;
+  to: string;
 }
 
 /** The scene's selected effects with their media paths relative to its own directory again. */
