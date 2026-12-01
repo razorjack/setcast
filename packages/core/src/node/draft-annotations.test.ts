@@ -64,5 +64,34 @@ test('an aliased annotations list keeps its entries and its anchor', async () =>
   await mergeDraftAnnotations(root, draft, { durationSeconds: 60 });
   const written = await readFile(join(root, 'setcast.yaml'), 'utf8');
   expect(written).toContain('my:marks: &marks\n    - {kind: breakdown, at: 10}\nannotations:\n');
-  expect(written).toContain('  - {kind: breakdown, at: 10}\n  - kind: drop\n    at: 0:31');
+  expect(written).toContain(
+    'annotations:\n  - kind: breakdown\n    at: 10\n  - kind: drop\n    at: 0:31',
+  );
+});
+
+test('copying an aliased list moves no anchor that another key reads', async () => {
+  const yaml = [
+    'audio: mix.wav',
+    'extensions:',
+    '  my:marks: &marks',
+    '    - {kind: breakdown, at: &time 10}',
+    'plays: [{at: 0, title: One}, {at: &time 15, title: Two}]',
+    'chapters: [{at: 0, title: Start}, {at: *time, title: Second}]',
+    'annotations: *marks',
+    '',
+  ].join('\n');
+  await writeFile(join(root, 'setcast.yaml'), yaml);
+  await mergeDraftAnnotations(root, draft, { durationSeconds: 60 });
+  const written = await readFile(join(root, 'setcast.yaml'), 'utf8');
+  expect(written).toContain('chapters: [{at: 0, title: Start}, {at: *time, title: Second}]');
+  expect(written).toContain('annotations:\n  - kind: breakdown\n    at: 10\n  - kind: drop');
+});
+
+test('a merge that adds only the tempo leaves the annotations as written', async () => {
+  const yaml = 'audio: mix.wav\nannotations: [{kind: drop, at: 31}, {kind: breakdown, at: 50}]\n';
+  await writeFile(join(root, 'setcast.yaml'), yaml);
+  await mergeDraftAnnotations(root, draft, { durationSeconds: 60 });
+  const written = await readFile(join(root, 'setcast.yaml'), 'utf8');
+  expect(written).toContain('annotations: [{kind: drop, at: 31}, {kind: breakdown, at: 50}]');
+  expect(written).toContain('bpm: 174');
 });

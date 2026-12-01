@@ -118,6 +118,7 @@ function parsedConfig(document: Document, name: string): ProjectConfig {
 
 /** Adds to the `annotations:` the user already wrote, so nothing of theirs is rewritten. */
 function appendAnnotations(document: Document, annotations: DraftAnnotation[]): void {
+  if (annotations.length === 0) return;
   const existing = writtenAnnotations(document);
   if (isSeq(existing)) {
     existing.flow = false;
@@ -125,20 +126,20 @@ function appendAnnotations(document: Document, annotations: DraftAnnotation[]): 
       existing.add(document.createNode(draftAnnotationEntry(annotation)));
     return;
   }
-  if (annotations.length) document.set('annotations', annotations.map(draftAnnotationEntry));
+  document.set('annotations', annotations.map(draftAnnotationEntry));
 }
 
 /**
- * The `annotations:` sequence to append to. An alias (`annotations: *shared`) is replaced by a copy
- * of the sequence it names, so appending neither drops the written entries nor changes the anchor.
+ * The `annotations:` sequence to append to. An alias (`annotations: *shared`) is replaced by the
+ * values it names, written out without anchors or aliases, so appending neither drops the written
+ * entries nor moves an anchor that other keys refer to.
  */
 function writtenAnnotations(document: Document): unknown {
   const written = document.get('annotations', true);
   if (!isAlias(written)) return written;
-  const target = written.resolve(document);
-  if (!isSeq(target)) return written;
-  const copy = target.clone();
-  copy.anchor = undefined;
+  const values: unknown = written.resolve(document)?.toJS(document);
+  if (!Array.isArray(values)) return written;
+  const copy = document.createNode(values, { aliasDuplicateObjects: false });
   document.set('annotations', copy);
   return copy;
 }
