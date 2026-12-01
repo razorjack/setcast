@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { SILENCE, type AudioAnalyzer } from './audio/audio.ts';
+import { BIN_COUNT, SILENCE, type AudioAnalyzer } from './audio/audio.ts';
 import { normalizeMix } from './mix/mix.ts';
-import { evaluateModulation, ModRouteSchema, modulationAt, modulationVars } from './modulation.ts';
+import {
+  evaluateModulation,
+  ModRouteSchema,
+  modulationAt,
+  modulationVars,
+  parseSource,
+  readsAudio,
+} from './modulation.ts';
 import { Timeline } from './mix/timeline.ts';
 
 const constant = (bass: number): AudioAnalyzer => ({ featuresAt: () => ({ ...SILENCE, bass }) });
@@ -263,4 +270,193 @@ test('play routes use local sections and run history while mix routes stay on th
       play: returned.currentPlays[0],
     })['bg-zoom'],
   ).toBe(0);
+});
+
+describe('source grammar', () => {
+  const problem = (source: unknown) => {
+    const parsed = ModRouteSchema.safeParse({ source, target: 'flash' });
+    if (parsed.success) throw new Error(`${String(source)} was accepted`);
+    return parsed.error.issues.map((issue) => issue.message).join('\n');
+  };
+
+  test('accepts built-in names, namespaced timeline kinds and bands', () => {
+    for (const source of [
+      'bass',
+      'beat',
+      'since:technique',
+      'in:breakdown',
+      'since:vj:strobe',
+      'until:vj:strobe',
+      'in:vj:strobe',
+      'in:drop:x',
+      'band:40-90',
+      'band:30-16000',
+      'band:62.5-125',
+    ])
+      expect(route({ source }).source).toBe(source);
+  });
+
+  test('classifies each source once, keeping built-in sections apart from namespaced spans', () => {
+    expect(parseSource('rms')).toEqual({ kind: 'feature', feature: 'rms' });
+    expect(parseSource('bar')).toEqual({ kind: 'tempo', unit: 'bar' });
+    expect(parseSource('band:62.5-125')).toEqual({ kind: 'band', low: 62.5, high: 125 });
+    expect(parseSource('since:drop')).toEqual({
+      kind: 'timeline',
+      direction: 'since',
+      annotation: 'drop',
+      custom: false,
+    });
+    expect(parseSource('until:vj:strobe')).toEqual({
+      kind: 'timeline',
+      direction: 'until',
+      annotation: 'vj:strobe',
+      custom: true,
+    });
+    expect(parseSource('in:buildup')).toEqual({ kind: 'section', section: 'buildup' });
+    expect(parseSource('in:vj:strobe')).toEqual({ kind: 'span', annotation: 'vj:strobe' });
+    expect(() => parseSource('kick')).toThrow(/parseSource\(\) received "kick".*ModRouteSchema/);
+    expect(readsAudio({ source: 'band:40-90' })).toBe(true);
+    expect(readsAudio({ source: 'since:vj:strobe' })).toBe(false);
+  });
+
+  test('names what is wrong with a near miss and how to write it', () => {
+    expect(problem('kick')).toMatch(/^Unknown source "kick"\. Audio: .*band:<low>-<high>/);
+    expect(problem(undefined)).toMatch(/^source is required\. Audio:/);
+    expect(problem('since:vj')).toMatch(
+      /^Source "since:vj" names no annotation kind\. Use a built-in kind \(drop, .*note\) or a namespaced kind with two parts, as in since:vj:strobe\.$/,
+    );
+    expect(problem('since:a:b:c')).toMatch(
+      /^Source "since:a:b:c" names the kind "a:b:c", which has 3 parts\. A namespaced kind has exactly two nonempty parts/,
+    );
+    expect(problem('until:vj:')).toMatch(/which has 2 parts\. A namespaced kind has exactly two/);
+    expect(problem('in:rewind')).toMatch(
+      /^Source "in:rewind" names neither a section nor a namespaced kind\. in: holds a section until another begins \(in:drop, in:breakdown, in:buildup\)/,
+    );
+    expect(problem('in:note')).toMatch(/names neither a section nor a namespaced kind/);
+    expect(problem('band:90-40')).toMatch(
+      /^Source "band:90-40" has its low frequency \(90 Hz\) at or above its high one \(40 Hz\)\. Write the lower frequency first/,
+    );
+    expect(problem('band:10-90')).toMatch(
+      /^Source "band:10-90" reaches outside 30 to 16000 Hz, the range of the spectrum bins\. Keep 30 <= low < high <= 16000\.$/,
+    );
+    expect(problem('band:40-20000')).toMatch(/reaches outside 30 to 16000 Hz/);
+    expect(problem('band:40')).toMatch(
+      /^Source "band:40" is not two frequencies\. Write band:<low>-<high> with two frequencies in Hz as plain numbers \(digits with an optional decimal part, no unit\)/,
+    );
+    expect(problem('band:40-90hz')).toMatch(
+      /^Source "band:40-90hz" writes a unit or letters in its frequencies\. Write band:<low>-<high>/,
+    );
+    for (const source of ['band:4e1-90', 'band:-40-90', 'band:.5-90', 'band:40.-90'])
+      expect(problem(source)).toMatch(/Write band:<low>-<high>/);
+  });
+});
+
+describe('namespaced annotation kinds', () => {
+  const vj = new Timeline(
+    normalizeMix(
+      {
+        plays: [
+          {
+            id: 'a',
+            title: 'A',
+            contributions: [
+              { from: 0, until: 40 },
+              { from: 45, until: 100 },
+            ],
+          },
+          { id: 'b', title: 'B', at: 0 },
+        ],
+        annotations: [
+          { at: 10, kind: 'vj:strobe', data: null },
+          { at: 30, kind: 'vj:strobe', data: null },
+          { at: 20, kind: 'vj:strobe', scope: { plays: ['a'] }, data: null },
+          { at: 50, kind: 'vj:wash', until: 70, data: null },
+          { at: 55, kind: 'vj:wash', until: 60, data: null },
+          { at: 35, kind: 'vj:wash', scope: { plays: ['a'] }, until: 50, data: null },
+          { at: 48, kind: 'vj:wash', scope: { plays: ['a'] }, until: 52, data: null },
+        ],
+      },
+      100,
+    ),
+  );
+  const value = (over: object, time: number, play?: string) => {
+    const mix = vj.at(time);
+    const current = mix.currentPlays.find((entry) => entry.play.id === play);
+    return evaluateModulation([route({ window: 4, ...over })], {
+      ...at(time),
+      mix,
+      ...(current ? { play: current } : {}),
+    })['bg-zoom'];
+  };
+
+  test('since: and until: on a mix kind, before the first, between two and after the last', () => {
+    const since = { source: 'since:vj:strobe' };
+    const until = { source: 'until:vj:strobe' };
+    expect(value(since, 5)).toBe(0);
+    expect(value(until, 5)).toBe(0);
+    expect(value(until, 8)).toBe(0.5);
+    expect(value(since, 10)).toBe(1);
+    expect(value(since, 11)).toBe(0.75);
+    expect(value(since, 20)).toBe(0);
+    expect(value(until, 28)).toBe(0.5);
+    expect(value(since, 31)).toBe(0.75);
+    expect(value(until, 31)).toBe(0);
+  });
+
+  test('play routes read the annotations scoped to their play and reset with its run', () => {
+    const since = { source: 'since:vj:strobe', scope: 'play', window: 60 };
+    expect(value(since, 15, 'a')).toBe(0);
+    expect(value(since, 21, 'a')).toBeCloseTo(59 / 60);
+    expect(value(since, 21, 'b')).toBe(0);
+    expect(value(since, 46, 'a')).toBe(0);
+    const until = { source: 'until:vj:strobe', scope: 'play' };
+    expect(value(until, 17, 'a')).toBe(0.25);
+  });
+
+  test('in: follows active spans, the earliest of overlapping ones, and ends at until', () => {
+    const held = { source: 'in:vj:wash' };
+    expect(value(held, 49)).toBe(0);
+    expect(value(held, 51)).toBe(0.25);
+    expect(value(held, 56)).toBe(1);
+    expect(value(held, 69)).toBe(1);
+    expect(value(held, 70)).toBe(0);
+  });
+
+  test('play-scoped in: reads spans that started within the current run', () => {
+    const held = { source: 'in:vj:wash', scope: 'play' };
+    expect(value(held, 39, 'a')).toBe(1);
+    expect(value(held, 46, 'a')).toBe(0);
+    expect(value(held, 49, 'a')).toBe(0.25);
+    expect(value(held, 49, 'b')).toBe(0);
+  });
+
+  test('modulationAt samples a namespaced kind with the mix of the moment it is given', () => {
+    const patch = [route({ source: 'since:vj:strobe', target: 'fx-x', window: 4 })];
+    expect(modulationAt(patch, 'fx-x', { ...at(12), mix: vj.at(12) })).toBe(0.5);
+    expect(modulationAt(patch, 'fx-x', { ...at(31), mix: vj.at(31) })).toBe(0.75);
+  });
+});
+
+describe('band sources', () => {
+  const bins = (level: (bin: number) => number) => ({
+    ...SILENCE,
+    bins: Array.from({ length: BIN_COUNT }, (_, bin) => level(bin)),
+  });
+
+  test('reads the weighted level of the bins, smoothed like the features', () => {
+    const lowOnly: AudioAnalyzer = { featuresAt: () => bins((bin) => (bin < 16 ? 1 : 0)) };
+    const kick = route({ source: 'band:40-90' });
+    expect(evaluateModulation([kick], at(1, lowOnly))['bg-zoom']).toBe(1);
+    expect(evaluateModulation([route({ source: 'band:2000-8000' })], at(1, lowOnly))).toEqual({
+      'bg-zoom': 0,
+    });
+    const rising: AudioAnalyzer = {
+      featuresAt: (time) => bins(() => (time >= 1 ? 1 : 0)),
+    };
+    const smooth = evaluateModulation([route({ source: 'band:40-90', smooth: 0.5 })], {
+      ...at(1, rising),
+    })['bg-zoom']!;
+    expect(smooth).toBeGreaterThan(0);
+    expect(smooth).toBeLessThan(1);
+  });
 });

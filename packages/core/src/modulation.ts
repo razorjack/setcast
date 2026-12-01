@@ -1,6 +1,19 @@
 import { z } from 'zod';
-import { FEATURE_SOURCES, type AudioAnalyzer, type FeatureSource } from './audio/audio.ts';
-import { ANNOTATION_KINDS, SECTION_KINDS } from './mix/mix-schema.ts';
+import {
+  BIN_HIGH_HZ,
+  BIN_LOW_HZ,
+  FEATURE_SOURCES,
+  bandLevel,
+  type AudioAnalyzer,
+  type AudioFeatures,
+  type FeatureSource,
+} from './audio/audio.ts';
+import {
+  ANNOTATION_KINDS,
+  SECTION_KINDS,
+  type Annotation,
+  type SectionKind,
+} from './mix/mix-schema.ts';
 import { clamp } from './motion.ts';
 import { beatPhase } from './stage.ts';
 import { toSeconds } from './time.ts';
@@ -21,16 +34,23 @@ export const CURVES = {
 } as const;
 export type Curve = keyof typeof CURVES;
 
+type BuiltInKind = (typeof ANNOTATION_KINDS)[number];
+/** A namespaced annotation kind of the mix schema, such as `vj:strobe`. */
+export type CustomKind = `${string}:${string}`;
+
 /**
  * Event-driven sources. `since:drop` is 1 at the drop and falls to 0 over `window` seconds.
  * `until:drop` is the anticipation: it climbs to 1 as the drop approaches and releases to 0 once
  * the drop lands, where `since:drop` takes over. `in:breakdown` holds a section: it climbs to 1
  * over `window` seconds after the section starts and stays there until another section begins.
+ * `in:vj:strobe` follows the spans of a namespaced kind: it climbs the same way after a span's
+ * `at` and falls to 0 at its `until`.
  */
 export type TimelineSource =
-  | `since:${(typeof ANNOTATION_KINDS)[number]}`
-  | `until:${(typeof ANNOTATION_KINDS)[number]}`
-  | `in:${(typeof SECTION_KINDS)[number]}`;
+  | `since:${BuiltInKind | CustomKind}`
+  | `until:${BuiltInKind | CustomKind}`
+  | `in:${SectionKind | CustomKind}`;
+/** The timeline sources on built-in kinds; namespaced kinds add `since:`, `until:` and `in:` sources. */
 export const TIMELINE_SOURCES: TimelineSource[] = [
   ...ANNOTATION_KINDS.flatMap((type): TimelineSource[] => [`since:${type}`, `until:${type}`]),
   ...SECTION_KINDS.map((kind): TimelineSource => `in:${kind}`),
@@ -40,25 +60,146 @@ export const TIMELINE_SOURCES: TimelineSource[] = [
 export const BEAT_SOURCES = ['beat', 'bar'] as const;
 export type BeatSource = (typeof BEAT_SOURCES)[number];
 
-export type ModSource = FeatureSource | TimelineSource | BeatSource;
-const SOURCES = [...FEATURE_SOURCES, ...TIMELINE_SOURCES, ...BEAT_SOURCES] as [
+/** The level of the spectrum between two frequencies in Hz, such as `band:40-90`. */
+export type BandSource = `band:${number}-${number}`;
+
+export type ModSource = FeatureSource | TimelineSource | BeatSource | BandSource;
+
+/** What a source reads, as `parseSource` classifies it. */
+export type ParsedSource =
+  | { kind: 'feature'; feature: FeatureSource }
+  | { kind: 'band'; low: number; high: number }
+  | { kind: 'tempo'; unit: BeatSource }
+  /** `since:` or `until:` on a built-in or a namespaced annotation kind. */
+  | { kind: 'timeline'; direction: 'since' | 'until'; annotation: string; custom: boolean }
+  /** `in:` on a section kind: held until another section begins. */
+  | { kind: 'section'; section: SectionKind }
+  /** `in:` on a namespaced kind: follows the annotations' spans from `at` to `until`. */
+  | { kind: 'span'; annotation: CustomKind };
+
+const BUILT_IN_SOURCES = [...FEATURE_SOURCES, ...TIMELINE_SOURCES, ...BEAT_SOURCES] as [
   ModSource,
   ...ModSource[],
 ];
+/** `since:`, `until:` or `in:` followed by a namespaced kind: two nonempty parts, one colon. */
+const CUSTOM_TIMELINE_PATTERN = /^(since|until|in):([^:]+:[^:]+)$/;
+/** Frequencies are digits with an optional decimal part: no sign, exponent or unit. */
+const BAND_PATTERN = /^band:(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/;
 
-const SOURCE_KINDS =
-  'Audio: bass, mids, highs, rms, onset. Timeline: since:<event>, until:<event> or in:<section>. Tempo: beat, bar.';
+const KINDS = `${ANNOTATION_KINDS.join(', ')}`;
+const SOURCE_GRAMMAR = `Audio: bass, mids, highs, rms, onset, or band:<low>-<high> in Hz. Timeline: since:<kind> or until:<kind>, where <kind> is ${KINDS} or a namespaced <namespace>:<name>; in:<section> (${SECTION_KINDS.join(', ')}) or in:<namespace>:<name>. Tempo: beat, bar.`;
+const BAND_GRAMMAR = `Write band:<low>-<high> with two frequencies in Hz as plain numbers (digits with an optional decimal part, no unit), ${BIN_LOW_HZ} <= low < high <= ${BIN_HIGH_HZ}, for example band:40-90.`;
+
+/**
+ * What `source` reads. The one classifier of sources: evaluation, loading warnings and renderers
+ * that decide whether to analyze audio all use it. `source` must have passed `ModSourceSchema`.
+ */
+export function parseSource(source: string): ParsedSource {
+  const parsed = readSource(source);
+  if ('problem' in parsed)
+    throw new TypeError(
+      `parseSource() received "${source}", which is not a modulation source: ${parsed.problem} Validate routes with ModRouteSchema first.`,
+    );
+  return parsed;
+}
+
+/** True when the source reads the audio analyzer, so a renderer has to analyze the master. */
+export function readsAudio(route: Pick<ModRoute, 'source'>): boolean {
+  const { kind } = parseSource(route.source);
+  return kind === 'feature' || kind === 'band';
+}
+
+function readSource(source: string): ParsedSource | { problem: string } {
+  if ((FEATURE_SOURCES as readonly string[]).includes(source))
+    return { kind: 'feature', feature: source as FeatureSource };
+  if ((BEAT_SOURCES as readonly string[]).includes(source))
+    return { kind: 'tempo', unit: source as BeatSource };
+  if (source.startsWith('band:')) return readBand(source);
+  const [direction, ...parts] = source.split(':');
+  if (direction === 'since' || direction === 'until' || direction === 'in')
+    return readTimeline(source, direction, parts);
+  return { problem: `Unknown source "${source}". ${SOURCE_GRAMMAR}` };
+}
+
+function readBand(source: string): ParsedSource | { problem: string } {
+  const match = BAND_PATTERN.exec(source);
+  if (!match) {
+    const unit = /[a-z]/i.test(source.slice('band:'.length));
+    const problem = unit ? 'writes a unit or letters in its frequencies' : 'is not two frequencies';
+    return { problem: `Source "${source}" ${problem}. ${BAND_GRAMMAR}` };
+  }
+  const low = Number(match[1]);
+  const high = Number(match[2]);
+  if (low >= high)
+    return {
+      problem: `Source "${source}" has its low frequency (${low} Hz) at or above its high one (${high} Hz). Write the lower frequency first, for example band:40-90.`,
+    };
+  if (low < BIN_LOW_HZ || high > BIN_HIGH_HZ)
+    return {
+      problem: `Source "${source}" reaches outside ${BIN_LOW_HZ} to ${BIN_HIGH_HZ} Hz, the range of the spectrum bins. Keep ${BIN_LOW_HZ} <= low < high <= ${BIN_HIGH_HZ}.`,
+    };
+  return { kind: 'band', low, high };
+}
+
+function readTimeline(
+  source: string,
+  direction: 'since' | 'until' | 'in',
+  parts: string[],
+): ParsedSource | { problem: string } {
+  const kind = parts.join(':');
+  if (parts.length === 2 && parts.every((part) => part.length > 0)) {
+    const annotation = kind as CustomKind;
+    if (direction === 'in') return { kind: 'span', annotation };
+    return { kind: 'timeline', direction, annotation, custom: true };
+  }
+  if (parts.length > 1)
+    return {
+      problem: `Source "${source}" names the kind "${kind}", which has ${parts.length} parts. A namespaced kind has exactly two nonempty parts, <namespace>:<name>, as in ${direction}:vj:strobe.`,
+    };
+  if (direction === 'in') {
+    if ((SECTION_KINDS as readonly string[]).includes(kind))
+      return { kind: 'section', section: kind as SectionKind };
+    return {
+      problem: `Source "${source}" names neither a section nor a namespaced kind. in: holds a section until another begins (${SECTION_KINDS.map((section) => `in:${section}`).join(', ')}), or follows the spans of a namespaced kind with until (in:vj:strobe).`,
+    };
+  }
+  if ((ANNOTATION_KINDS as readonly string[]).includes(kind))
+    return { kind: 'timeline', direction, annotation: kind, custom: false };
+  return {
+    problem: `Source "${source}" names no annotation kind. Use a built-in kind (${KINDS}) or a namespaced kind with two parts, as in ${direction}:vj:strobe.`,
+  };
+}
+
+function sourceError(input: unknown): string {
+  if (typeof input !== 'string') return `source is required. ${SOURCE_GRAMMAR}`;
+  const parsed = readSource(input);
+  return 'problem' in parsed ? parsed.problem : `Unknown source "${input}". ${SOURCE_GRAMMAR}`;
+}
+
+/**
+ * A route's source: a built-in name, a timeline source on a namespaced kind, or a band. The
+ * union keeps the JSON Schema an `anyOf` of the names and the two patterns; the refinement adds
+ * what a pattern cannot say (a band's order and range).
+ */
+export const ModSourceSchema = z
+  .union(
+    [
+      z.enum(BUILT_IN_SOURCES),
+      z.string().regex(CUSTOM_TIMELINE_PATTERN),
+      z.string().regex(BAND_PATTERN),
+    ],
+    { error: (issue) => sourceError(issue.input) },
+  )
+  .refine((source) => !('problem' in readSource(source)), {
+    error: (issue) => sourceError(issue.input),
+  })
+  .transform((source) => source as ModSource);
 
 export const ModRouteSchema = z.strictObject({
   scope: z
     .enum(['mix', 'play'], { error: 'Use mix for stage routes or play for per-panel routes.' })
     .default('mix'),
-  source: z.enum(SOURCES, {
-    error: (issue) =>
-      typeof issue.input === 'string'
-        ? `Unknown source "${issue.input}". ${SOURCE_KINDS}`
-        : `source is required. ${SOURCE_KINDS}`,
-  }),
+  source: ModSourceSchema,
   /** Exposed to CSS as `--mod-<target>`. */
   target: z
     .string({ error: 'Target must be kebab-case (e.g. bg-zoom).' })
@@ -80,7 +221,7 @@ export const ModRouteSchema = z.strictObject({
       error: `curve must be ${Object.keys(CURVES).join(', ')}.`,
     })
     .default('linear'),
-  /** Smoothing window in seconds; 0 is instantaneous. Audio sources only. */
+  /** Smoothing window in seconds; 0 is instantaneous. Audio sources (features and bands) only. */
   smooth: z
     .number({ error: 'smooth must be from 0 to 2 seconds.' })
     .min(0, { error: 'smooth must be from 0 to 2 seconds.' })
@@ -152,51 +293,94 @@ export function evaluateRoute(route: ModRoute, context: ModContext): number {
   return from + (to - from) * CURVES[route.curve](amount);
 }
 
-const isTimeline = (source: ModSource): source is TimelineSource => source.includes(':');
-const isBeat = (source: ModSource): source is BeatSource =>
-  (BEAT_SOURCES as readonly string[]).includes(source);
-
 function sourceValue(route: ModRoute, context: ModContext): number {
-  const { source } = route;
-  if (isBeat(source)) {
-    if (!context.bpm) return 0;
-    return 1 - beatPhase(context.time, context.bpm, context.beatOffset)[source];
+  const source = parseSource(route.source);
+  switch (source.kind) {
+    case 'feature':
+      return smoothedLevel((audio) => audio[source.feature], route.smooth, context);
+    case 'band':
+      return smoothedLevel(
+        (audio) => bandLevel(audio.bins, source.low, source.high),
+        route.smooth,
+        context,
+      );
+    case 'tempo':
+      if (!context.bpm) return 0;
+      return 1 - beatPhase(context.time, context.bpm, context.beatOffset)[source.unit];
+    case 'timeline':
+      return 1 - annotationDistance(source.direction, source.annotation, context) / route.window;
+    case 'section':
+      return sectionRamp(source.section, route.window, context);
+    case 'span':
+      return spanRamp(source.annotation, route.window, context);
   }
-  if (!isTimeline(source)) return smoothedFeature(source, route.smooth, context);
+}
 
-  const [direction, type] = source.split(':') as ['since' | 'until' | 'in', string];
-  if (direction === 'in') return sectionRamp(type, route.window, context);
-  const seconds =
-    direction === 'since'
-      ? sinceAnnotation(
-          context.mix,
-          type,
-          context.play ? { play: context.play.play.id } : undefined,
-          context.play?.run,
-        )
-      : untilAnnotation(
-          context.mix,
-          type,
-          context.play ? { play: context.play.play.id } : undefined,
-          context.play?.run,
-        );
-  return 1 - seconds / route.window;
+/** Seconds since the latest or until the next annotation of `kind`; Infinity without one. */
+function annotationDistance(
+  direction: 'since' | 'until',
+  kind: string,
+  { mix, play }: ModContext,
+): number {
+  const scope = play ? { play: play.play.id } : undefined;
+  return direction === 'since'
+    ? sinceAnnotation(mix, kind, scope, play?.run)
+    : untilAnnotation(mix, kind, scope, play?.run);
 }
 
 /** 0 outside the section, rising to 1 over `window` seconds after it starts. */
-function sectionRamp(kind: string, window: number, context: ModContext): number {
+function sectionRamp(kind: SectionKind, window: number, context: ModContext): number {
   const section = context.play ? context.play.section : context.mix.mixSection;
   if (section?.kind !== kind) return 0;
   return toSeconds(context.mix.time - section.start) / window;
 }
 
-/** Frame-independent smoothing: a recency-weighted average over the trailing window. */
+/** 0 outside every span of `kind`, rising to 1 over `window` seconds after the active span's `at`. */
+function spanRamp(kind: CustomKind, window: number, context: ModContext): number {
+  const span = activeSpan(kind, context);
+  if (!span) return 0;
+  return toSeconds(context.mix.time - span.at) / window;
+}
+
+/**
+ * The active span of `kind` in the route's scope that started first. A play route reads spans
+ * scoped to its play that started within its current run, as play sections do.
+ */
+function activeSpan(kind: CustomKind, { mix, play }: ModContext): Annotation | undefined {
+  const inScope = (annotation: Annotation) =>
+    play
+      ? annotation.scope !== 'mix' &&
+        annotation.scope.plays.includes(play.play.id) &&
+        annotation.at >= play.run.from
+      : annotation.scope === 'mix';
+  const spans = mix.activeAnnotations.filter(
+    (annotation) => annotation.kind === kind && inScope(annotation),
+  );
+  return spans.reduce<Annotation | undefined>(
+    (first, span) =>
+      !first || span.at < first.at || (span.at === first.at && span.order < first.order)
+        ? span
+        : first,
+    undefined,
+  );
+}
+
+/** Frame-independent smoothing of one audio feature; see `smoothedLevel`. */
 export function smoothedFeature(
   source: FeatureSource,
   seconds: number,
+  context: Pick<ModContext, 'time' | 'fps' | 'analyzer'>,
+): number {
+  return smoothedLevel((audio) => audio[source], seconds, context);
+}
+
+/** Frame-independent smoothing: a recency-weighted average of `read` over the trailing window. */
+export function smoothedLevel(
+  read: (audio: AudioFeatures) => number,
+  seconds: number,
   { time, analyzer }: Pick<ModContext, 'time' | 'fps' | 'analyzer'>,
 ): number {
-  if (seconds <= 0) return analyzer.featuresAt(time)[source];
+  if (seconds <= 0) return read(analyzer.featuresAt(time));
 
   const sampleCount = Math.min(8, Math.max(2, Math.ceil(seconds * 30)));
   let weightedSum = 0;
@@ -204,7 +388,7 @@ export function smoothedFeature(
   for (let i = 0; i < sampleCount; i++) {
     const sampleTime = time - (seconds * i) / (sampleCount - 1);
     const weight = sampleCount - i;
-    weightedSum += weight * analyzer.featuresAt(Math.max(0, sampleTime))[source];
+    weightedSum += weight * read(analyzer.featuresAt(Math.max(0, sampleTime)));
     totalWeight += weight;
   }
   return weightedSum / totalWeight;

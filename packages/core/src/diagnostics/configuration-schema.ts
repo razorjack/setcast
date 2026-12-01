@@ -5,6 +5,7 @@ import { VenueSchema } from '../live/projection.ts';
 import { TestPatternPresetSchema } from '../live/test-pattern.ts';
 import { TimeSchema } from '../time-schema.ts';
 import { MidiProfileSchema } from '../live/midi.ts';
+import { ModSourceSchema } from '../modulation.ts';
 import { GpuCanvasConfigSchema } from '../gpu.ts';
 import { visualizers, type VisualizerSpec } from '../visualizers.ts';
 import { effects, type EffectSpec } from '../effects.ts';
@@ -97,6 +98,10 @@ function descriptions(visualizer: z.ZodType, effect: z.ZodType) {
     description:
       'Nonnegative seconds or MM:SS / H:MM:SS timecode. Fractions are allowed. Runtime validation checks the timecode.',
     examples: [83.5, '1:23.5', '1:02:03'],
+  });
+  metadata.add(ModSourceSchema, {
+    description:
+      'Audio feature (bass, mids, highs, rms, onset), band:<low>-<high> in Hz, since:/until: an annotation kind, in:<section> or in:<namespace>:<name>, or beat/bar. Runtime validation checks that a band has 30 <= low < high <= 16000.',
   });
   const fields = ProjectConfigSchema.shape;
   for (const [key, description] of Object.entries(PROJECT_DESCRIPTIONS))

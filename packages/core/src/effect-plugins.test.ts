@@ -90,6 +90,11 @@ test('routes are checked under the package name and stay on the effect’s own t
       ),
     }),
   );
+  expect(routes({ source: 'band:40-90', target: 'fx-leak-kick' })).not.toThrow();
+  expect(routes({ source: 'in:vj:wash', target: 'fx-leak-wash', window: 2 })).not.toThrow();
+  expect(routes({ source: 'band:90-40', target: 'fx-leak' })).toThrow(
+    'invalid route at leak.routes[1].source (got "band:90-40"): Source "band:90-40" has its low frequency',
+  );
   expect(routes({ source: 'bass', target: 'glow' })).toThrow(
     'routes leak.routes[1] to "glow", outside its own targets',
   );

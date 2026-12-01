@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
+import { parseSource, readsAudio } from '../modulation.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
 import type { EffectPackages } from './plugins.ts';
@@ -149,7 +150,7 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
       (route) =>
         route.scope === 'play' ||
         route.when ||
-        !['bass', 'mids', 'highs', 'rms', 'onset', 'beat', 'bar'].includes(route.source),
+        (!readsAudio(route) && parseSource(route.source).kind !== 'tempo'),
     )
   ) {
     warnings.push(
@@ -158,7 +159,7 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
   }
   if (
     !project.bpm &&
-    config.modulation.some((route) => route.source === 'beat' || route.source === 'bar')
+    config.modulation.some((route) => parseSource(route.source).kind === 'tempo')
   ) {
     warnings.push(
       'Live beat/bar routes rest until tempo is set. Add bpm: to live.yaml or use the Tempo controls.',

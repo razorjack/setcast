@@ -173,7 +173,11 @@ configuration validation and diagnostics for runtime availability.
 
 JSON Schema checks structure, supported keys, enums, numeric bounds and representable patterns.
 It cannot express every runtime refinement. For example, a timecode is structurally a string,
-but its exact syntax and range are checked during normalization. Cross-field encoder rules,
+but its exact syntax and range are checked during normalization. A modulation route's `source` is
+an `anyOf` of the built-in names and two patterns, one for timeline sources on a namespaced kind
+(`since:vj:strobe`) and one for bands (`band:40-90`). A pattern cannot compare numbers, so a band
+written backwards (`band:90-40`) or outside 30 to 16000 Hz passes the schema and fails loading with
+a message that says how to write it. Cross-field encoder rules,
 finite timeline references and intervals, file existence and project containment also require
 runtime loading, available through `setcast validate`. CSS validity, font loading, graphics support, decoder behavior and physical
 input/output hardware are outside the authoring schema.

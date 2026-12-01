@@ -494,6 +494,55 @@ modulation:
     expect(warnings).toContain('panel.fade has no effect when panel.dwell is 0.');
   });
 
+  test('warns about routes on namespaced kinds that nothing in the mix moves', async () => {
+    const { warnings } = await load(
+      `
+audio: assets/mix.wav
+theme: test
+annotations:
+  - { at: 10, kind: vj:strobe, data: null }
+  - { at: 20, kind: vj:wash, data: null }
+  - { at: 30, kind: vj:fog, until: 40, data: null }
+modulation:
+  - { source: since:vj:strobe, target: strobe }
+  - { source: until:vj:flash, target: flash, range: [0.2, 1] }
+  - { source: in:vj:wash, target: wash }
+  - { source: in:vj:fog, target: fog }
+  - { source: band:40-90, target: kick, smooth: 0.1, window: 2 }
+`,
+      'custom-kinds',
+    );
+    expect(warnings).toContain(
+      'modulation route "flash" reads until:vj:flash, but no annotation in the mix has kind vj:flash, so the route rests at range[0] (0.2). Add one to annotations: (for example {at: 1:00, kind: vj:flash}) or correct the kind.',
+    );
+    expect(warnings).toContain(
+      'modulation route "wash" reads in:vj:wash, but no vj:wash annotation has until, so none is ever active and the route rests at range[0] (0). Give the annotations until: to make them spans, or read since:vj:wash instead.',
+    );
+    expect(warnings).toContain(
+      'modulation route "kick" sets window, but window only applies to timeline sources.',
+    );
+    const routeWarnings = warnings.filter((warning) => warning.startsWith('modulation route'));
+    expect(routeWarnings.join('\n')).not.toMatch(/"strobe"|"fog"|"kick" sets smooth/);
+  });
+
+  test("checks recorded scenes' routes against the project's mix, once per warning", async () => {
+    const scene = 'theme: test\nmodulation: [{ source: in:vj:wash, target: wash }]\n';
+    await write('scene-routes/scenes/a/live.yaml', scene);
+    await write('scene-routes/scenes/b/live.yaml', scene);
+    const { warnings } = await load(
+      `
+audio: assets/mix.wav
+theme: test
+annotations: [{ at: 10, kind: drop }]
+scenes: [{ at: 1, preset: scenes/a }, { at: 2, preset: scenes/b }]
+`,
+      'scene-routes',
+    );
+    expect(warnings).toContain(
+      'scenes[0], scenes[1]: modulation route "wash" reads in:vj:wash, but no annotation in the mix has kind vj:wash, so the route rests at range[0] (0). Add one to annotations: (for example {at: 1:00, kind: vj:wash}) or correct the kind.',
+    );
+  });
+
   test('branding resolves, validates its logo and warns about a soft logo', async () => {
     const png = Buffer.alloc(33);
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);

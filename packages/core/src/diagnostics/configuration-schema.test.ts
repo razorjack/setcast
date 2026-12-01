@@ -66,6 +66,21 @@ describe('authoring JSON Schema', () => {
     expect(live({ audio: 'mix.wav' })).toBe(false);
   });
 
+  test('route sources are the built-in names or the namespaced and band patterns', () => {
+    const project = ajv.compile(configurationSchema('project'));
+    const routed = (source: string) => ({
+      audio: 'mix.wav',
+      modulation: [{ source, target: 'flash' }],
+    });
+    for (const source of ['bass', 'in:breakdown', 'since:vj:strobe', 'in:vj:wash', 'band:62.5-125'])
+      expect(project(routed(source)), source).toBe(true);
+    for (const source of ['since:vj', 'since:a:b:c', 'in:rewind', 'band:40', 'band:40-90hz'])
+      expect(project(routed(source)), source).toBe(false);
+    // Order and range are runtime checks: JSON Schema patterns cannot compare numbers.
+    expect(project(routed('band:90-40'))).toBe(true);
+    expect(() => ProjectConfigSchema.parse(routed('band:90-40'))).toThrow(/low frequency/);
+  });
+
   test('visualizer dispatch permits omitted name only for spectrum and preserves per-kind controls', () => {
     const validate = ajv.compile(configurationSchema('visualizer'));
     for (const input of [

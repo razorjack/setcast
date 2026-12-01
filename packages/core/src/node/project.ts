@@ -12,14 +12,20 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { ProjectConfigSchema, type ProjectConfig, type ProjectConfigInput } from '../config.ts';
-import { FEATURE_SOURCES } from '../audio/audio.ts';
 import { backgroundWarnings } from '../background.ts';
 import { isVideoFile } from '../export/file-types.ts';
 import { logoEnlargement, type Announcement, type Branding } from '../branding.ts';
 import { ConfigError, SetcastError, describeValue, zodIssues } from '../errors.ts';
 import { compileMix, mixWarnings } from '../mix/mix.ts';
 import { Timeline } from '../mix/timeline.ts';
-import { ModPatchSchema, type ModRoute } from '../modulation.ts';
+import type { Annotation } from '../mix/mix-schema.ts';
+import {
+  ModPatchSchema,
+  parseSource,
+  readsAudio,
+  type ModRoute,
+  type ParsedSource,
+} from '../modulation.ts';
 import type { ResolvedProject, SceneAppearance } from '../project.ts';
 import type { Theme } from '../theme.ts';
 import {
@@ -128,7 +134,7 @@ export async function loadProject(
     project,
     packageThemes,
     warnings: [
-      ...projectWarnings(config, project, input),
+      ...projectWarnings(project, input),
       ...mixWarnings(mix),
       ...(await artWarnings(root, config)),
       ...(await brandingWarnings(root, config.branding, config.output)),
@@ -279,13 +285,14 @@ function trackDependencies(
   if (theme.endsWith('.css')) dependencies.add(resolve(root, theme));
 }
 
-function projectWarnings(
-  config: ProjectConfig,
-  project: ResolvedProject,
-  input: ProjectConfigInput,
-): string[] {
+function projectWarnings(project: ResolvedProject, input: ProjectConfigInput): string[] {
+  const routeWarnings = modulationWarnings(project.modulation, {
+    annotations: project.mix.annotations,
+    bpm: project.bpm,
+  });
   return [
-    ...modulationWarnings(config, project.modulation),
+    ...routeWarnings,
+    ...sceneModulationWarnings(project, routeWarnings),
     ...panelWarnings(project, input),
     ...transparentEffectWarnings(project),
   ];
@@ -337,24 +344,31 @@ function uncreditedWarnings({ tracklist, mix }: ResolvedProject): string[] {
   ];
 }
 
-function modulationWarnings(config: ProjectConfig, routes: readonly ModRoute[]): string[] {
+interface RouteFacts {
+  annotations: readonly Annotation[];
+  bpm: number | null;
+}
+
+function modulationWarnings(routes: readonly ModRoute[], facts: RouteFacts): string[] {
   const effectiveRoutes = [
     ...new Map(routes.map((route) => [`${route.scope}:${route.target}`, route])).values(),
   ];
-  const hasDrop = config.annotations.some((annotation) => annotation.kind === 'drop');
+  const hasDrop = facts.annotations.some((annotation) => annotation.kind === 'drop');
   return effectiveRoutes.flatMap((route) => {
+    const source = parseSource(route.source);
+    const audio = readsAudio(route);
     const warnings: string[] = [];
-    if ((route.source === 'beat' || route.source === 'bar') && !config.bpm) {
+    if (source.kind === 'tempo' && !facts.bpm) {
       warnings.push(
         `modulation route "${route.target}" uses ${route.source}, but the project has no bpm; its source stays at 0.`,
       );
     }
-    if (route.source.includes(':') && route.smooth > 0) {
+    if (!audio && route.smooth > 0) {
       warnings.push(
         `modulation route "${route.target}" sets smooth, but smooth only applies to audio sources.`,
       );
     }
-    if ((FEATURE_SOURCES as readonly string[]).includes(route.source) && route.window !== 1) {
+    if (audio && route.window !== 1) {
       warnings.push(
         `modulation route "${route.target}" sets window, but window only applies to timeline sources.`,
       );
@@ -364,8 +378,51 @@ function modulationWarnings(config: ProjectConfig, routes: readonly ModRoute[]):
         `modulation route "${route.target}" uses when: drop, but the set has no drop annotations; the route never fires.`,
       );
     }
+    warnings.push(...customKindWarnings(route, source, facts.annotations));
     return warnings;
   });
+}
+
+/** A route on a namespaced kind rests when the mix has no annotation that could move it. */
+function customKindWarnings(
+  route: ModRoute,
+  source: ParsedSource,
+  annotations: readonly Annotation[],
+): string[] {
+  const custom = source.kind === 'span' || (source.kind === 'timeline' && source.custom);
+  if (!custom) return [];
+  const kind = source.annotation;
+  const rest = `the route rests at range[0] (${route.range[0]})`;
+  const matching = annotations.filter((annotation) => annotation.kind === kind);
+  if (matching.length === 0)
+    return [
+      `modulation route "${route.target}" reads ${route.source}, but no annotation in the mix has kind ${kind}, so ${rest}. Add one to annotations: (for example {at: 1:00, kind: ${kind}}) or correct the kind.`,
+    ];
+  if (
+    source.kind === 'span' &&
+    !matching.some((annotation) => 'until' in annotation && annotation.until !== undefined)
+  )
+    return [
+      `modulation route "${route.target}" reads ${route.source}, but no ${kind} annotation has until, so none is ever active and ${rest}. Give the annotations until: to make them spans, or read since:${kind} instead.`,
+    ];
+  return [];
+}
+
+/**
+ * A recorded scene's routes run over the project's mix, so they are checked against it. A warning
+ * that several scenes share is printed once, naming them all; one the project gives already is
+ * not repeated.
+ */
+function sceneModulationWarnings(project: ResolvedProject, projectWarnings: string[]): string[] {
+  const scenesByWarning = new Map<string, string[]>();
+  for (const [index, { scene }] of (project.scenes ?? []).entries()) {
+    const facts = { annotations: project.mix.annotations, bpm: scene.bpm };
+    for (const warning of modulationWarnings(scene.modulation, facts)) {
+      if (projectWarnings.includes(warning)) continue;
+      scenesByWarning.set(warning, [...(scenesByWarning.get(warning) ?? []), `scenes[${index}]`]);
+    }
+  }
+  return [...scenesByWarning].map(([warning, scenes]) => `${scenes.join(', ')}: ${warning}`);
 }
 
 /** Every media path a project names has to exist and stay inside the project directory. */

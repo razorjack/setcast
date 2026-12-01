@@ -1,5 +1,5 @@
 import {
-  FEATURE_SOURCES,
+  readsAudio,
   visualizers,
   silentAnalyzer,
   Timeline,
@@ -164,9 +164,12 @@ function Scene({ project, analyzer }: { project: ResolvedProject; analyzer: Audi
   );
 }
 
+/** True when the project or one of its recorded scenes draws or routes audio. */
 function needsAudioAnalysis(project: ResolvedProject): boolean {
-  return (
-    project.visualizers.some((config) => visualizers.get(config.name).audio !== false) ||
-    project.modulation.some((route) => FEATURE_SOURCES.some((source) => source === route.source))
+  const scenes = [project, ...(project.scenes ?? []).map(({ scene }) => scene)];
+  return scenes.some(
+    (scene) =>
+      scene.visualizers.some((config) => visualizers.get(config.name).audio !== false) ||
+      scene.modulation.some(readsAudio),
   );
 }

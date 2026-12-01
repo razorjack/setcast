@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vite-plus/test';
@@ -82,4 +82,18 @@ test('missing sequence scenes fail before starting the player', async () => {
     message: expect.stringContaining('sequence.scenes[0].preset'),
     hint: expect.stringContaining('live.yaml'),
   });
+});
+
+test('band routes react live; routes on namespaced kinds keep the live warning', async () => {
+  const live = join(dir, 'routes');
+  await mkdir(live, { recursive: true });
+  const warning =
+    'Live input has no tracks or annotations. Unconditional audio and manual tempo routes can react; other routes stay at their resting values.';
+  await writeFile(join(live, 'live.yaml'), 'modulation: [{source: band:40-90, target: kick}]\n');
+  expect((await loadLiveProject(live, { themes })).warnings).not.toContain(warning);
+  await writeFile(
+    join(live, 'live.yaml'),
+    'modulation: [{source: since:vj:strobe, target: flash}]\n',
+  );
+  expect((await loadLiveProject(live, { themes })).warnings).toContain(warning);
 });
