@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test';
-import { definePluginEffect, effects } from './effects.tsx';
+import { z } from 'zod';
+import { definePluginEffect, effects, resolveEffect } from './effects.tsx';
 import { effectSchema } from '../effects.ts';
 
 const plugin = (name: string, layers?: boolean) => ({
@@ -22,4 +23,17 @@ test('a package drawing needs a member, and layers need layers: true', () => {
   definePluginEffect('setcast-fx-tint', plugin('tint'), { filter: () => null });
   expect(effects.get('veil')).toMatchObject({ layers: true, Under: Layer });
   expect(effects.get('tint')).toMatchObject({ layers: false, routes: [] });
+});
+
+test('the browser draws a loaded config without parsing its rebased media again', () => {
+  const schema = effectSchema('flare', 1, { image: z.string().startsWith('assets/').optional() });
+  definePluginEffect(
+    'setcast-fx-flare',
+    { apiVersion: 1, effect: { name: 'flare', schema } },
+    {
+      filter: () => null,
+    },
+  );
+  const config = { name: 'flare', amount: 1, image: 'saved-scene-a/assets/flare.png' };
+  expect(resolveEffect(config).config).toBe(config);
 });

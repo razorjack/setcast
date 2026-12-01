@@ -1,12 +1,6 @@
 import { useId, useMemo, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import type { z } from 'zod';
-import {
-  effects,
-  resolveEffectConfig,
-  strengthTarget,
-  type EffectConfig,
-  type EffectSpec,
-} from '../effects.ts';
+import { effects, strengthTarget, type EffectConfig, type EffectSpec } from '../effects.ts';
 import { SetcastError } from '../errors.ts';
 import { effectPluginSpec } from '../effect-plugins.ts';
 import type { EffectPlugin } from '../plugins.ts';
@@ -107,16 +101,20 @@ export interface ActiveEffect {
   filterId: string;
 }
 
+/**
+ * The drawing of an effect the loader already resolved. The config is not parsed again: the
+ * loader rebases declared media paths after parsing, so a package schema that checks a path's
+ * form could reject the rebased value.
+ */
 export function resolveEffect(config: EffectConfig): { effect: Effect; config: EffectConfig } {
-  const resolved = resolveEffectConfig(config);
-  const effect = effects.get(resolved.name) as Effect;
+  const effect = effects.get(config.name) as Effect;
   if (!draws(effect)) {
     throw new SetcastError(
-      `Effect "${resolved.name}" draws nothing`,
+      `Effect "${config.name}" draws nothing`,
       'It was registered with a schema only. Register it with `defineEffect` from @setcast/core/react.',
     );
   }
-  return { effect, config: resolved };
+  return { effect, config };
 }
 
 /**
