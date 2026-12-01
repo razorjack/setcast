@@ -421,8 +421,14 @@ function requireListForm(definition: unknown, name: string) {
   if (typeof definition !== 'object' || definition === null) return;
   const present = SINGLE_FORM_KEYS.filter((key) => key in definition);
   if (!present.length) return;
+  const message = `Plugin "${name}" uses the single-plugin definition form (${present.join(', ')} at the top level), which Setcast no longer reads.`;
+  if ('visualizers' in definition || 'effects' in definition)
+    throw new SetcastError(
+      message,
+      `Remove the top-level ${present.join(' and ')}. Put each plugin in visualizers or effects, and give a plugin that has media its own assets list, such as { name: 'logo-pulse', schema, assets: ['logo'] }.`,
+    );
   throw new SetcastError(
-    `Plugin "${name}" uses the single-plugin definition form (${present.join(', ')} at the top level), which Setcast no longer reads.`,
+    message,
     `List plugins per kind and move assets into the plugin:\n${listFormRewrite(definition as Record<string, unknown>)}`,
   );
 }
@@ -445,12 +451,14 @@ function sourceOf(key: string, value: unknown): string {
   return `/* your ${key} */`;
 }
 
-/** Whether JSON shows `value` faithfully: arrays and plain objects of JSON values only. */
-function isPlainJson(value: unknown): boolean {
+/** Whether JSON shows `value` faithfully: arrays and plain objects of JSON values only, no cycles. */
+function isPlainJson(value: unknown, enclosing: readonly object[] = []): boolean {
   if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return true;
-  if (Array.isArray(value)) return value.every(isPlainJson);
-  if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
-  return Object.values(value).every(isPlainJson);
+  if (typeof value !== 'object' || enclosing.includes(value)) return false;
+  const inside = [...enclosing, value];
+  if (Array.isArray(value)) return value.every((member) => isPlainJson(member, inside));
+  if (Object.getPrototypeOf(value) !== Object.prototype) return false;
+  return Object.values(value).every((member) => isPlainJson(member, inside));
 }
 
 /** Checks a plugin's `css`: a regular `.css` file inside the package, without @import or !important. */

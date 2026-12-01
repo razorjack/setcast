@@ -238,6 +238,10 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
       export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), colour: 'red' }] };`,
     themes: 'export default { apiVersion: 1, themes: [] };',
     hollow: 'export default { apiVersion: 1, visualizer: undefined };',
+    mixed: `import { effectSchema } from ${core};
+      export default { apiVersion: 1, assets: ['image'], effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}) }] };`,
+    cyclic: `const routes = []; routes.push(routes);
+      export default { apiVersion: 1, effect: { name: 'leak', routes } };`,
     version: 'export default { apiVersion: 2, effects: [] };',
     number: 'export default { apiVersion: 1, visualizers: [3] };',
     fields: `import { effectSchema } from ${core};
@@ -265,6 +269,13 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
   await expect(loadPlugins(project, ['./plugins/hollow'])).rejects.toThrow(
     'Plugin "hollow" uses the single-plugin definition form (visualizer at the top level)',
   );
+  await expect(loadPlugins(project, ['./plugins/mixed'])).rejects.toMatchObject({
+    message: expect.stringContaining('(assets at the top level)'),
+    hint: expect.stringMatching(/^Remove the top-level assets\. Put each plugin in visualizers/),
+  });
+  await expect(loadPlugins(project, ['./plugins/cyclic'])).rejects.toMatchObject({
+    hint: expect.stringContaining('effects: [{ name: "leak", routes: /* your routes */ }]'),
+  });
   await expect(loadPlugins(project, ['./plugins/version'])).rejects.toThrow(
     'apiVersion: apiVersion must be 1; received 2.',
   );
