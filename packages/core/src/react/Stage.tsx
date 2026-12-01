@@ -215,15 +215,18 @@ const DETAIL_BEHIND = '--bg-detail-behind';
  * Sets `--bg-luma-behind` and `--bg-detail-behind` on each measured element to the art under its
  * box, every frame, since panels move. A component that adds or marks a measured element after its
  * own state changes, such as when a readiness hold resolves, commits without the stage; the
- * observer measures again for it before the frame is captured.
+ * observer measures again for it before the frame is captured. The stage's own pass drops the
+ * records of the commit it has just measured, so the observer does not measure it twice.
  */
 function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid | null): void {
   const gridRef = useRef(grid);
   const measured = useRef<HTMLElement[]>([]);
+  const observerRef = useRef<MutationObserver | null>(null);
   useLayoutEffect(() => {
     gridRef.current = grid;
     const stage = stageRef.current;
     if (stage) measured.current = measureArtBehind(stage, grid, measured.current);
+    observerRef.current?.takeRecords();
   });
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -233,7 +236,11 @@ function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid 
       measured.current = measureArtBehind(stage, gridRef.current, measured.current);
     });
     observer.observe(stage, { subtree: true, childList: true, attributeFilter: [MEASURE_MARK] });
-    return () => observer.disconnect();
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+    };
   }, [stageRef]);
 }
 
