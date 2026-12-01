@@ -718,7 +718,13 @@ async function exercisePlugin(cli: string, project: string) {
   await writeFile(pluginScript, await readFile(join(root, 'scripts/package-smoke-plugin.mjs')));
   const plugin = await command(
     process.execPath,
-    [pluginScript, project, cli, String(!values.browser)],
+    [
+      pluginScript,
+      project,
+      cli,
+      String(!values.browser),
+      join(root, 'scripts/fixtures/local-pair'),
+    ],
     temporary,
   );
   console.log(plugin.stdout.trim());

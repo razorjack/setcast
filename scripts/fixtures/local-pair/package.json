@@ -1,0 +1,8 @@
+{
+  "name": "local-pair",
+  "type": "module",
+  "exports": {
+    "./setcast": "./schema.js",
+    "./setcast/browser": "./browser.js"
+  }
+}

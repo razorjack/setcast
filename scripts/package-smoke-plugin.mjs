@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
 import { loadProject, loadLiveProject, probeAudio, saveScene } from '@setcast/core/node';
@@ -9,7 +10,7 @@ import { render, still, withRenderSession } from '@setcast/renderer-browser/expo
 import { play } from '@setcast/renderer-browser';
 import { preview } from '@setcast/renderer-browser/preview';
 
-const [source, cli, compatibility] = process.argv.slice(2);
+const [source, cli, compatibility, localPair] = process.argv.slice(2);
 const browserRequire = createRequire(import.meta.resolve('@setcast/renderer-browser/package.json'));
 const { chromium } = browserRequire('playwright');
 const original = await loadProject(source, {
@@ -129,6 +130,7 @@ try {
   assertMarker(join(projectDir, 'scene.mp4'));
   assertEffect(join(projectDir, 'scene.mp4'));
   await checkLeak();
+  await checkLocalPackage();
 } finally {
   await browser.close();
 }
@@ -141,7 +143,7 @@ if (compatibility === 'true') {
   console.log('  installed plugin: optional Remotion export pixels pass');
 }
 console.log(
-  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak pass',
+  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak, local package without node_modules pass',
 );
 
 function firstFrame(file) {
@@ -336,6 +338,53 @@ async function checkLeak() {
   } finally {
     await server.close();
   }
+}
+
+/**
+ * A project directory outside the installation, with no node_modules, lists a local package that
+ * provides a visualizer and an effect with one stylesheet. The installed CLI validates it and
+ * renders it; the package's CSS places both squares, and the project's theme recolors one.
+ */
+async function checkLocalPackage() {
+  const directory = await mkdtemp(join(tmpdir(), 'setcast-local-package-'));
+  try {
+    await cp(localPair, join(directory, 'plugins/local-pair'), { recursive: true });
+    await copyFile(join(projectDir, audio), join(directory, audio));
+    await writeFile(
+      join(directory, 'theme.css'),
+      '.setcast { background: #111; } .sc-fx-pair-wash-cell { background: #0000ff; }',
+    );
+    await writeFile(
+      join(directory, 'setcast.yaml'),
+      `theme: ./theme.css\naudio: ${audio}\nplays: [{at: 0, title: Local}]\npanel: false\nplugins: [./plugins/local-pair]\nvisualizer: { name: pair-marker }\neffects: [{ name: pair-wash }]\noutput: { width: 320, height: 180, fps: 30 }\n`,
+    );
+    assert.equal(JSON.parse(command('validate', directory, '--json')).valid, true);
+    const renderers = compatibility === 'true' ? ['browser', 'remotion'] : ['browser'];
+    for (const renderer of renderers) {
+      const still = join(directory, `${renderer}.png`);
+      command('still', directory, '--at', '0', '--renderer', renderer, '--out', still);
+      assertLocalPair(still, renderer);
+      const video = join(directory, `${renderer}.mp4`);
+      command('render', directory, '--range', '0:00-0:01', '--renderer', renderer, '--out', video);
+      assertLocalPair(video, renderer);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function assertLocalPair(file, renderer) {
+  const pixels = firstFrame(file);
+  const at = (x) => [...pixels.subarray((25 * 320 + x) * 3, (25 * 320 + x) * 3 + 3)];
+  const [marker, wash] = [at(25), at(75)];
+  assert(
+    near(marker, [0, 255, 0]),
+    `${renderer}: plugin CSS did not place the marker: ${marker.join(',')}`,
+  );
+  assert(
+    near(wash, [0, 0, 255]),
+    `${renderer}: the theme rule did not override plugin CSS: ${wash.join(',')}`,
+  );
 }
 
 function meanColor(file) {
