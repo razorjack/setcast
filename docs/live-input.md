@@ -184,9 +184,10 @@ See [live performance controls](live-performance.md) for scene pads, brightness/
 blackout, bar-aligned fades and MIDI. Those actions also enter the journal for replay.
 
 **Start journal** writes a version 1 `session-*.jsonl` file beside live.yaml. The journal
-records credits entered with **Log track now**, cue buttons, and scene changes. These manual
-credit and cue entries are replay metadata; they do not add live track panels or trigger live cue effects.
-**Finish journal** writes an end marker. Starting or stopping the input ends the current
+records credits entered with **Log track now**, cues, and scene changes. A manual credit is
+replay metadata and adds no live track panel. A cue changes the live stage at once, with or
+without a journal (see [cues](live-performance.md#cues)). Starting the journal clears the cues on
+stage, so start it before the set. **Finish journal** writes an end marker. Starting or stopping the input ends the current
 journal; reconnect with a new journal. Completed lines are flushed to disk. An abrupt window
 close may omit pending writes or the end marker; complete earlier lines remain usable.
 
@@ -196,6 +197,21 @@ PCM sample position, so their time resolution follows packet delivery (about 23 
 Scene writes are serialized and bounded. If saving falls behind or fails, journaling stops
 with a notice while input capture continues. Keep the journal and its journal-scene directories
 together. It does not contain audio.
+
+Each line after the header is one JSON event with a `type` and a `sample`, the capture sample
+counted from the journal's origin. A cue line has a `kind`: `drop`, `breakdown`, `buildup`,
+`rewind`, `section_end`, or a namespaced kind with two nonempty parts, such as `vj:strobe`, whose
+namespace is not a built-in annotation kind. A namespaced cue may carry `data`, any JSON of at
+most 1024 bytes; a built-in cue carries none:
+
+```json
+{"type":"cue","sample":96000,"kind":"drop"}
+{"type":"cue","sample":120000,"kind":"vj:strobe"}
+{"type":"cue","sample":144000,"kind":"vj:wash","data":{"color":"amber"}}
+```
+
+Journals written before namespaced cues read and replay as before. Events must keep their
+order: a line whose sample is below the previous one is rejected.
 
 Record the mixer master separately, then align journal time zero explicitly:
 
@@ -213,8 +229,13 @@ capture clock. Scene changes alter theme, title, art, visualizers, modulation an
 `--theme` replaces the recorded scene sequence with one theme for the whole export.
 
 Credits and the last scene before a trimmed start carry forward to time zero. Events beyond
-the master duration are omitted; cues before zero are omitted. The first retained scene also
-fills any recording prefix before the journal. Same-sample credit or scene corrections keep
+the master duration are omitted. A cue that maps before the master's start is not replayed, so a
+section cued before it is absent from the replay until the next section cue; choose a master that
+starts before the first section cue you want to keep. Replay writes each cue as an annotation of
+its kind, with its `data` for a namespaced kind, or `data: null` when the cue had none. When two
+section cues share a sample, only the later one is written, as the live stage counted only the
+later one; mix validation rejects two section annotations at one time. The first retained scene
+also fills any recording prefix before the journal. Same-sample credit or scene corrections keep
 the final value. The resulting project shows normal finite credits and clock behavior, so it
 is a polished replay rather than an exact record of every live-screen pixel.
 

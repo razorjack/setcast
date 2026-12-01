@@ -84,6 +84,12 @@ within `window`, the route then climbs toward it at once, so two strobes a secon
 The stage's `--since-*` and `--until-*` variables cover only the built-in kinds. A namespaced
 kind reaches CSS through a route's `--mod-<target>`.
 
+In `setcast live`, [cues](live-performance.md#cues) take the place of annotations, in mix scope.
+`since:<kind>` follows the latest cue of its kind, built-in or namespaced; section cues set the
+section that `in:<section>` and `when:` read. A live session does not know the next cue, so
+`until:` sources rest, and a cue is a moment without `until`, so `in:<namespace>:<name>` rests too.
+The replay of a journal turns each cue into an annotation, so it draws the same values.
+
 ### Tempo
 
 | Source | Value                                                                      |
@@ -180,10 +186,13 @@ Loading warns, and continues, when a route cannot move:
   control source, and `when: drop` in a set without drops.
 
 In a project with recorded `scenes:`, each scene's routes are checked against the project's mix,
-and a warning several scenes share names them all once. Live input has no annotations, so a live
-scene warns that its timeline routes rest. That warning covers the routes written in `live.yaml`,
-not the defaults of a theme or an effect. A `scope: mix` control route without `when:` reacts live,
-because the operator sets controls from the panel or MIDI, so the warning leaves it out. The `smooth` and `window` warnings are given for recorded
+and a warning several scenes share names them all once. A live scene warns about the routes in
+`live.yaml` that cannot move live and names their sources: `scope: play` routes, `until:` sources
+and `in:<namespace>:<name>`. The warning does not cover the defaults of a theme or an effect.
+Audio, tempo and control routes, `since:` on any kind and `in:<section>` react live, with or
+without `when:`. A route on a namespaced kind gets no warning even when nothing in `live.yaml` fires
+it, because the operator can fire the cue from the panel or from a MIDI mapping kept in the
+browser's profile. The `smooth` and `window` warnings are given for recorded
 projects only, and `window: 1` is never reported because it is the default.
 
 ## Example: a strobe cue
@@ -222,6 +231,9 @@ To try it in this repository, run `vp run demo-assets`, add the lines above to t
 `annotations:` and `modulation:` lists of `examples/demo/setcast.yaml`, add the `css:` key, save
 `strobe.css` in `examples/demo`, and run the two commands from that directory with
 `node ../../packages/cli/bin/setcast.js` in place of `setcast`.
+
+The same route reacts live to a pad: [live performance](live-performance.md#example-a-strobe-pad)
+maps one to `cue:vj:strobe`.
 
 ## Example: a kick band
 

@@ -161,8 +161,8 @@ What it shows in each case:
 - **Fades**: the credit fades in over the first 0.6 s of the focused play's run and out over its
   last 0.6 s. The countdown fades in over 0.6 s once the drop comes within range. Both fade with
   opacity only, and the digits use tabular numerals, so neither plate moves or changes width.
-- **Live scenes** have no mix timeline: nothing is in focus and no drop is ahead, so the overlay
-  draws neither plate.
+- **Live scenes** have no plays and no known future: nothing is in focus, and a live drop cue is
+  already history when it lands, so no drop is ahead and the overlay draws neither plate.
 
 Each plate carries `data-sc-measure` (see [measured elements](#measured-elements)) and darkens
 over bright or busy art. Over dark art it keeps the opacity in `--lower-third-plate-opacity`.
@@ -265,7 +265,9 @@ Its elements are `.lower-third` (covering the frame), `.lower-third-credit` with
   move the text around them. If an element is composited (it has a `backdrop-filter`, for example)
   and moves, move it in whole pixels; Chrome paints its text a pixel off otherwise.
 - Handle missing data without throwing: a play without a label or an `extensions` entry, no
-  annotation ahead, no play in focus, and a live scene, whose mix state is empty.
+  annotation ahead, no play in focus, and a live scene, whose mix state holds only the session's
+  [cues](live-performance.md#cues): the latest of each kind in mix scope and the section, with no
+  plays, listings or next annotations.
 - Read per-play data from `extensions:` under a namespace of your own.
 
 ### Measured elements

@@ -55,7 +55,10 @@ React components consume `useMixState()`, `useFrame()`, `useTime()`, `useComposi
 `timeSeconds` uses the original mix clock, including during a render slice. `composition`
 contains `width`, `height`, `durationSeconds`, the resolved `project` and optional `performance`
 values (`intensity`, `brightness`, both defaulting to 1, and `controls`, the live control levels
-that `control:<n>` routes read, each defaulting to 0). Audio features,
+that `control:<n>` routes read, each defaulting to 0), the `announcements` of the message line
+and the live session's `cues` (empty when recorded). A live frame's `mix` derives from those cues
+with `liveMixState`: the latest cues of each kind and the section, with no plays, listings or next
+annotations. Audio features,
 waveforms and history describe the mixed master only. There is no per-play audio or meter.
 Media still uses Setcast's `Img`, `Video`, `useAsset` and renderer readiness bindings.
 

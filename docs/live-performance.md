@@ -1,7 +1,7 @@
 # Live performance controls
 
-`setcast live` has visual intensity, brightness, immediate blackout, eight live controls, saved
-scene recall and MIDI controls. The output window owns audio capture, MIDI and the journal. Moving controls to the
+`setcast live` has visual intensity, brightness, immediate blackout, eight live controls, cues,
+saved scene recall and MIDI controls. The output window owns audio capture, MIDI and the journal. Moving controls to the
 operator window keeps those connections running. Browser is the default offline exporter.
 
 Two starting compositions are included:
@@ -48,8 +48,9 @@ modulation:
 
 The operator panel shows a slider under **Intensity** and **Brightness** for each control that a
 route of the scene on output reads, labelled with its number and the targets it drives, for
-example **Control 1 · glow**. A live scene has no panels or sections, so a `scope: play` route or
-a route with `when:` never reads its control live and gets no slider. The slider shows the control's level from 0 to 100%. When no route
+example **Control 1 · glow**. A live scene has no panels, so a `scope: play` route never reads its
+control live and gets no slider. A route with `when:` reads its control while a [cue](#cues) holds
+that section, so it gets one. The slider shows the control's level from 0 to 100%. When no route
 reads a control, the panel shows one line saying how to add one. A slider follows the same path as
 the faders: while you drag, updates are coalesced to ten per second, and releasing the slider
 applies its value at once. While input runs, each change ramps over 150 ms; before input starts it
@@ -68,6 +69,103 @@ control changes, which set the level. A pad sends notes, and each note-on toggle
 from 0 to 1, and from any other level to 0. They have no default mapping; add them to
 `live.yaml midi` or learn them (see [MIDI](#midi)). [Effects](effects.md#driving-an-effect-from-a-knob)
 has a worked example with a knob and a pad.
+
+## Cues
+
+A cue marks a moment in the music on the live stage: `drop`, `breakdown`, `buildup`, `rewind`,
+`section_end`, or a namespaced kind of your own with two nonempty parts, such as `vj:strobe`. The
+row under the sliders has a button for each built-in kind and a **Cue kind** field with **Fire cue**
+for a namespaced one. MIDI pads fire them through [`cue:<kind>` actions](#midi). Capture must be
+running; a cue fired without input is refused with a notice.
+
+A cue changes the stage at once, whether or not a journal records, and the
+[replay](live-input.md#session-journal-and-replay) of a journal shows the same reaction:
+
+- `drop`, `breakdown` and `buildup` start a mix section, and `section_end` ends it. The stage's
+  `data-section` and `--section-time` follow it, `in:<section>` routes hold it, and routes with
+  `when:` apply during it.
+- Every cue restarts its kind's `since:<kind>` source. A built-in kind also sets the stage's
+  `--since-<kind>` (drop, breakdown, buildup, rewind) and the shaped `--drop-flash`,
+  `--rewind-flash` and `--tension` that themes build on it. A live drop has `--drop-intensity: 1`
+  and no participants.
+- Effects react as they do in a recorded set: grade, haze, VHS and signal through their default
+  `since:drop` routes, and glitch with its drop burst. An effect that samples a route at an earlier
+  moment, such as signal's lock, sees the cues as they stood at that moment.
+
+A live session does not know what comes next, and its cues are moments without an end, so some
+sources rest live:
+
+- `until:<kind>` sources and the stage's `--until-*` variables, as in a recorded set after the last
+  annotation of a kind.
+- `in:<namespace>:<name>`, which follows annotations with `until`. Read a namespaced cue with
+  `since:<namespace>:<name>`.
+- `scope: play` routes and panel variables, because a live session has no plays.
+- Glitch holds back an onset burst that would start within 0.6 seconds before a drop. The replay
+  knows the drop is coming and holds the burst back; the live stage cannot, so it may show a
+  short onset burst there that the replay does not.
+
+When two section cues land on the same capture sample, only the later one counts: the section is
+the later cue's, and the earlier cue does not restart its `since:` source. The replay writes only
+the later cue, because a mix cannot hold two section annotations at one time.
+
+Cues belong to the session, like announcements, and never enter the scene: firing one does not
+reload the scene. A scene recall keeps them, and a cue fired during a scene transition is
+accepted, so the scene that fades in reacts to it as well. Level changes are ignored during a
+transition because the fade owns brightness; a cue records something that happened in the music,
+so it is never dropped. Starting the input clears the cues, because the capture clock starts
+again, and so does **Start journal**: a journal records the performance from its start, and a
+section that began before it would show live and be missing from the replay. Start the journal
+before the set. Cues fired while the journal is still opening stay on stage and are journaled once
+it opens, up to 12 of them.
+
+A session holds every cue of the last 68 seconds (the 60 second cap of `--since-*` plus 8 seconds of
+lookback), and from before that, the latest cues of each kind, which include the section cue in
+force. It holds at most 256 cue kinds and 4096 cues at once. A cue beyond either limit is refused
+with a notice that names the limit; the stage keeps the cues it has.
+
+### Example: a strobe pad
+
+A pad flashes the whole frame white. Save these two files in a project directory, for example
+`strobe/`:
+
+`live.yaml`:
+
+```yaml
+theme: sterile-tech
+css: strobe.css
+modulation:
+  - { source: since:vj:strobe, target: strobe, window: 0.25, curve: pow2 }
+midi:
+  name: Strobe pad
+  mapping:
+    note:1:40: cue:vj:strobe
+    cc:1:1: intensity
+    cc:1:7: brightness
+```
+
+`strobe.css`:
+
+```css
+.setcast {
+  filter: brightness(calc(1 + 3 * var(--mod-strobe, 0)));
+}
+```
+
+Check the configuration, then start the session:
+
+```sh
+setcast validate strobe --live
+setcast live strobe
+```
+
+Click **Start input**, then press the pad mapped to note 40 on channel 1. `--mod-strobe` is 1 at
+the cue and falls to 0 a quarter of a second later, so the frame flashes to four times its
+brightness and settles. Without a controller, type `vj:strobe` in the **Cue kind** field and click
+**Fire cue**. The `midi:` block replaces the default mappings for this project, so it maps the two
+faders again; leave it out and learn the pad in **MIDI controls** instead (choose
+`cue:<namespace>:<name>` and type `vj:strobe`). With a journal recording, each hit enters it, and
+`setcast replay` writes it as a `vj:strobe` annotation with `data: null`, so the replay flashes on
+the same frames.
 
 ## Scene bank
 
@@ -152,6 +250,12 @@ MIDI is input-only and does not request SysEx. Defaults use channel 1:
 The actions `control-1` to `control-8` set the [live controls](#live-controls) and have no
 default mapping. A control change sets the control's level; a note-on toggles it between 0 and 1.
 
+The actions `cue:<kind>` fire a [cue](#cues): `cue:drop`, `cue:breakdown`, `cue:buildup`,
+`cue:rewind`, `cue:section_end`, or a namespaced kind such as `cue:vj:strobe`. They are triggers
+like blackout: a note-on fires the cue, and a control change fires it when it crosses half range
+upward. They have no default mapping. The learn list offers the built-in cue actions and
+`cue:<namespace>:<name>`, which shows a **Cue kind** field for the namespaced kind.
+
 Choose a control and click **Learn MIDI**, then move or press the hardware control. Learning
 replaces that action's previous assignment. A CC assigned to a button triggers on its rising
 half-range crossing. Note-off, velocity-zero note-on and MIDI clock are ignored. Continuous
@@ -172,9 +276,9 @@ and 46. Branding controls and announcements are described in [branding.md](brand
 
 ## Journal and deterministic export
 
-The journal records effective performance ramps on the capture sample clock, including blackout
-and transition fades. Only scenes that reach ready output enter the journal. Start the journal
-before performing, record mixer audio separately, and use the alignment procedure in
+The journal records effective performance ramps and cues on the capture sample clock, including
+blackout and transition fades. Only scenes that reach ready output enter the journal. Start the
+journal before performing, because starting it clears the cues on stage, record mixer audio separately, and use the alignment procedure in
 [live-input.md](live-input.md#session-journal-and-replay).
 
 Replay writes an ordered `automation` list in setcast.yaml. Each entry explicitly records its
@@ -215,6 +319,18 @@ sets the control from a learned MIDI knob, runs `setcast replay` on the journal,
 in the recorded player and confirms its frame draws the same `--mod-*` value as the live output. Both export acceptance suites verify a black frame,
 intermediate brightness and repeated out-of-order frame requests. Hardware performance,
 camera/display interaction and multi-hour MIDI use remain unqualified.
+
+```sh
+node packages/renderer-browser/bench/cues.ts
+```
+
+The cue check fires a breakdown, starts a journal and confirms the section leaves the stage. It
+then fires a drop from the panel and `vj:strobe` from a synthetic MIDI pad, reads their `since:`
+routes on the live stage, and confirms that signal's lock, averaged over earlier moments, sees the
+drop. It finishes the journal, runs `setcast replay`, and checks that the replay holds both cues at
+their journal samples, begins without a section, and draws the live stage's values at the same
+moment. It also learns a namespaced cue action through the **Cue kind** field and fills the
+session to 256 cue kinds, so the next one is refused with the notice.
 
 ## Energy-aware scene selection
 
