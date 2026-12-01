@@ -23,8 +23,11 @@ export const LATE_ANSWER_MILLISECONDS = 30_000;
 /** The most output windows that may wait to take over from the one receiving events. */
 const MAX_STANDBY = 4;
 
-/** What the server knows about an event `id` it no longer delivers. */
-type Remembered = { state: 'applied' } | { state: 'unknown'; window: number };
+/**
+ * What the server knows about an event `id` it no longer delivers. An unknown outcome names the
+ * delivery that left it unknown, so only that delivery's late refusal can clear it.
+ */
+type Remembered = { state: 'applied' } | { state: 'unknown'; window: number; delivery: number };
 
 interface Reply {
   status: number;
@@ -184,7 +187,7 @@ export class EventRelay {
     if (!delivery || delivery.window !== window) return { received: false };
     this.deliveries.delete(number);
     delivery.timers.forEach(clearTimeout);
-    if (delivery.id !== undefined) this.remember(delivery.id, outcome);
+    this.remember(delivery, outcome);
     if (!delivery.replied) {
       delivery.replied = true;
       delivery.reply({ status: statusOf(outcome), outcome });
@@ -192,9 +195,22 @@ export class EventRelay {
     return { received: true };
   }
 
-  private remember(id: string, outcome: EventOutcome) {
+  /**
+   * Settles an id from one delivery's answer. An application is final; a refusal only clears the
+   * unknown outcome this same delivery left, because a later retry may have been applied.
+   */
+  private remember({ id, number }: Delivery, outcome: EventOutcome) {
+    if (id === undefined) return;
+    const remembered = this.memory.get(id);
     if (outcome.accepted) this.memory.set(id, { state: 'applied' });
-    else this.memory.delete(id);
+    else if (remembered?.state === 'unknown' && remembered.delivery === number)
+      this.memory.delete(id);
+  }
+
+  /** A delivery left without an answer leaves its id unknown, unless another one applied it. */
+  private forget({ id, window, number }: Delivery) {
+    if (id === undefined || this.memory.get(id)?.state === 'applied') return;
+    this.memory.set(id, { state: 'unknown', window, delivery: number });
   }
 
   private unanswered(delivery: Delivery, cause: 'timeout' | 'closed') {
@@ -204,8 +220,7 @@ export class EventRelay {
     }
     if (delivery.replied) return;
     delivery.replied = true;
-    if (delivery.id !== undefined)
-      this.memory.set(delivery.id, { state: 'unknown', window: delivery.window });
+    this.forget(delivery);
     delivery.reply(noAnswer(delivery, cause));
   }
 

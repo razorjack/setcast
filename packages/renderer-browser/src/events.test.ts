@@ -346,6 +346,43 @@ test('a late answer settles an id that received a 504', async () => {
   }
 });
 
+test("a late answer of one delivery never overrides another delivery's outcome", async () => {
+  const first = await FakeWindow.open(server.url);
+  await first.receiving();
+  const second = await FakeWindow.open(server.url);
+  try {
+    await second.message(0);
+    const delivered = async (count: number) =>
+      ((await first.message(count)) as { delivery: number }).delivery;
+
+    const refused = { type: 'cue', kind: 'vj:race', id: 'late-refusal' };
+    let count = first.messages.length;
+    expect((await reply(post(refused))).status).toBe(504);
+    const original = await delivered(count);
+    expect((await reply(post(refused))).status).toBe(504);
+    const refusal: EventOutcome = { accepted: false, reason: 'not-running', message: 'Stopped.' };
+    expect(await first.answer(server.url, original, refusal)).toEqual({ received: true });
+
+    const applied = { type: 'cue', kind: 'vj:race', id: 'late-success' };
+    count = first.messages.length;
+    expect((await reply(post(applied))).status).toBe(504);
+    const success = await delivered(count);
+    const retry = reply(post(applied));
+    await first.message(count + 1);
+    await first.answer(server.url, success, { accepted: true, sample: 1, journaled: false });
+    expect((await retry).status).toBe(504);
+    expect((await reply(post(applied))).body).toEqual({ accepted: true, duplicate: true });
+
+    first.close();
+    await second.receiving();
+    expect((await reply(post(refused))).body.reason).toBe('unknown-outcome');
+    expect(second.deliveries).toHaveLength(0);
+  } finally {
+    first.close();
+    second.close();
+  }
+});
+
 test('deliveries waiting for an answer are bounded', async () => {
   const window = await FakeWindow.open(server.url);
   try {
