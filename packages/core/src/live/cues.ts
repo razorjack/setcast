@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { HISTORY_SECONDS } from '../audio/audio.ts';
 import { describeValue } from '../errors.ts';
-import { ANNOTATION_KINDS, SECTION_KINDS, type Annotation } from '../mix/mix-schema.ts';
+import {
+  ANNOTATION_KINDS,
+  SECTION_KINDS,
+  type Annotation,
+  type SectionKind,
+} from '../mix/mix-schema.ts';
 import { emptyMixState, type MixState, type Section } from '../mix/timeline.ts';
 import { SECONDS_CAP } from '../stage.ts';
 import { microseconds } from '../time.ts';
@@ -166,13 +171,13 @@ export function liveMixState(timeSeconds: number, cues: readonly LiveCue[]): Mix
   let sectionFound = false;
   for (let index = heard.length - 1; index >= 0; index--) {
     const cue = heard[index]!;
-    const annotation = cueAnnotation(cue, index);
+    const at = microseconds(cue.at);
     const group = last[cue.kind];
-    if (!group) last[cue.kind] = [annotation];
-    else if (group[0]!.at === annotation.at) group.unshift(annotation);
+    if (!group) last[cue.kind] = [cueAnnotation(cue, index)];
+    else if (group[0]!.at === at) group.unshift(cueAnnotation(cue, index));
     if (!sectionFound && CUE_SECTION_KINDS.includes(cue.kind)) {
       sectionFound = true;
-      if (cue.kind !== 'section_end') section = { kind: cue.kind, start: annotation.at } as Section;
+      if (cue.kind !== 'section_end') section = { kind: cue.kind as SectionKind, start: at };
     }
   }
   state.mixSection = section;
@@ -184,6 +189,6 @@ function cueAnnotation(cue: LiveCue, order: number): Annotation {
   const stamp = { id: `$cue:${order}`, order, at: microseconds(cue.at), scope: 'mix' as const };
   if (cue.kind === 'drop') return { ...stamp, kind: 'drop', intensity: 1 };
   if ((CUE_KINDS as readonly string[]).includes(cue.kind))
-    return { ...stamp, kind: cue.kind as 'breakdown' };
+    return { ...stamp, kind: cue.kind as Exclude<(typeof CUE_KINDS)[number], 'drop'> };
   return { ...stamp, kind: cue.kind as `${string}:${string}`, data: cue.data ?? null };
 }
