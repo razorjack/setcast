@@ -528,6 +528,29 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed plugin packages
+
+Phase 1 of the [extensibility design](extensibility-design.md), commits `3da1ffe` through
+`8b6f088`. One package can provide any number of visualizers and effects: its `/setcast`
+definition lists them under `visualizers` and `effects`, and its `/setcast/browser` export is a
+map of drawings by name. The old single-plugin form fails with an error that shows the rewrite.
+`plugins:` also accepts local package directories (`./plugins/leak`), resolved from the listing
+config's directory and rewritten wherever a scene's YAML or package list moves, including both
+moves in `setcast replay`. Inside a package, `@setcast/core`, `react`, `react-dom` and `zod`
+resolve to the host's copies in Node, Vite and Remotion, so a local package needs no
+`node_modules`. A plugin's `css:` stylesheet travels with its drawing, wrapped in
+`@layer fallback`, and applies only while a scene draws that plugin. Docs:
+[plugin packages](plugins.md), [visualizer packages](visualizer-plugins.md) and the effect
+tutorial in [effect packages](effect-plugins.md), which now builds a local package.
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `8b6f088`: `vp run ready` (765 tests and the smoke
+render), `vp run package-smoke` with and without `--browser` (installed plugins, the leak example
+and `scripts/fixtures/local-pair` rendered without `node_modules`, including the optional
+Remotion export) and `vp run export-acceptance` for both adapters passed. Earlier in the phase,
+`bench/worker-frames.ts` gave identical decoded frames at one, two and four workers for the
+installed effect fixture, the local pair and the leak example, and `bench/plugin-styles.ts`
+passed. Linux, Windows, live hardware and Remotion Studio with a local package were not tested.
+
 ## Completed global visual effects
 
 Starting revision: 005a2c7. `effects:` (setcast.yaml, live.yaml and saved scenes) applies

@@ -190,10 +190,12 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
   deterministic replay or checkpoints before arbitrary seeks and independent export workers.
 - Curved projection, color matching and multi-projector blending follow physical one-projector
   qualification; each needs a separate geometry/calibration/overlap contract.
-- Additional history importers, metadata transports, generative backgrounds and plugin kinds
-  beyond explicit visualizers and effects need concrete consumers and selected scope.
-- Effect follow-up: MIDI mappings for effects. Toggles in play and preview and external effect
-  packages are implemented; effect packs and a package scaffolding command are not planned.
+- Additional history importers, metadata transports and generative backgrounds need concrete
+  consumers and selected scope. Further plugin kinds (themes, importers, overlays) follow the
+  phases of the [extensibility design](extensibility-design.md).
+- Effect follow-up: MIDI mappings for effects. Toggles in play and preview and plugin packages,
+  including packages of several effects and local package directories, are implemented; a
+  package scaffolding command is not planned.
 - Native multichannel capture, OBS browser-source integration beyond window capture and live
   annotation presentation remain separate designs. Direct broadcasting is not implemented.
 - An AudioFeatures sidecar needs measured decode/reuse benefit before choosing a format. Existing

@@ -30,7 +30,7 @@ full, then the code its phase names.
 
 | Phase | Subject | Status |
 | --- | --- | --- |
-| 1 | Plugin packages: several plugins, local directories, host peers, stylesheets | not started |
+| 1 | Plugin packages: several plugins, local directories, host peers, stylesheets | done (`3da1ffe`..`8b6f088`) |
 | 2 | Theme plugins, `extends`, importer plugins, printed appearance | not started |
 | 3 | Route sources: custom annotation kinds and frequency bands | not started |
 | 4 | Live controls as route sources | not started |

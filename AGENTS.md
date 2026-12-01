@@ -74,6 +74,11 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
 - **render session**: one browser and bundle shared by several exports (`withRenderSession`).
 - **effect**: an opt-in whole-frame treatment from `effects:` (grain, grade, …) with an `amount`,
   drawn as layers inside the stage and/or an SVG filter. Not "filter" or "post-process".
+- **plugin package**: what one `plugins:` entry names, an installed npm package or a local
+  directory. Short form: package.
+- **plugin**: one visualizer or effect (later theme or importer) that a package provides. Not
+  "contribution" or "extension".
+- **host**: the Setcast installation that runs a command, as opposed to the packages it loads.
 
 ## Workflow
 
@@ -237,6 +242,15 @@ Gotchas:
   `vp check` still passes, which makes it look like a code problem rather than a toolchain one.
   No repo change fixes this (a `vitest` override in `pnpm-workspace.yaml` does not help).
   `./node_modules/.bin/vp` always works and is the quickest way to confirm the diagnosis.
+  The wrong copy's `vp check` also bundles a different oxfmt, which reformats files (themes'
+  CSS) that the project's own `vp check` then rejects; format only with the local `vp`.
+- Node passes the same `context` object through a `registerHooks` resolve chain and changes it,
+  so read `context.parentURL` before calling `nextResolve`; afterwards it can name the host
+  anchor instead of the importing plugin file.
+- Vitest's module runner resolves imports itself and ignores Node's `module.registerHooks`, so
+  the host-peer hook does not apply to a plugin package imported inside a test. Tests that load a
+  package outside `node_modules` in-process import peers by absolute URL; bare peer imports are
+  covered by CLI child processes (`validate.test.ts`) and package smoke.
 - Chrome Headless Shell (~100 MB) and the webpack cache live under
   `packages/renderer-remotion/node_modules/.remotion` and `.cache/webpack` (`render()` chdirs to
   the adapter package so every project shares them). Delete those to force a fresh download/bundle.
@@ -458,11 +472,16 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
 
 - effects: a schema, default modulation routes, and an SVG filter per frame and/or layers
   (`defineEffect`; grain ✓, grade ✓, crt ✓, haze ✓, glitch ✓, vhs ✓, signal ✓); `effects:` takes one block or a list applied in order; see
-  `docs/effects.md`. Installed effect packages ✓ (`plugins:`, `docs/effect-plugins.md`)
+  `docs/effects.md`. Effects from plugin packages ✓ (`plugins:`, `docs/effect-plugins.md`)
 - visualizers `(RenderFrame, config) → JSX` (spectrum ✓, radial ✓, meters ✓, oscilloscope ✓,
   vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, field ✓, tunnel ✓,
   constellation ✓); `visualizer:` takes one block
-  or a list drawn in order. Installed visualizer packages ✓ (`plugins:`, `docs/visualizer-plugins.md`)
+  or a list drawn in order. Visualizers from plugin packages ✓ (`plugins:`,
+  `docs/visualizer-plugins.md`)
+- plugin packages: installed npm packages or local directories listed in `plugins:`, each
+  providing any number of visualizers and effects, with peers from the host and a stylesheet
+  per plugin ✓ (`docs/plugins.md`); themes and importers from packages are phase 2 of
+  `docs/extensibility-design.md`
 - themes: CSS variables + fonts + default modulation patch + default visualizers + layout
   (16 built in, listed in the README ✓; a bare `.css` path is also a valid theme)
 - tracklist importers: plain "MM:SS Artist - Title" ✓ (`ID - ID` dubs ✓), `.cue` ✓,
@@ -743,26 +762,80 @@ and session instructions clearly distinguished from current work. Do not duplica
   apply to the foreground. Live `intensity` scales effects' audio reactions through the analyzer,
   not `amount`. Full-frame SVG filters measured cheap in the browser exporter (see
   `docs/effects.md#cost`); do not assume `backdrop-filter` costs apply to them.
-- `plugins:` explicitly loads installed visualizer and effect packages with API version 1. The
-  isomorphic `/setcast` default export contributes exactly one `visualizer` or `effect`;
-  `/setcast/browser` exports the component, or the effect drawing (`filter`, `Under`, `Over`).
-  `ResolvedPlugin` is a union discriminated by `kind`; look plugins up by kind and name
-  (`findPlugin`), because visualizer and effect names are separate namespaces. `loadPlugins`
-  returns per-project `visualizers` and `effects` catalogs seeded with the built-ins; Node never
-  adds packages to the global registries, so Node paths take the catalog or read the plugin
-  record (`effectTraits`, `drawsWholeSet`). An effect's `layers` and `travel` live on its record,
-  because Node never loads drawings. `effectPluginSpec` normalizes a definition (schema checks,
-  routes limited to `fx-<name>[-*]` with mix scope) for both the loader and the generated browser
-  entry's `definePluginEffect`, which also checks the drawing. No effect name may be another
-  followed by a hyphen. Toggles list `effectNames(project)`; a recorded scene loads the root's
-  selected effect packages (`effectPackages`). Declared top-level media fields of both kinds are
-  validated, copied, rebased and fingerprinted (`pluginAssets`). Package content changes require
-  restarting preview or live; scene recalls must fit the running bundle. Keep both installed
-  fixtures and the leak example in package-smoke, and disable announcement-only local cache reuse
-  whenever any package is listed, because the bundle imports it. One package has one version
-  across a project and its scenes. Preview effect variants match their revision by swapping the
-  effect route block in place (`preview/effect-variant.ts`). See `docs/plugins.md`, `docs/visualizer-plugins.md` and
-  `docs/effect-plugins.md`.
+- `plugins:` lists plugin packages with API version 1: installed package names, or local package
+  directories written as `./` or `../` paths with forward slashes, resolved from the directory of
+  the config that lists them (`isPackagePath`, `ResolvedPackage.entry`/`resolveFrom`). A package's
+  isomorphic `/setcast` default export is `{ apiVersion: 1, visualizers?: [...], effects?: [...] }`
+  with `assets` and `css` inside each plugin; the old single-plugin form fails with an error that
+  shows the rewrite. `/setcast/browser` exports a map of drawings by name
+  (`{ visualizers: { name: Component }, effects: { name: { filter, Under, Over } } }`) and is not
+  resolved for a package without visualizers or effects, leaving room for phase 2's `themes` and
+  `importers`. The generated browser entry calls `definePlugins` once per package, which checks
+  the map against the definition. A package's identity is its `package.json` name; one name has
+  one digest across a project and its scenes, so two spellings of the same directory count once
+  and two directories with one name are an error. `ResolvedPlugin` is a union discriminated by
+  `kind`; look plugins up by kind and name (`findPlugin`), because visualizer and effect names are
+  separate namespaces. `loadPlugins` returns per-project `visualizers` and `effects` catalogs
+  seeded with the built-ins; Node never adds packages to the global registries, so Node paths
+  take the catalog or read the plugin record (`effectTraits`, `drawsWholeSet`). An effect's
+  `layers` and `travel` live on its record, because Node never loads drawings. `effectPluginSpec`
+  normalizes a definition (schema checks, routes limited to `fx-<name>[-*]` with mix scope) for
+  both the loader and `definePluginEffect`. No effect name may be another followed by a hyphen.
+  Toggles list `effectNames(project)`; a recorded scene loads the root's selected effect packages
+  (`effectPackages: { from, entries }`, read from the root's directory so a scene never finds
+  another install), which add their effects only, never their visualizers. When a scene repeats a
+  package, the project's record wins (`projectPlugins` keeps the first per kind and name), so the
+  bundle resolves it from the root. Entry files must be `.mjs`, or `.js` whose nearest
+  `package.json` sets `"type": "module"`, and resolve inside the package outside its
+  `node_modules`: without `exports`, Node's self-reference falls through to `node_modules`, where
+  another package of the same name can answer. Installed entries and local package names share
+  one npm name rule (`validPackageName`). Declared top-level
+  media fields are validated, copied, rebased and fingerprinted (`pluginAssets`). Package content
+  changes require restarting preview or live; scene recalls must fit the running bundle. Keep
+  both installed fixtures, `scripts/fixtures/local-pair` and the leak example in package-smoke,
+  and disable announcement-only local cache reuse whenever any package is listed, because the
+  bundle imports it. Preview effect variants match their revision by swapping the effect route
+  block in place (`preview/effect-variant.ts`). See `docs/plugins.md`,
+  `docs/visualizer-plugins.md` and `docs/effect-plugins.md`.
+- Peers come from the host: inside a package, `@setcast/core`, `react`, `react-dom` and `zod`
+  (and their subpaths, `HOST_PEER`) resolve to the host's copies. Node uses one
+  `module.registerHooks` resolve hook (`node/host-peers.ts`) for `import` and `require` from
+  registered package roots. Vite uses the `setcast-host-peers` plugin in `bundle.ts`, because
+  `resolve.dedupe` alone cannot resolve `zod` from renderer-browser under pnpm's strict layout.
+  Remotion uses a webpack plugin (`entry/host-peers.cjs`) that resolves peer requests from
+  packages from anchor directories, through `webpackOverride` in bundles and a generated
+  `remotion.config.js` passed to Studio with `--config`. Remotion aliases only `react`, its JSX
+  runtimes and `react-dom/client` itself. Resolution is exclusive: a peer the host cannot
+  resolve is an error in Node and Vite and fails from the adapter in Remotion, never a fallback
+  to the package's own copy. So a local package needs no `node_modules`; declared peer ranges are
+  advisory and `apiVersion` is the compatibility check.
+- A plugin's `css:` stylesheet travels with its drawing in the browser bundle, wrapped in
+  `@layer fallback`, never in `SceneAppearance.css` or a saved scene. The stage renders a `<style>`
+  for each plugin the current scene draws (its `visualizer:` names, then its `effects:`, each
+  once) before the project CSS, and font readiness covers them. `@import` and `!important` (any
+  spelling, after CR and form feeds become newlines, comments are removed and CSS escapes
+  decoded; strings count) are rejected at
+  load because they break the layer's promise that theme and project rules win. The stylesheet
+  and its relative `url()` files must be regular files inside the package and outside its
+  `node_modules`, which the digest skips. `url(` inside a comment or a string is not a reference,
+  in plugin and theme CSS alike (`loadCss`).
+- Path entries keep naming the same directory wherever a scene's YAML or a package list moves:
+  `appearanceConfig`, `copyScenes` and `rewriteScene` in `save-scene.ts`, journal snapshots,
+  `effectPackages` per scene in `scenes.ts`, `resolveFrom` and both moves in `setcast replay`
+  (copy into `replay-*/scenes/<index>`, then lifting the first appearance into the root). Use
+  `rebasePluginEntry`/`pluginEntries`; the rebase works on path segments, never the working
+  directory, and a scene's packages resolve from its real directory (`rebaseScene`'s `location`),
+  because `..` in an entry leaves the real directory, not a link. Local packages (also when
+  reached through a link) and `node_modules` are never copied into a scene
+  (`copySceneDirectory`'s `packages`), but the media files the scene uses from a package directory
+  are (`sceneMedia`). A scene that finds a package listed by name only in its own `node_modules`
+  cannot be copied (`requireProjectInstalls`), because the copy would load another install or
+  none. The saved scene's `package.json` records every installed package that any written
+  configuration names. Media of a linked scene's effects come from its authored directory.
+- Browser export fails at once when the page throws while starting (`startPage` in
+  `export/session.ts`), so a plugin registration error reaches the CLI with its own message
+  instead of a 30 s wait for the driver. The generated entry imports a package's browser module as
+  a namespace and passes `.default`, so a missing default export reaches `definePlugins`.
 
 
 - Browser H.264 capture is sRGB. Declare full-range BT.601/JPEG matrix separately from BT.709/sRGB
@@ -1621,7 +1694,8 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- Broader plugin kinds beyond the explicit visualizer and effect package contract.
+- Themes, importers and later plugin kinds are designed in `docs/extensibility-design.md`
+  (phases 2 and on) and not yet built.
 
 ## Code values (binding)
 
