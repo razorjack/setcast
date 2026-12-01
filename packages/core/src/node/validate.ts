@@ -1,10 +1,12 @@
 import { access } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import type { ResolvedLiveProject, ResolvedProject } from '../project.ts';
+import type { ResolvedPlugin } from '../plugins.ts';
 import { loadProject, type LoadOptions } from './project.ts';
 import { loadLiveProject } from './live.ts';
 import { probeAudio } from './media.ts';
 import { sceneDirectory } from './copy-scenes.ts';
+import { assertPluginSet } from './plugins.ts';
 import { validationFailure } from './validation-report.ts';
 import { SetcastError } from '../errors.ts';
 import type { RendererName, RendererCapabilities } from '../diagnostics/renderer-capabilities.ts';
@@ -105,6 +107,8 @@ export async function validateProject(
 class ValidationSession {
   private report: ValidationReport;
   private options: ValidationOptions;
+  /** A live root's packages: the one browser bundle its sequence recalls scenes into. */
+  private liveBundle: ResolvedPlugin[] | null = null;
   constructor(report: ValidationReport, options: ValidationOptions) {
     this.report = report;
     this.options = options;
@@ -124,6 +128,8 @@ class ValidationSession {
     try {
       document.usesDefaults = kind === 'live' && !(await exists(join(directory, filename)));
       const { project, warnings, references, compatibility } = await this.load(directory, kind);
+      if (this.liveBundle) assertPluginSet(this.liveBundle, project.plugins ?? []);
+      if (kind === 'live' && !prefix) this.liveBundle = project.plugins ?? [];
       document.valid = !compatibility.some((issue) => issue.level === 'error');
       this.recordCompatibility(compatibility, file);
       document.summary = summarize(project);

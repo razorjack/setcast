@@ -93,6 +93,37 @@ test('live validation checks each directly sequenced scene once and gathers scen
   ]);
 });
 
+test('live validation rejects a sequenced scene whose package the root does not bundle', async () => {
+  const core = JSON.stringify(import.meta.resolve('../index.ts'));
+  await write(
+    'node_modules/setcast-fx-leak/package.json',
+    JSON.stringify({
+      name: 'setcast-fx-leak',
+      version: '1.0.0',
+      type: 'module',
+      exports: { './setcast': './schema.mjs', './setcast/browser': './browser.mjs' },
+    }),
+  );
+  await write(
+    'node_modules/setcast-fx-leak/schema.mjs',
+    `import { effectSchema } from ${core};
+    export default { apiVersion: 1, effect: { name: 'leak', schema: effectSchema('leak', 1, {}) } };`,
+  );
+  await write('node_modules/setcast-fx-leak/browser.mjs', 'export default { filter: () => null };');
+  await write('live.yaml', 'sequence: {scenes: [{preset: saved-scene-a}]}');
+  await write('saved-scene-a/live.yaml', 'plugins: [setcast-fx-leak]\neffects: [{name: leak}]');
+  const report = await validateProject(root, { kind: 'live', themes });
+  expect(report.valid).toBe(false);
+  expect(report.diagnostics).toMatchObject([
+    {
+      file: 'saved-scene-a/live.yaml',
+      message: expect.stringContaining(
+        'Plugin "setcast-fx-leak" is not in the running browser bundle',
+      ),
+    },
+  ]);
+});
+
 test('invalid live scene controls have the referenced filename and keep the root result', async () => {
   await write('live.yaml', 'sequence: {scenes: [{preset: saved-scene-a}]}');
   await write('saved-scene-a/live.yaml', 'visualizer: {name: field, recoverySeconds: 99}');
