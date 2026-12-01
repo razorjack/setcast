@@ -35,16 +35,29 @@ export async function run(argv: string[]): Promise<void> {
     !CONFIGURATION_SCHEMA_KINDS.includes(kind as ConfigurationSchemaKind)
   )
     throw new SetcastError(`Unknown schema selection "${positionals.join(' ')}".`, help);
-  if ((configFile !== undefined || values.live) && values.project === undefined)
-    throw new SetcastError(
-      `${values.live ? '--live' : '--config'} selects the configuration of --project, but no --project was given.`,
-      `Pass --project <dir> to read that project's plugins.\n\n${help}`,
-    );
+  requireProject(values, configFile);
   const catalogs = values.project
     ? await projectCatalogs(values.project, { configFile, live: values.live ?? false })
     : {};
   process.stdout.write(
     `${JSON.stringify(configurationSchema(kind as ConfigurationSchemaKind, catalogs), null, 2)}\n`,
+  );
+}
+
+/** `--config` and `--live` select which configuration of `--project` lists the plugins. */
+function requireProject(
+  values: { project?: string; live?: boolean },
+  configFile: string | undefined,
+): void {
+  if (values.project !== undefined && !values.project.trim())
+    throw new SetcastError(
+      '--project is empty.',
+      `Pass the project directory, e.g. --project path/to/project.\n\n${help}`,
+    );
+  if (values.project !== undefined || (configFile === undefined && !values.live)) return;
+  throw new SetcastError(
+    `${values.live ? '--live' : '--config'} selects the configuration of --project, but no --project was given.`,
+    `Pass --project <dir> to read that project's plugins.\n\n${help}`,
   );
 }
 

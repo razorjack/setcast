@@ -32,7 +32,7 @@ test('schema CLI rejects unknown selections and extra arguments with usage statu
   }
 });
 
-/** Spawns six CLI processes in series, about 0.35 s each on a quiet machine. */
+/** Spawns seven CLI processes in series, about 0.35 s each on a quiet machine. */
 test('schema --project reads the selected recorded configuration or live.yaml', async () => {
   const root = await mkdtemp(join(tmpdir(), 'setcast-schema-project-'));
   const schema = (...args: string[]) =>
@@ -53,6 +53,11 @@ test('schema --project reads the selected recorded configuration or live.yaml', 
     const both = schema('--config', 'portrait.yaml', '--live');
     expect(both.status).toBe(2);
     expect(both.stderr).toContain('--live reads live.yaml');
+    const empty = spawnSync(process.execPath, [cli, 'schema', '--project=', '--config', 'x.yaml'], {
+      encoding: 'utf8',
+    });
+    expect(empty.status).toBe(2);
+    expect(empty.stderr).toContain('--project is empty.');
     const detached = spawnSync(process.execPath, [cli, 'schema', '--live'], { encoding: 'utf8' });
     expect(detached.status).toBe(2);
     expect(detached.stderr).toContain('no --project was given');
