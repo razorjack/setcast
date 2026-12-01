@@ -1,4 +1,5 @@
 import { expect, test } from 'vite-plus/test';
+import { memo } from 'react';
 import { z } from 'zod';
 import { definePluginEffect, effects, resolveEffect } from './effects.tsx';
 import { effectSchema } from '../effects.ts';
@@ -18,7 +19,15 @@ test('a package drawing needs a member, and layers need layers: true', () => {
   );
   expect(() =>
     definePluginEffect('setcast-fx-word', plugin('word'), { filter: 'yes' } as never),
-  ).toThrow('filter in the default export of /setcast/browser is string, not a function');
+  ).toThrow('the default export of /setcast/browser has a filter that is string, not a function');
+  expect(() =>
+    definePluginEffect(
+      'setcast-fx-call',
+      plugin('call'),
+      Object.assign(() => null, { filter: () => null }) as never,
+    ),
+  ).toThrow('the default export of /setcast/browser is function, not an object');
+  definePluginEffect('setcast-fx-memo', plugin('memo', true), { Over: memo(Layer) });
   definePluginEffect('setcast-fx-veil', plugin('veil', true), { Under: Layer });
   definePluginEffect('setcast-fx-tint', plugin('tint'), { filter: () => null });
   expect(effects.get('veil')).toMatchObject({ layers: true, Under: Layer });
