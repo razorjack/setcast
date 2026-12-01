@@ -226,6 +226,33 @@ test('a plugin stylesheet is a .css file inside the package without @import or !
       `Plugin "${name}" gives pair-pulse the stylesheet "${css}", ${message}`,
     );
   }
+  const urls: Record<string, [string, string]> = {
+    missingurl: [
+      '.a { background: url(./gone.png); }',
+      'references url(./gone.png), a file that does not exist',
+    ],
+    outsideurl: [
+      '.a { background: url(../../theme.css); }',
+      'references url(../../theme.css) outside the package',
+    ],
+  };
+  for (const [name, [text, message]] of Object.entries(urls)) {
+    await localPackage(join(project, `plugins/${name}`), pair(", css: './pulse.css'"), { name });
+    await writeFiles(join(project, `plugins/${name}`), { 'pulse.css': text });
+    await expect(loadPlugins(project, [`./plugins/${name}`])).rejects.toThrow(message);
+  }
+  await localPackage(join(project, 'plugins/linked'), pair(", css: './node_modules/linked.css'"), {
+    name: 'linked',
+  });
+  await writeFiles(project, { 'elsewhere.css': '.a { color: red; }' });
+  await mkdir(join(project, 'plugins/linked/node_modules'));
+  await symlink(
+    join(project, 'elsewhere.css'),
+    join(project, 'plugins/linked/node_modules/linked.css'),
+  );
+  await expect(loadPlugins(project, ['./plugins/linked'])).rejects.toThrow(
+    'gives pair-pulse the stylesheet "./node_modules/linked.css", which is outside the package',
+  );
   await localPackage(join(project, 'plugins/fine'), pair(", css: './pulse.css'"), {
     name: 'fine',
   });

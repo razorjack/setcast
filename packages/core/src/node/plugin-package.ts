@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { SetcastError, zodIssues } from '../errors.ts';
 import { isPackagePath, type PackageDefinition } from '../plugins.ts';
 import { shareHostPeers } from './host-peers.ts';
-import { loadCss } from './css.ts';
+import { cssAssets, loadCss } from './css.ts';
 
 /** A plugin package as one `plugins:` entry located it, with its checked definition. */
 export interface PluginPackage {
@@ -368,27 +368,67 @@ export async function pluginStylesheet(
   if (plugin.css === undefined) return null;
   const label = `Plugin "${located.name}" gives ${plugin.name} the stylesheet ${JSON.stringify(plugin.css)}`;
   const file = resolve(located.root, plugin.css);
-  const inside = relative(located.root, file);
-  if (!inside || isAbsolute(plugin.css) || inside === '..' || inside.startsWith(`..${sep}`))
+  if (isAbsolute(plugin.css) || !insidePackage(located.root, file))
     throw new SetcastError(
       `${label}, which is outside the package.`,
       'Point css at a file inside the package, relative to its root, such as ./pulse.css.',
     );
   if (extname(file) !== '.css')
     throw new SetcastError(`${label}, which is not a .css file.`, 'Name a .css stylesheet.');
-  const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT' || error.code === 'EISDIR') return null;
-    throw error;
-  });
+  const text = await readPackageFile(file);
   if (text === null)
     throw new SetcastError(
       `${label}, which does not exist (expected a file at ${file}).`,
       'Create the stylesheet or correct the css path.',
     );
+  if (!insidePackage(located.root, await realpath(file)))
+    throw new SetcastError(
+      `${label}, which links to a file outside the package.`,
+      'Ship the stylesheet as a regular file inside the package, outside node_modules.',
+    );
   const forbidden = stylesheetViolation(text);
   if (forbidden)
     throw new SetcastError(`${label}, which contains ${forbidden}.`, forbiddenHints[forbidden]);
+  await requireStylesheetAssets(located.root, file, text, label);
   return file;
+}
+
+/**
+ * Whether `file` lies inside the package directory `root`, outside its `node_modules`: Setcast
+ * hashes everything else in the package, so a change there invalidates stored work.
+ */
+function insidePackage(root: string, file: string): boolean {
+  const inside = relative(root, file);
+  if (!inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+    return false;
+  return !inside.split(sep).includes('node_modules');
+}
+
+async function readPackageFile(file: string): Promise<string | null> {
+  return readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT' || error.code === 'EISDIR' || error.code === 'ENOTDIR') return null;
+    throw error;
+  });
+}
+
+/** Each relative `url()` of the stylesheet names an existing file inside the package. */
+async function requireStylesheetAssets(root: string, file: string, css: string, label: string) {
+  for (const { reference, path } of cssAssets(file, css)) {
+    const real = await realpath(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+      throw error;
+    });
+    if (!real)
+      throw new SetcastError(
+        `${label}, which references url(${reference}), a file that does not exist (expected at ${path}).`,
+        'url() paths are relative to the stylesheet. Add the file to the package or correct the path.',
+      );
+    if (!insidePackage(root, real))
+      throw new SetcastError(
+        `${label}, which references url(${reference}) outside the package (${real}).`,
+        'Keep fonts and images a plugin stylesheet uses inside the package, outside node_modules.',
+      );
+  }
 }
 
 const forbiddenHints: Record<string, string> = {

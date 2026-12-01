@@ -50,6 +50,14 @@ export async function loadCss(file: string, dependencies?: Set<string>): Promise
   });
 }
 
+/** The files a stylesheet's relative `url()` references name, as `loadCss` would inline them. */
+export function cssAssets(file: string, css: string): { reference: string; path: string }[] {
+  return [...localReferences(css)].map((reference) => ({
+    reference,
+    path: resolve(dirname(file), stripQuery(reference)),
+  }));
+}
+
 /** Each distinct `url()` that names a file next to the stylesheet. Commented-out ones don't count. */
 function localReferences(css: string): Set<string> {
   const references = [...css.replace(COMMENT, '').matchAll(URL_RE)].map((match) =>
