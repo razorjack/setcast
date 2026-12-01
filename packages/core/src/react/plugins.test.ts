@@ -79,6 +79,9 @@ test('the drawing map must draw exactly the plugins the definition defines', () 
   expect(() => definePlugins('pair', definition, { ...both, themes: {} }, none)).toThrow(
     'has an unknown key "themes"',
   );
+  expect(() => definePlugins('pair', definition, { ...both, '': {} }, none)).toThrow(
+    'has an unknown key ""',
+  );
   expect(() => definePlugins('pair', definition, { effects: both.effects }, none)).toThrow(
     'Plugin package "pair" defines visualizer "pair-pulse" in /setcast, but /setcast/browser has no visualizers.pair-pulse drawing.',
   );

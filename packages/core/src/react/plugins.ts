@@ -56,7 +56,8 @@ function requireDrawingMaps(packageName: string, drawings: unknown) {
   if (!isObject(drawings))
     throw new Error(`${prefix} is ${kindOf(drawings)}, not an object. ${shape}.`);
   const unknown = Object.keys(drawings).find((key) => key !== 'visualizers' && key !== 'effects');
-  if (unknown) throw new Error(`${prefix} has an unknown key "${unknown}". ${shape}.`);
+  if (unknown !== undefined)
+    throw new Error(`${prefix} has an unknown key "${unknown}". ${shape}.`);
   const { visualizers = {}, effects = {} } = drawings as Record<string, unknown>;
   for (const [kind, map] of Object.entries({ visualizers, effects })) {
     if (!isObject(map))
