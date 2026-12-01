@@ -13,12 +13,12 @@ function Leak({ strength }) {
   return [
     h('div', {
       key: 'main',
-      className: 'leak-glow',
+      className: 'sc-fx-leak-glow',
       style: glowStyle(main, '55% 80%', 'var(--fx-leak-ink, #ff8a3d)', glow),
     }),
     h('div', {
       key: 'corner',
-      className: 'leak-glow',
+      className: 'sc-fx-leak-glow',
       style: glowStyle(corner, '30% 45%', 'var(--fx-leak-ink-2, #ff4f6d)', glow * 0.7),
     }),
   ];
