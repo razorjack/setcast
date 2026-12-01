@@ -1,13 +1,6 @@
-export type ImportedPlay = { at: number; title: string; artist?: string; label?: string };
 import { parseTime } from '../time.ts';
 import { SetcastError } from '../errors.ts';
-
-export interface Importer {
-  name: string;
-  /** Quick sniff: does this text look like this importer's format? */
-  test(text: string): boolean;
-  parse(text: string): ImportedPlay[];
-}
+import type { ImportedPlay, Importer } from './importer.ts';
 
 const LINE = /^\s*(?:\d+[.)]\s+)?\[?(\d+:\d{2}(?::\d{2})?(?:\.\d+)?)\]?\s*[-–—:]?\s*(.+?)\s*$/;
 const TIMESTAMP_LINE = /^\s*(?:\d+[.)]\s+)?\[?\d+:/;
@@ -23,8 +16,9 @@ const ARTIST_TITLE = /^(.+?)\s+[-–—]\s+(.+)$/;
  */
 export const plainImporter: Importer = {
   name: 'plain',
-  test: (text) => text.split('\n').some((line) => LINE.test(line)),
-  parse(text) {
+  description: 'Plain text, one "MM:SS Artist - Title" per line',
+  test: ({ text }) => text.split('\n').some((line) => LINE.test(line)),
+  parse({ text }) {
     const tracks: ImportedPlay[] = [];
     for (const [index, line] of text.split('\n').entries()) {
       const track = parseLine(line);

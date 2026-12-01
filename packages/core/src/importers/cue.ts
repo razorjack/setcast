@@ -1,5 +1,4 @@
-import type { ImportedPlay } from './plain.ts';
-import type { Importer } from './plain.ts';
+import type { ImportedPlay, Importer } from './importer.ts';
 import { SetcastError } from '../errors.ts';
 
 const TRACK = /^\s*TRACK\s+\d+/im;
@@ -19,8 +18,9 @@ const unquote = (value: string) => value.replace(/^"(.*)"$/, '$1');
  */
 export const cueImporter: Importer = {
   name: 'cue',
-  test: (text) => TRACK.test(text) && /^\s*INDEX\s+01\s/im.test(text),
-  parse(text) {
+  description: 'CUE sheet of one recorded mix (.cue)',
+  test: ({ text }) => TRACK.test(text) && /^\s*INDEX\s+01\s/im.test(text),
+  parse({ text }) {
     if ([...text.matchAll(/^\s*FILE\s+.+$/gim)].length > 1) {
       throw new SetcastError(
         'The CUE sheet contains multiple FILE entries with separate timelines',

@@ -2,6 +2,12 @@ import { expect, test } from 'vite-plus/test';
 import { cueImporter } from './cue.ts';
 import { plainImporter } from './plain.ts';
 
+const source = (text: string) => ({
+  path: 'tracks.txt',
+  bytes: new TextEncoder().encode(text),
+  text,
+});
+
 const sheet = `
 PERFORMER "Some DJ"
 TITLE "Sterile Session 01"
@@ -21,9 +27,9 @@ FILE "mix.wav" WAVE
 `;
 
 test('cue sheets: INDEX 01 is the start, frames are 1/75 s, set-level fields are skipped', () => {
-  expect(cueImporter.test(sheet)).toBe(true);
-  expect(plainImporter.test(sheet)).toBe(false);
-  expect(cueImporter.parse(sheet)).toEqual([
+  expect(cueImporter.test(source(sheet))).toBe(true);
+  expect(plainImporter.test(source(sheet))).toBe(false);
+  expect(cueImporter.parse(source(sheet))).toEqual([
     { at: 0, artist: 'Noisia', title: 'Stigma' },
     { at: 225.4, artist: undefined, title: 'ID' },
     { at: 4030, artist: 'Phace', title: 'Thick Lips' },
@@ -31,7 +37,7 @@ test('cue sheets: INDEX 01 is the start, frames are 1/75 s, set-level fields are
 });
 
 test('rejects multi-file timelines instead of treating their local starts as mix times', () => {
-  expect(() => cueImporter.parse(sheet + '\nFILE "second.wav" WAVE\n')).toThrow(
+  expect(() => cueImporter.parse(source(sheet + '\nFILE "second.wav" WAVE\n'))).toThrow(
     'multiple FILE entries',
   );
 });

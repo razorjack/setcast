@@ -92,7 +92,15 @@ export {
 } from './mix/mix-schema.ts';
 export { importers } from './importers/index.ts';
 export { cueImporter } from './importers/cue.ts';
-export { plainImporter, type Importer, type ImportedPlay } from './importers/plain.ts';
+export { plainImporter } from './importers/plain.ts';
+export {
+  importPlays,
+  recognizes,
+  type ImportedPlay,
+  type ImportSource,
+  type Importer,
+  type ListedImporter,
+} from './importers/importer.ts';
 export {
   CURVES,
   ModPatchSchema,

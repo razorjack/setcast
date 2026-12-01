@@ -5,11 +5,14 @@ import {
   formatTime,
   formatTimecode,
   importers,
+  importPlays,
+  recognizes,
   SetcastError,
-  type Importer,
   ProjectConfigSchema,
   compileMix,
   type ImportedPlay,
+  type ImportSource,
+  type ListedImporter,
 } from '@setcast/core';
 import { CONFIG_FILE } from '@setcast/core/node';
 import { parseDocument, stringify } from 'yaml';
@@ -34,12 +37,12 @@ export async function run(argv: string[]): Promise<void> {
   const options = parseOptions(argv);
 
   intro('import');
-  const text = await readTracklist(options.file);
-  const importer = selectImporter(text, options);
-  const tracks = importer.parse(text);
+  const source = await readTracklist(options.file);
+  const listed = selectImporter(source, builtInImporters(), options.format);
+  const tracks = importPlays(listed, source);
   requireTracks(tracks, options.file);
 
-  showTracks(tracks, importer.name);
+  showTracks(tracks, listed.importer.name);
 
   if (!options.write) {
     printDraft(tracks, options.file);
@@ -69,9 +72,10 @@ function parseOptions(argv: string[]): ImportOptions {
   return { file, dir, format: values.format, write: values.write ?? false };
 }
 
-export async function readTracklist(file: string): Promise<string> {
+export async function readTracklist(file: string): Promise<ImportSource> {
   try {
-    return await readFile(file, 'utf8');
+    const bytes = new Uint8Array(await readFile(file));
+    return { path: file, bytes, text: new TextDecoder().decode(bytes) };
   } catch (cause) {
     if (!isEnoent(cause)) throw cause;
     throw new SetcastError(
@@ -82,19 +86,29 @@ export async function readTracklist(file: string): Promise<string> {
   }
 }
 
-/** The importer `--format` names, or the first registered one that recognizes the text. */
-function selectImporter(text: string, { format, file }: ImportOptions): Importer {
-  if (format) return importers.get(format);
+function builtInImporters(): ListedImporter[] {
+  return importers.names().map((name) => ({ importer: importers.get(name), package: null }));
+}
 
-  const recognized = importers
-    .names()
-    .map((name) => importers.get(name))
-    .find((importer) => importer.test(text));
+/** The importer `--format` names, or the first candidate that recognizes the file. */
+function selectImporter(
+  source: ImportSource,
+  candidates: ListedImporter[],
+  format: string | undefined,
+): ListedImporter {
+  const names = candidates.map((listed) => listed.importer.name).join(', ');
+  if (format) {
+    const named = candidates.find((listed) => listed.importer.name === format);
+    if (named) return named;
+    throw new SetcastError(`Unknown importer "${format}" in --format.`, `Importers: ${names}.`);
+  }
+
+  const recognized = candidates.find((listed) => recognizes(listed, source));
   if (recognized) return recognized;
 
   throw new SetcastError(
-    `No importer recognizes ${file}`,
-    `Lines should start with a timecode, e.g. "03:45 Artist - Title". Importers: ${importers.names().join(', ')}.`,
+    `No importer recognizes ${source.path}`,
+    `Lines should start with a timecode, e.g. "03:45 Artist - Title". Importers: ${names}.`,
   );
 }
 
