@@ -36,6 +36,7 @@ export async function readPluginPackage(
   const located = isPackagePath(entry)
     ? await localPackage(root, entry)
     : await installedPackage(root, entry);
+  await requireModuleFile(located, located.schema, './setcast');
   const digest = await packageDigest(located.root, dependencies);
   const cached = loaded.get(located.schema);
   if (cached && cached.digest !== digest) throw pluginChanged(located.name);
@@ -45,6 +46,7 @@ export async function readPluginPackage(
   const plugins = [...(definition.visualizers ?? []), ...(definition.effects ?? [])];
   for (const plugin of plugins) await pluginStylesheet(located, plugin);
   const browser = plugins.length ? located.resolve(`${located.name}/setcast/browser`) : null;
+  if (browser) await requireModuleFile(located, browser, './setcast/browser');
   return { ...located, entry, digest, definition, browser };
 }
 
@@ -52,8 +54,30 @@ interface LocatedPackage {
   name: string;
   version: string;
   root: string;
+  /** Whether package.json sets "type": "module", which makes .js files ES modules. */
+  module: boolean;
   schema: string;
   resolve: (specifier: string) => string;
+}
+
+/**
+ * An entry file must be a plain JavaScript ES module inside the package. Without "exports", Node's
+ * self-reference falls through to node_modules, where another package of the same name can answer.
+ */
+async function requireModuleFile(located: LocatedPackage, file: string, subpath: string) {
+  const real = await realpath(file);
+  const inside = relative(located.root, real);
+  if (!inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+    throw new SetcastError(
+      `Plugin "${located.name}" resolves ${subpath} to ${real}, which is outside the package (${located.root}).`,
+      `Add "exports": { "./setcast": "./schema.js", "./setcast/browser": "./browser.js" } to its package.json, pointing each at a file inside the package.`,
+    );
+  const extension = extname(real);
+  if (extension === '.mjs' || (extension === '.js' && located.module)) return;
+  throw new SetcastError(
+    `Plugin "${located.name}" resolves ${subpath} to ${real}, which is not a JavaScript ES module.`,
+    'Point the export at a .mjs file, or at a .js file with "type": "module" in package.json. Setcast loads plain ES modules only, not TypeScript or CommonJS.',
+  );
 }
 
 async function installedPackage(root: string, name: string): Promise<LocatedPackage> {
@@ -71,7 +95,14 @@ async function installedPackage(root: string, name: string): Promise<LocatedPack
     );
   const schema = resolveExport(`${name}/setcast`);
   const manifest = await installedManifest(schema, name);
-  return { name, version: manifest.version, root: manifest.root, schema, resolve: resolveExport };
+  return {
+    name,
+    version: manifest.version,
+    root: manifest.root,
+    module: manifest.module,
+    schema,
+    resolve: resolveExport,
+  };
 }
 
 async function installedManifest(entry: string, name: string) {
@@ -79,7 +110,7 @@ async function installedManifest(entry: string, name: string) {
   while (dirname(root) !== root) {
     const manifest = await readManifest(root);
     if (manifest?.name === name && typeof manifest.version === 'string')
-      return { root, version: manifest.version };
+      return { root, version: manifest.version, module: manifest.type === 'module' };
     root = dirname(root);
   }
   throw new SetcastError(
@@ -121,6 +152,7 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
     name,
     version,
     root: directory,
+    module: manifest.type === 'module',
     schema: resolveExport(`${name}/setcast`),
     resolve: resolveExport,
   };

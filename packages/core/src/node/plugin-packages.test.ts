@@ -138,6 +138,37 @@ test('a path entry must name a package directory that does not contain the proje
   );
 });
 
+test('a local package without exports never loads another package of its name', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'node_modules/pair'), pair(), { version: '1.0.0' });
+  await localPackage(join(project, 'plugins/pair'), pair(), { exports: undefined });
+  await expect(loadPlugins(project, ['./plugins/pair'])).rejects.toMatchObject({
+    message: expect.stringMatching(
+      /^Plugin "pair" resolves \.\/setcast to .*node_modules.*outside the package/,
+    ),
+    hint: expect.stringContaining('"exports"'),
+  });
+});
+
+test('entry files are plain JavaScript ES modules', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'), pair(), { type: 'commonjs' });
+  await expect(loadPlugins(project, ['./plugins/pair'])).rejects.toMatchObject({
+    message: expect.stringMatching(
+      /resolves \.\/setcast to .*schema\.js, which is not a JavaScript ES module\.$/,
+    ),
+    hint: expect.stringContaining('.mjs'),
+  });
+  await localPackage(join(project, 'plugins/ts'), pair(), {
+    name: 'ts',
+    exports: { './setcast': './schema.ts', './setcast/browser': './browser.js' },
+  });
+  await writeFile(join(project, 'plugins/ts/schema.ts'), pair());
+  await expect(loadPlugins(project, ['./plugins/ts'])).rejects.toThrow(
+    'which is not a JavaScript ES module.',
+  );
+});
+
 test('two entries of one list may not name the same package', async () => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));
