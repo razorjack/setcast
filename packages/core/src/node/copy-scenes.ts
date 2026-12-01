@@ -31,7 +31,7 @@ export async function copySceneDirectory(
   await cp(source, target, {
     recursive: true,
     filter: async (path) => {
-      if (basename(path) === 'node_modules' || packages.includes(resolve(path))) return false;
+      if (basename(path) === 'node_modules' || (await listedPackage(path, packages))) return false;
       const info = await lstat(path);
       if (!info.isFile() && !info.isDirectory())
         throw new SetcastError(
@@ -41,6 +41,16 @@ export async function copySceneDirectory(
       return true;
     },
   });
+}
+
+/** Whether `path`, or the directory a link at `path` names, is one of the `packages`. */
+async function listedPackage(path: string, packages: readonly string[]): Promise<boolean> {
+  if (!packages.length) return false;
+  const real = await realpath(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  return real !== null && packages.includes(real);
 }
 
 function outside(path: string) {

@@ -386,6 +386,26 @@ test('a copied scene leaves out its local packages and node_modules', async () =
   expect(scene.plugins).toEqual(['../../../scenes/a/local-plugin']);
 });
 
+test('a copied scene leaves out a link to its local package', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'shared/pair'));
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml': 'theme: ./theme.css\nplugins: [./plugins/pair]\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  await mkdir(join(project, 'scenes/a/plugins'));
+  await symlink('../../../shared/pair', join(project, 'scenes/a/plugins/pair'));
+  const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
+  const saved = await saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
+  const copy = join(project, saved.directory, 'scenes/0');
+  expect(existsSync(join(copy, 'plugins/pair'))).toBe(false);
+  const scene = parse(await readFile(join(copy, 'live.yaml'), 'utf8'));
+  expect(scene.plugins).toEqual(['../../../scenes/a/plugins/pair']);
+});
+
 test('a scene copied into a saved scene keeps naming its package directory', async () => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));
