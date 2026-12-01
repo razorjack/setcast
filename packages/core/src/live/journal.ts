@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { zodIssues } from '../errors.ts';
 import { AnnouncementSchema, endAnnouncement, type Announcement } from '../branding.ts';
 import { PerformanceRampSchema, rampAt, type PerformanceEvent } from './performance.ts';
+import {
+  CUE_KINDS,
+  CueDataSchema,
+  cueKindSchema,
+  withoutTiedSections,
+  type CueData,
+} from './cues.ts';
 
 const sampleError =
   'Journal sample must be a nonnegative safe integer. Keep the original capture sample positions.';
@@ -51,16 +58,24 @@ export const SessionEventSchema = z.discriminatedUnion(
       },
       entryError,
     ),
-    z.strictObject(
-      {
-        type: eventType('cue'),
-        sample,
-        kind: z.enum(['drop', 'breakdown', 'buildup', 'rewind', 'section_end'], {
-          error: 'Journal cue kind must be drop, breakdown, buildup, rewind or section_end.',
-        }),
-      },
-      entryError,
-    ),
+    z
+      .strictObject(
+        {
+          type: eventType('cue'),
+          sample,
+          kind: cueKindSchema('Journal cue kind'),
+          data: CueDataSchema.optional(),
+        },
+        entryError,
+      )
+      .refine(
+        (cue) => cue.data === undefined || !(CUE_KINDS as readonly string[]).includes(cue.kind),
+        {
+          path: ['data'],
+          error: (issue) =>
+            `A ${(issue.input as { kind: string }).kind} cue carries no data; only namespaced kinds such as vj:strobe do. Remove data from this line.`,
+        },
+      ),
     z.strictObject({ type: eventType('scene'), sample, preset: text }, entryError),
     z.strictObject(
       {
@@ -136,7 +151,7 @@ export function replayEvents(
   if (!Number.isFinite(offset) || !Number.isFinite(duration) || duration <= 0)
     throw new Error('Replay needs a finite offset and positive recorded duration.');
   const plays: { at: number; title: string; artist?: string }[] = [];
-  const annotations: { at: number; kind: string }[] = [];
+  const annotations: { at: number; kind: string; data?: CueData }[] = [];
   const scenes: { at: number; preset: string }[] = [];
   const automation: PerformanceEvent[] = [];
   let announcements: Announcement[] = [];
@@ -157,12 +172,24 @@ export function replayEvents(
         replayPerformance({ at, from: event.from, to: event.to, duration: event.duration }),
       );
     }
-    if (event.type === 'cue' && at >= 0) annotations.push({ at, kind: event.kind });
+    if (event.type === 'cue' && at >= 0) annotations.push(replayCue(at, event.kind, event.data));
     if (event.type === 'announcement')
       announcements.push({ at, text: event.text, seconds: event.seconds });
     if (event.type === 'announcement_end') announcements = endAnnouncement(announcements, at);
   }
-  return { plays, annotations, scenes, automation, announcements: clipStart(announcements) };
+  return {
+    plays,
+    annotations: withoutTiedSections(annotations),
+    scenes,
+    automation,
+    announcements: clipStart(announcements),
+  };
+}
+
+/** A namespaced annotation requires `data`, so a cue without any replays with `data: null`. */
+function replayCue(at: number, kind: string, data: CueData | undefined) {
+  if ((CUE_KINDS as readonly string[]).includes(kind)) return { at, kind };
+  return { at, kind, data: data ?? null };
 }
 
 /** An announcement made before the master starts keeps only the part inside it. */

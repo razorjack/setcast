@@ -141,6 +141,67 @@ test('a journal with controls replays to the --mod-* values of the live output',
   }
 });
 
+test('journal cues replay to the section and since: values of the live stage', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'setcast-replay-'));
+  try {
+    await fixture(root);
+    await writeFile(
+      join(root, 'live.yaml'),
+      `theme: ./own.css\noutput: {width: 640, height: 360, fps: 30}\nmodulation:
+  - {source: since:vj:strobe, target: strobe, window: 0.5}
+  - {source: since:drop, target: flash, window: 2}
+  - {source: in:breakdown, target: calm, window: 0.2}\n`,
+    );
+    const { project: live } = await loadLiveProject(root);
+    const saved = await saveScene(root, live, { theme: 'own', art: 'none', title: 'Cues' });
+    const cues = [
+      { type: 'cue', sample: 4800, kind: 'drop' },
+      { type: 'cue', sample: 19200, kind: 'vj:strobe' },
+      { type: 'cue', sample: 28800, kind: 'drop' },
+      { type: 'cue', sample: 28800, kind: 'breakdown' },
+    ] as const;
+    await convert(root, [
+      { type: 'scene', sample: 0, preset: saved.directory },
+      ...cues,
+      { type: 'end', sample: 48000 },
+    ]);
+    const directory = (await readdir(root)).find((name) => name.startsWith('replay-'))!;
+    const replayRoot = parse(await readFile(join(root, directory, 'setcast.yaml'), 'utf8'));
+    expect(replayRoot.annotations.map((entry: { kind: string }) => entry.kind)).toEqual([
+      'drop',
+      'vj:strobe',
+      'breakdown',
+    ]);
+    expect(replayRoot.annotations[1].data).toBeNull();
+    const { project } = await loadProject(join(root, directory), {
+      probeDuration: async () => 1.272,
+    });
+    const timeline = new Timeline(project.mix);
+    // Journal sample 0 is capture sample 24000, which the master holds at -0.1 s.
+    const origin = 24000 / 48000;
+    const liveCues = cues.map((entry) => ({ at: origin + entry.sample / 48000, kind: entry.kind }));
+    const sections = new Set<string | undefined>();
+    for (let frame = 0; frame < 27; frame++) {
+      const replayed = resolveFrame({ project, timeline, frame, analyzer: silentAnalyzer });
+      sections.add(replayed.mix.mixSection?.kind);
+      const shown = resolveLiveFrame({
+        project: live,
+        analyzer: silentAnalyzer,
+        frame: Math.round((frame / 30 + 0.1 + origin) * 30),
+        cues: liveCues,
+      });
+      expect(replayed.mix.mixSection?.kind).toBe(shown.mix.mixSection?.kind);
+      for (const target of ['strobe', 'flash', 'calm'])
+        expect(replayed.modulation[target]).toBeCloseTo(shown.modulation[target]!, 5);
+    }
+    expect([...sections]).toEqual(['drop', 'breakdown']);
+    const strobe = resolveFrame({ project, timeline, frame: 10, analyzer: silentAnalyzer });
+    expect(strobe.modulation.strobe).toBeCloseTo(1 - 1 / 30 / 0.5);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('replay rejects root scene copies and removes the partial project', async () => {
   const root = await mkdtemp(join(tmpdir(), 'setcast-replay-'));
   try {

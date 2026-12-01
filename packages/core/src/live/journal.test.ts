@@ -78,3 +78,61 @@ test('announcements replay on the master, end early and keep their part inside i
     readSession(encode({ type: 'announcement', sample: 0, text: '', seconds: 5 })),
   ).toThrow('line 2');
 });
+
+test('journal cues accept the built-in kinds and namespaced kinds with optional JSON data', () => {
+  const encode = (...events: unknown[]) =>
+    [header, ...events].map((entry) => JSON.stringify(entry)).join('\n');
+  const { events } = readSession(
+    encode(
+      { type: 'cue', sample: 0, kind: 'section_end' },
+      { type: 'cue', sample: 1, kind: 'vj:strobe' },
+      { type: 'cue', sample: 2, kind: 'vj:tint', data: { hue: 0.4 } },
+    ),
+  );
+  expect(events.map((event) => event.type === 'cue' && event.kind)).toEqual([
+    'section_end',
+    'vj:strobe',
+    'vj:tint',
+  ]);
+  const problem = (event: object) => {
+    try {
+      readSession(encode(event));
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return 'parsed';
+  };
+  expect(problem({ type: 'cue', sample: 0, kind: 'drop', data: 1 })).toBe(
+    'Invalid journal line 2: data: A drop cue carries no data; only namespaced kinds such as vj:strobe do. Remove data from this line. Restore a complete journal line before replaying.',
+  );
+  expect(problem({ type: 'cue', sample: 0, kind: 'strobe' })).toMatch(
+    /^Invalid journal line 2: kind: Cue kind "strobe" is not built in\./,
+  );
+  expect(problem({ type: 'cue', sample: 0, kind: 3 })).toMatch(
+    /kind: Journal cue kind must be text, such as drop or vj:strobe; received 3\./,
+  );
+  expect(problem({ type: 'cue', sample: 0, kind: 'vj:big', data: 'x'.repeat(1100) })).toMatch(
+    /data: Cue data must be JSON of at most 1024 bytes/,
+  );
+});
+
+test('replay keeps namespaced data, gives cues without data null and discards tied sections', () => {
+  const replay = replayEvents(
+    header,
+    [
+      { type: 'cue', sample: 0, kind: 'drop' },
+      { type: 'cue', sample: 48000, kind: 'vj:strobe' },
+      { type: 'cue', sample: 48000, kind: 'vj:tint', data: { hue: 0.4 } },
+      { type: 'cue', sample: 96000, kind: 'drop' },
+      { type: 'cue', sample: 96000, kind: 'breakdown' },
+    ],
+    0,
+    5,
+  );
+  expect(replay.annotations).toEqual([
+    { at: 0, kind: 'drop' },
+    { at: 1, kind: 'vj:strobe', data: null },
+    { at: 1, kind: 'vj:tint', data: { hue: 0.4 } },
+    { at: 2, kind: 'breakdown' },
+  ]);
+});
