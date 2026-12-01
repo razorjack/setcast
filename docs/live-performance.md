@@ -48,7 +48,8 @@ modulation:
 
 The operator panel shows a slider under **Intensity** and **Brightness** for each control that a
 route of the scene on output reads, labelled with its number and the targets it drives, for
-example **Control 1 · glow**. The slider shows the control's level from 0 to 100%. When no route
+example **Control 1 · glow**. A live scene has no panels or sections, so a `scope: play` route or
+a route with `when:` never reads its control live and gets no slider. The slider shows the control's level from 0 to 100%. When no route
 reads a control, the panel shows one line saying how to add one. A slider follows the same path as
 the faders: updates are coalesced to ten per second, ramp over 150 ms and enter the journal.
 

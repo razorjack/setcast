@@ -526,13 +526,15 @@ describe('control sources', () => {
     expect(modulationAt(routes, 'knob', context)).toBe(1.5);
   });
 
-  test('controlTargets lists the controls effective routes read, with their targets', () => {
+  test('controlTargets lists the controls effective live routes read, with their targets', () => {
     const routes = [
       route({ source: 'control:3', target: 'glow' }),
       route({ source: 'control:1', target: 'fx-grain' }),
       route({ source: 'control:1', target: 'zoom' }),
       route({ source: 'control:1', target: 'zoom', scope: 'play' }),
       route({ source: 'control:2', target: 'glow' }),
+      route({ source: 'control:4', target: 'panel', scope: 'play' }),
+      route({ source: 'control:5', target: 'drop', when: 'drop' }),
     ];
     expect(controlTargets(routes)).toEqual([
       { control: 1, targets: ['fx-grain', 'zoom'] },

@@ -116,8 +116,10 @@ export const isAudioSource = (source: ParsedSource): boolean =>
   source.kind === 'feature' || source.kind === 'band';
 
 /**
- * The controls that `routes` read, control 1 first, each with the targets it drives. A route that
- * a later route with the same scope and target overrides is never evaluated, so it is left out.
+ * The controls that a live scene's `routes` read, control 1 first, each with the targets it
+ * drives. A route that a later route with the same scope and target overrides is never evaluated,
+ * and a live scene has no panels or sections, so `scope: play` routes and routes with `when:`
+ * never read a control there; all three are left out.
  */
 export function controlTargets(
   routes: readonly ModRoute[],
@@ -126,7 +128,7 @@ export function controlTargets(
   const targets = new Map<number, Set<string>>();
   for (const route of effective.values()) {
     const source = parseSource(route.source);
-    if (source.kind !== 'control') continue;
+    if (source.kind !== 'control' || route.scope === 'play' || route.when) continue;
     targets.set(source.control, (targets.get(source.control) ?? new Set()).add(route.target));
   }
   return [...targets]
