@@ -162,6 +162,9 @@ test('a scene saved from a variant starts from it and loads without a configurat
     { configFile: 'portrait.yaml' },
   );
   expect(saved.config).toBe('setcast.yaml');
+  await expect(
+    saveScene(root, portrait, { theme: 'own', art: 'none' }, 'journal' as never),
+  ).rejects.toThrow('Pass { kind: "journal" } instead.');
   const written = await readFile(join(root, saved.directory, 'setcast.yaml'), 'utf8');
   expect(written).toContain('title: Portrait');
 

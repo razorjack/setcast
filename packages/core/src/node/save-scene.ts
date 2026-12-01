@@ -16,7 +16,7 @@ import { SceneSelectionSchema, type SceneSelection } from '../live/scene-selecti
 import { sceneAppearance, type SceneAppearance, type SceneProject } from '../project.ts';
 import { PANEL_DEFAULTS } from '../config.ts';
 import { TRACKLIST_DEFAULTS } from '../mix/tracklist.ts';
-import { SetcastError } from '../errors.ts';
+import { SetcastError, describeValue } from '../errors.ts';
 import { missingConfig, parseConfigYaml, readConfigText } from './project.ts';
 import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 
@@ -37,8 +37,9 @@ export async function saveScene(
   root: string,
   project: SceneProject,
   selection: SceneSelection,
-  { kind = 'scene', configFile = CONFIG_FILE }: SaveSceneOptions = {},
+  options: SaveSceneOptions = {},
 ) {
+  const { kind = 'scene', configFile = CONFIG_FILE } = requireSaveOptions(options);
   root = await realpath(root);
   SceneSelectionSchema.parse(selection);
   const configName = project.mix ? CONFIG_FILE : 'live.yaml';
@@ -58,6 +59,14 @@ export async function saveScene(
     await rm(output, { recursive: true, force: true });
     throw error;
   }
+}
+
+/** The fourth argument was the kind until it became an options object; a string now fails loudly. */
+function requireSaveOptions(options: unknown): SaveSceneOptions {
+  if (typeof options === 'object' && options !== null) return options;
+  throw new TypeError(
+    `saveScene() takes { kind, configFile } as its fourth argument; received ${describeValue(options)}. Pass { kind: ${describeValue(options)} } instead.`,
+  );
 }
 
 /** An installed package and its exact version. */
