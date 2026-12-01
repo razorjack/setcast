@@ -10,15 +10,19 @@ export const CONFIG_FILE = 'setcast.yaml';
  */
 export function requireConfigName(name: string, label = 'configFile'): string {
   const example = 'portrait.yaml';
-  const fileName = name.split(/[\\/]/).findLast(Boolean) ?? example;
+  const fileName =
+    name
+      .replace(/^[a-zA-Z]:/, '')
+      .split(/[\\/]/)
+      .findLast(Boolean) ?? example;
   if (!name.trim())
     throw new SetcastError(
       `${label} is empty.`,
       `Pass the name of a YAML file in the project directory, e.g. ${label} ${example}.`,
     );
-  if (/^(?:[a-zA-Z]:)?[\\/]/.test(name))
+  if (/^(?:[a-zA-Z]:|[\\/])/.test(name))
     throw new SetcastError(
-      `${label} "${name}" is an absolute path, but a configuration is named by its file name in the project directory.`,
+      `${label} "${name}" is an absolute or drive-qualified path, but a configuration is named by its file name in the project directory.`,
       `Pass ${label} ${fileName} with the file in the project directory, because its paths are relative to that directory.`,
     );
   if (/[\\/]/.test(name))

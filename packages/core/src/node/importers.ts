@@ -1,11 +1,10 @@
-import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { ConfigError, zodIssues } from '../errors.ts';
 import { importers } from '../importers/index.ts';
 import type { ListedImporter } from '../importers/importer.ts';
 import { PluginsSchema } from '../plugins.ts';
 import { loadPlugins } from './plugins.ts';
-import { missingConfig, parseConfigYaml } from './project.ts';
+import { missingConfig, parseConfigYaml, readConfigText } from './project.ts';
 import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 
 /**
@@ -31,11 +30,8 @@ export async function loadImporters(
 
 async function listedPackages(root: string, named: string | null): Promise<string[]> {
   const file = named ?? CONFIG_FILE;
-  const text = await readFile(join(root, file), 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') throw error;
-    if (named) throw missingConfig(root, named, error);
-    return null;
-  });
+  const text = await readConfigText(root, file);
+  if (text === null && named) throw missingConfig(root, named);
   if (text === null) return [];
   const config = parseConfigYaml(text, file) as { plugins?: unknown } | null;
   const parsed = PluginsSchema.optional().safeParse(config?.plugins);

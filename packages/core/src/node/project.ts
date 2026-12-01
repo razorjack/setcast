@@ -628,7 +628,7 @@ export async function readConfig(root: string, configFile = CONFIG_FILE): Promis
 
 async function readProjectConfig(root: string, source: ConfigSource) {
   const raw = source.file
-    ? parseConfigYaml(await readConfigFile(root, source.file), source.file)
+    ? parseConfigYaml(await requireConfigText(root, source.file), source.file)
     : source.config;
 
   const parsed = ProjectConfigSchema.safeParse(raw ?? {});
@@ -636,27 +636,40 @@ async function readProjectConfig(root: string, source: ConfigSource) {
   return { config: parsed.data, input: raw as ProjectConfigInput };
 }
 
-async function readConfigFile(root: string, name: string): Promise<string> {
+async function requireConfigText(root: string, name: string): Promise<string> {
+  const text = await readConfigText(root, name);
+  if (text === null) throw missingConfig(root, name);
+  return text;
+}
+
+/**
+ * The text of the configuration file `name` in `root`, or null when there is none. Every reader of
+ * a configuration file goes through this, so a directory of that name is reported the same way.
+ */
+export async function readConfigText(root: string, name: string): Promise<string | null> {
   try {
     return await readFile(join(root, name), 'utf8');
   } catch (cause) {
-    if (!isEnoent(cause)) throw cause;
-    throw missingConfig(root, name, cause);
+    if (isEnoent(cause)) return null;
+    if ((cause as NodeJS.ErrnoException).code !== 'EISDIR') throw cause;
+    throw new SetcastError(
+      `${name} in ${root} is a directory, not a configuration file.`,
+      `Name a YAML file in the project directory, or rename the ${name} directory.`,
+      { cause },
+    );
   }
 }
 
 /** The default file is missing in a directory that is not a project yet; a named one is a typo. */
-export function missingConfig(root: string, name: string, cause?: unknown): SetcastError {
+export function missingConfig(root: string, name: string): SetcastError {
   if (name === CONFIG_FILE)
     return new SetcastError(
       `No ${CONFIG_FILE} found in ${root}`,
       'Run `setcast init` here to scaffold a project, or cd into a project directory.',
-      { cause },
     );
   return new SetcastError(
     `No ${name} found in ${root}`,
     `A configuration is read from the project directory. Check the name, or create ${name} there (a copy of setcast.yaml is a good start).`,
-    { cause },
   );
 }
 

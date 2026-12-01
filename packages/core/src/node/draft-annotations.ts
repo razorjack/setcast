@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isSeq, parseDocument, type Document } from 'yaml';
 import type { DraftAnnotation } from '../audio/analysis.ts';
@@ -6,7 +6,7 @@ import { ProjectConfigSchema, type ProjectConfig } from '../config.ts';
 import { ConfigError, zodIssues } from '../errors.ts';
 import { compileMix } from '../mix/mix.ts';
 import { formatTimecode, toSeconds } from '../time.ts';
-import { missingConfig, parseConfigYaml, reportedAgainst } from './project.ts';
+import { missingConfig, parseConfigYaml, readConfigText, reportedAgainst } from './project.ts';
 import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 
 /** A drafted annotation this close to one of the same kind already written is the same one. */
@@ -83,7 +83,7 @@ export async function mergeDraftAnnotations(
 ): Promise<{ file: string; changes: DraftChanges }> {
   const name = requireConfigName(configFile);
   const file = join(resolve(projectDir), name);
-  const document = parseDocument(await readConfigText(projectDir, name));
+  const document = parseDocument(await readWritableConfig(projectDir, name));
   const changes = draftChanges(parsedConfig(document, name), draft);
   if (changes.annotations.length === 0 && !changes.bpm) return { file, changes };
 
@@ -102,16 +102,12 @@ export async function mergeDraftAnnotations(
   return { file, changes };
 }
 
-async function readConfigText(projectDir: string, name: string): Promise<string> {
+async function readWritableConfig(projectDir: string, name: string): Promise<string> {
   const root = resolve(projectDir);
-  try {
-    const text = await readFile(join(root, name), 'utf8');
-    parseConfigYaml(text, name);
-    return text;
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause;
-    throw missingConfig(root, name, cause);
-  }
+  const text = await readConfigText(root, name);
+  if (text === null) throw missingConfig(root, name);
+  parseConfigYaml(text, name);
+  return text;
 }
 
 function parsedConfig(document: Document, name: string): ProjectConfig {

@@ -35,7 +35,7 @@ test('a configuration name is a YAML file in the project directory; each other v
     ['', '--config is empty.', 'e.g. --config portrait.yaml'],
     [
       '/sets/portrait.yaml',
-      '--config "/sets/portrait.yaml" is an absolute path',
+      '--config "/sets/portrait.yaml" is an absolute or drive-qualified path',
       'Pass --config portrait.yaml with the file in the project directory',
     ],
     [
@@ -44,6 +44,7 @@ test('a configuration name is a YAML file in the project directory; each other v
       'pass --config portrait.yaml, or select the directory that holds it as the project',
     ],
     ['portrait.json', '--config "portrait.json" is not a YAML file name.', 'Name a .yaml or .yml'],
+    ['C:portrait.yaml', 'is an absolute or drive-qualified path', 'Pass --config portrait.yaml'],
     ['live.yaml', '--config live.yaml names the live configuration', 'setcast validate --live'],
   ];
   for (const [name, message, hint] of cases) {
@@ -84,6 +85,16 @@ test('configFile loads the variant and names it in issues and hints', async () =
       message: `No typo.yaml found in ${root}`,
       hint: expect.stringContaining('Check the name, or create typo.yaml there'),
     }),
+  );
+  await mkdir(join(root, 'folder.yaml'));
+  await expect(loadProject(root, { probeDuration, configFile: 'folder.yaml' })).rejects.toThrow(
+    expect.objectContaining({
+      message: `folder.yaml in ${root} is a directory, not a configuration file.`,
+      hint: expect.stringContaining('rename the folder.yaml directory'),
+    }),
+  );
+  await expect(loadImporters(root, { configFile: 'folder.yaml' })).rejects.toThrow(
+    'is a directory, not a configuration file',
   );
 });
 

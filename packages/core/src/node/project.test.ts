@@ -342,12 +342,13 @@ effects: [{ name: grain }]
     });
   });
 
-  test('a config read error other than ENOENT keeps its filesystem diagnosis', async () => {
+  test('a directory named setcast.yaml is reported with the filesystem error as cause', async () => {
     const root = join(dir, 'config-is-directory');
     await mkdir(join(root, 'setcast.yaml'), { recursive: true });
 
     await expect(loadProject(root, { probeDuration: async () => 600 })).rejects.toMatchObject({
-      code: 'EISDIR',
+      message: `setcast.yaml in ${root} is a directory, not a configuration file.`,
+      cause: { code: 'EISDIR' },
     });
   });
 

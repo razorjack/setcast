@@ -9,7 +9,7 @@ import { isPackagePath, pluginAssets } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory, sceneMedia } from './copy-scenes.ts';
 import { readPluginPackage } from './plugin-package.ts';
 import { constants } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { stringify } from 'yaml';
 import { SceneSelectionSchema, type SceneSelection } from '../live/scene-selection.ts';
@@ -17,7 +17,7 @@ import { sceneAppearance, type SceneAppearance, type SceneProject } from '../pro
 import { PANEL_DEFAULTS } from '../config.ts';
 import { TRACKLIST_DEFAULTS } from '../mix/tracklist.ts';
 import { SetcastError } from '../errors.ts';
-import { missingConfig, parseConfigYaml } from './project.ts';
+import { missingConfig, parseConfigYaml, readConfigText } from './project.ts';
 import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 
 type YamlConfig = Record<string, unknown>;
@@ -120,13 +120,10 @@ async function sceneInstalls(source: string, written: readonly string[]): Promis
 }
 
 async function sourceConfig(root: string, name: string): Promise<YamlConfig> {
-  try {
-    return (parseConfigYaml(await readFile(join(root, name), 'utf8'), name) ?? {}) as YamlConfig;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    if (name === 'live.yaml') return {};
-    throw missingConfig(root, name, error);
-  }
+  const text = await readConfigText(root, name);
+  if (text === null && name === 'live.yaml') return {};
+  if (text === null) throw missingConfig(root, name);
+  return (parseConfigYaml(text, name) ?? {}) as YamlConfig;
 }
 
 /** Live setup and keys a saved scene must not carry over from the project it was saved from. */
