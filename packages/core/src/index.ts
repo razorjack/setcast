@@ -137,7 +137,7 @@ export {
   type SceneAppearance,
   type SceneProject,
 } from './project.ts';
-export type { Theme } from './theme.ts';
+export { extendTheme, type Theme } from './theme.ts';
 export { Registry } from './registry.ts';
 export {
   SECONDS_CAP,

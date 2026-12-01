@@ -3,6 +3,7 @@ export { WholeSetReader } from './whole-set-reader.ts';
 export { loadCss } from './css.ts';
 export {
   CONFIG_FILE,
+  composeCss,
   loadProject,
   readConfig,
   type LoadOptions,

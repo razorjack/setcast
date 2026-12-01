@@ -32,6 +32,7 @@ import {
 } from '../effects.ts';
 import type { Registry } from '../registry.ts';
 import { loadCss } from './css.ts';
+import { themeStylesheet } from './themes.ts';
 import { readImageSize } from './image-size.ts';
 import { loadScenes } from './scenes.ts';
 import { toSeconds } from '../time.ts';
@@ -386,7 +387,10 @@ function backgroundPaths(config: ProjectConfig): Map<string, string> {
   return paths;
 }
 
-/** Base CSS, then the theme with its fonts inlined, then the user's overrides, in that order. */
+/**
+ * Base CSS, then the theme with its fonts inlined (a derived theme's starting with its parent's,
+ * retargeted), then the user's overrides, in that order.
+ */
 export async function composeCss(
   theme: Theme,
   userCssFile: string | null,
@@ -394,7 +398,7 @@ export async function composeCss(
 ): Promise<string> {
   dependencies?.add(BASE_CSS);
   const base = await readFile(BASE_CSS, 'utf8');
-  const themeCss = await loadCss(theme.cssFile, dependencies);
+  const themeCss = await themeStylesheet(theme, dependencies);
   const userCss = userCssFile ? await loadCss(userCssFile, dependencies) : '';
   return [base, themeCss, userCss].join('\n');
 }
@@ -532,7 +536,8 @@ function resolveProjectTracklist(
   written: TracklistInput | undefined,
   theme: Theme,
 ): TracklistCounts | null {
-  const parsed = TracklistCountsSchema.optional().safeParse(theme.tracklist);
+  const counts = theme.tracklist === false ? undefined : theme.tracklist;
+  const parsed = TracklistCountsSchema.optional().safeParse(counts);
   if (parsed.success) return resolveTracklist(written, parsed.data);
   const issue = zodIssues(parsed.error)[0]!;
   throw new SetcastError(
