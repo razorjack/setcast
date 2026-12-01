@@ -528,6 +528,40 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed overlays
+
+Phase 6 of the [extensibility design](extensibility-design.md), commits `f1eb79c` through
+`5ff3fc6`. An overlay is a visualizer plugin that draws information instead of audio; it has no
+kind, registry or schema key of its own. Any element inside the stage with `data-sc-measure`
+receives `--bg-luma-behind` and `--bg-detail-behind` like the built-in measured elements while the
+stage shows measured image art, and neither with no art, video art, transparent output or a box
+outside the frame (such an element gets `initial`, so it does not inherit a measured ancestor's
+values). Each pass also clears the previous pass's elements, and a `MutationObserver` on the stage
+measures again when a component changes the stage's DOM after its own state changes, such as when
+a readiness hold resolves; every pass drops the pending records, so its own writes trigger nothing.
+[`examples/setcast-viz-lower-third`](../examples/setcast-viz-lower-third) is a local package that
+shows the first focused play's label and an `extensions` catalog number, and a countdown to the
+next mix drop, with measured legibility plates. `describeValue` is exported from `@setcast/core`,
+and the shared number settings now report `.nan` and `.inf` as written. Docs: the
+[overlays](visualizer-plugins.md#overlays) section with a tutorial, the
+[renderer contract](theme-plugin-contract.md), [plugin packages](plugins.md), the
+[mix model](dj-mix-model.md) and the [effect helpers](effect-plugins.md#public-helpers).
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `5ff3fc6`: `vp run ready` (851 tests and the smoke
+render), `vp run export-acceptance` for Remotion (`--gl swangle`) and the browser adapter,
+`vp run package-smoke` with and without `--browser` (the example rendered without
+`node_modules` in both exporters over white and grey art), and the measure, projection,
+plugin-styles and GPU benches. `bench/measure.ts` (now in CI) renders bright art, no art, video
+art and dark art from per-play backgrounds in shuffled order on one page, a fresh page and a
+transparent page; reverting each stage fix alone makes it fail. A 330-frame 1080p slice with the
+overlay rendered identical decoded frames with four capture workers and with `--concurrency 1`,
+over the demo art and over busy art. Stills over the local dark, bright and busy test images,
+with and without `--bg-correction: 0`, and in portrait were read before committing; none are
+committed. Measuring the five built-in elements of a sterile-tech slice took 1.2 ms a frame, the
+lower third's two plates about 0.1 ms more and sixteen further elements about 0.05 ms more; the
+observer fired zero times over 180 frames. Two review rounds ran; every finding was fixed and
+none was declined. Linux and Windows were not tested with overlays.
+
 ## Completed configuration variants and library use
 
 Phase 5 of the [extensibility design](extensibility-design.md), commits `26974f1` through

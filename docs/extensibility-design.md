@@ -35,7 +35,7 @@ full, then the code its phase names.
 | 3 | Route sources: custom annotation kinds and frequency bands | done (`3a9b323`..`da60606`) |
 | 4 | Live controls as route sources | done (`30342e5`..`2fd4cc4`) |
 | 5 | Configuration variants and library use | done (`26974f1`..`eed91ae`) |
-| 6 | Overlays | not started |
+| 6 | Overlays | done (`f1eb79c`..`5ff3fc6`) |
 | 7 | Live cues on stage | not started |
 | 8 | External events | not started |
 

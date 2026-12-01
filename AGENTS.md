@@ -30,6 +30,7 @@ packages/cli                @setcast/cli – the `setcast` binary; thin; owns te
 packages/themes             @setcast/themes – built-in themes, their shared fonts/ and textures/
 examples/demo               runnable demo project (setcast.yaml, generated audio, background)
 examples/library            render.mjs: load and render a project from a script (docs/library.md)
+examples/setcast-viz-lower-third   local overlay package: label, catalog number, drop countdown
 scripts/                    repo tasks: smoke render, Remotion-ban check, demo asset generation
 ```
 
@@ -82,6 +83,9 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
 - **derived theme**: a theme that `extends` a parent theme (`extendTheme`). Its parent's class is
   **retargeted**: `.theme-<parent>` in the parent's CSS becomes `.theme-<child>`.
 - **host**: the Setcast installation that runs a command, as opposed to the packages it loads.
+- **overlay**: a visualizer plugin that draws information instead of audio (a lower third, a
+  countdown). A documentation term only: same definition, `visualizer:` block and catalog as any
+  visualizer, no separate kind, registry or schema key.
 - **control**: one of the eight live control levels in `performance.controls`, read by
   `control:<n>` route sources and set from the operator panel or MIDI `control-<n>`. Not "knob",
   "fader" or "parameter".
@@ -238,6 +242,9 @@ Gotchas:
   strength fires every slot and so starts no burst, and lowering a control can reclassify a slot
   that started a burst as quiet, so a new burst can start within 0.6 s. Docs steer controls to
   `fx-<name>` strength; keep that caveat in `docs/effects.md`.
+- `scripts/package-smoke-plugin.mjs` runs its checks with top-level `await` before module-level
+  `const`s further down the file are initialized; a constant added below the checks throws
+  `Cannot access … before initialization`. Keep such values inside the functions that use them.
 - Plain Node cannot import `@setcast/core/react` (its `.tsx` files), so a browser bench that
   needs frame assembly opens the project in the recorded player instead (`bench/performance.ts`
   replay check). The player's dock, with the `Seek` scrubber, stays hidden until the pointer moves.
@@ -498,7 +505,7 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
   vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, field ✓, tunnel ✓,
   constellation ✓); `visualizer:` takes one block
   or a list drawn in order. Visualizers from plugin packages ✓ (`plugins:`,
-  `docs/visualizer-plugins.md`)
+  `docs/visualizer-plugins.md`), including overlays ✓ (`examples/setcast-viz-lower-third`)
 - plugin packages: installed npm packages or local directories listed in `plugins:`, each
   providing any number of visualizers, effects, themes and importers, with peers from the host
   and a stylesheet per visualizer or effect ✓ (`docs/plugins.md`)
@@ -587,7 +594,9 @@ Remotion's bundler compiles it).
 
 The stage root has class `setcast` plus `--mod-*` variables. Stable class names: `sc-stage`,
 `sc-bg`, `sc-art`, `sc-panel`, `sc-deck`, `sc-artist`, `sc-title`, `sc-label`, `sc-next`, `sc-spectrum`,
-`sc-header`, `sc-clock`, `sc-tracklist`, `sc-brand-identity`, `sc-brand-message`.
+`sc-header`, `sc-clock`, `sc-tracklist`, `sc-brand-identity`, `sc-brand-message`. Any element
+inside the stage with the attribute `data-sc-measure` is measured like the built-in text elements
+(`--bg-luma-behind`, `--bg-detail-behind`; see Decisions).
 `packages/core/css/base.css` is structural only (positions, sizes as variables, and the
 tracklist's and branding's fallback looks); themes own appearance. Theme variables: `--panel-bg`, `--panel-border`, `--accent`,
 `--accent-2`, `--deck-a` … `--deck-d` (one signal color per deck), `--fg`, `--fg-dim`, `--blur`,
@@ -733,8 +742,8 @@ nearly black, flat `bg.png` breaks on such art. When you build or change a theme
   `--bg-correction` fallback so users can override it.
 - `--bg-color-1` and `--bg-color-2`, the art's hues: derive the theme's own variables from them
   with `oklch(from …)` at the theme's lightness and chroma, and use `var(--bg-accent, <own color>)`.
-- `--bg-luma-behind` on `.sc-header`, `.sc-set-title`, `.sc-clock`, each `.sc-panel`, `.sc-next`
-  and `.sc-tracklist`: how bright the art is behind that element, every frame. Scale a text shadow
+- `--bg-luma-behind` on `.sc-header`, `.sc-set-title`, `.sc-clock`, each `.sc-panel`, `.sc-next`,
+  `.sc-tracklist`, the branding elements and any element marked `data-sc-measure`: how bright the art is behind that element, every frame. Scale a text shadow
   or a plate's opacity with it, so text stays legible over a bright sky without changing the look
   over dark art. Multiply it by the theme's correction gain, declare derived variables on the measured
   element itself, and never size or position anything with it. sterile-tech's `--art-gain`,
@@ -938,6 +947,21 @@ and session instructions clearly distinguished from current work. Do not duplica
   so variants that resolve identically share cache chunks; `docs/library.md` states the
   conditions. `examples/library/render.mjs` runs in package smoke from installed tarballs (a
   portrait variant); keep it on package entry points only.
+- Overlays (phase 6) are visualizer plugins; `docs/visualizer-plugins.md#overlays` is the
+  tutorial. `examples/setcast-viz-lower-third` is a local package (no `node_modules`, peers from
+  the host, `audio: false`, plain `createElement` so both exporters compile it) with `catalog`
+  (an extensions key, core's `ns:name` grammar) and `countdown` (whole seconds 0..300, 0 off).
+  It credits `focusPlays[0]` only, the play whose art the background shows; the catalog number is
+  the play's `extensions` entry when it is nonempty text or a number, else the recording's; the
+  countdown follows the next mix-scope drop (`untilAnnotation`) and hands over to the following
+  drop when that is already within range; a live scene's empty mix state draws neither plate.
+  Fades are opacity from frame time, digits tabular, nothing moves. Its plates read
+  `--bg-luma-behind` with a dark fallback, so unmeasured art keeps the base plate opacity.
+  `describeValue` is exported from `@setcast/core` for plugin messages, and `numberSetting` /
+  `wholeNumberSetting` now quote `.nan`/`.inf` as `NaN`/`Infinity` instead of `null`. With
+  `panel: false` and no tracklist, validation still warns that nothing credits the plays, because
+  Setcast cannot tell what an overlay shows; the docs say so. Package smoke renders the example
+  in both exporters over white and grey art.
 
 
 - Browser H.264 capture is sRGB. Declare full-range BT.601/JPEG matrix separately from BT.709/sRGB
@@ -1698,12 +1722,23 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   every theme to the built-in layout, while an element's box follows whatever layout its theme
   gives it. A theme cannot add elements and pseudo-elements inherit from their host, so the fixed
   `MEASURED_ELEMENTS` list in `Stage.tsx` (header, title, clock, panels, up next, tracklist,
-  branding)
-  covers custom themes too. A layout effect removes the
-  previous values, reads every box, then sets the new values. Removing first makes every render
-  tab measure the same layout whatever frame it rendered before; reading all boxes before writing
-  lays the frame out once. On a 1080p slice it cost 0.57 ms a frame for four elements, against
-  about 100 ms a frame per render tab, and render times did not change measurably.
+  branding) covers custom themes too; plugins mark their own elements with `data-sc-measure`
+  (phase 6). A layout effect (`measureArtBehind`) removes the previous values, reads every box,
+  then sets the new values. Removing first makes every render tab measure the same layout whatever
+  frame it rendered before; reading all boxes before writing lays the frame out once. The removal
+  also covers the previous pass's elements, so a node that loses its marker keeps no value. Under
+  image art an element without a reading (off frame, zero size) gets `initial`, so it does not
+  inherit a measured ancestor's values. A component that changes the stage's DOM after its own
+  state changes (a readiness hold resolving) commits without the stage, which left that frame's
+  values stale or missing in some tabs only; a `MutationObserver` on the stage (all mutations)
+  measures again before capture. Every pass ends with `takeRecords()`, dropping the records of
+  its own writes and of the commit it just measured, so there is no feedback loop and no second
+  pass for an ordinary frame (over 180 frames with a GPU field the observer fired zero times). A
+  layout change without a DOM change (an image finishing loading inside a measured element) is
+  measured on the next frame. Cost on an M1 Pro, 1080p sterile-tech slice: 1.2 ms a frame for the
+  five built-in elements, about 0.1 ms more for the lower third's two plates, about 0.05 ms more
+  for sixteen further elements; most of it is the layout pass the first read forces.
+  `bench/measure.ts` in renderer-browser (run in CI) and the projection bench check it.
 - Detail is the mean absolute luma difference between a cell of the measured grid and its four
   neighbors, so it measures structure at about 1/64 of the frame: a texture finer than a cell
   averages out, and a dense image of moderate luma still reads as busy. The focus is the center
@@ -1842,8 +1877,8 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- Overlays, configuration variants, live cues on stage and external events are designed in
-  `docs/extensibility-design.md` (phases 5 to 8) and not yet built.
+- Live cues on stage and external events are designed in `docs/extensibility-design.md`
+  (phases 7 and 8) and not yet built.
 
 ## Code values (binding)
 
