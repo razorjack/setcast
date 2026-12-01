@@ -168,8 +168,12 @@ beforeAll(async () => {
   server = await play(project, { projectDir: root, port: 0, events: true });
 });
 afterAll(async () => {
-  await server.close();
-  await rm(root, { recursive: true, force: true });
+  try {
+    // beforeAll may have failed before the server started.
+    await server?.close();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 function post(body: unknown, headers: Record<string, string> = {}) {
