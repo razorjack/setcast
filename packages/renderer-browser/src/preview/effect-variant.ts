@@ -1,7 +1,11 @@
+import { posix } from 'node:path';
 import { sceneEffectCatalog } from '@setcast/core/node';
 import {
+  effectRoutes,
   resolveEffectConfig,
   SetcastError,
+  type EffectConfig,
+  type ModRoute,
   type ResolvedPlugin,
   type ResolvedProject,
   type SceneProject,
@@ -31,15 +35,68 @@ export function requireRevision(
   );
 }
 
+/** Whether the variant has the revision's effect parameters and routes, apart from the selection. */
 function selectedFrom(variant: SceneProject, published: SceneProject | undefined): boolean {
   if (!published) return false;
   const catalog = sceneEffectCatalog(variant);
-  return variant.effects.every((config) => {
+  const parameters = variant.effects.every((config) => {
     const own = published.effects.find((entry) => entry.name === config.name);
-    const expected = own ?? resolveEffectConfig({ name: config.name }, 'effects', catalog);
+    const expected = own ?? defaultConfig(variant, config.name, catalog);
     return JSON.stringify(config) === JSON.stringify(expected);
   });
+  return parameters && sameRoutes(variant, published);
 }
+
+/**
+ * The effect switched on by name alone, with its default media rebased the way the loader rebases
+ * a recorded scene's media: a scene's packages resolve from the scene's directory.
+ */
+function defaultConfig(
+  scene: SceneProject,
+  name: string,
+  catalog: ReturnType<typeof sceneEffectCatalog>,
+): EffectConfig {
+  const config = resolveEffectConfig({ name }, 'effects', catalog);
+  const plugin = scene.plugins?.find((entry) => entry.kind === 'effect' && entry.name === name);
+  for (const field of plugin?.assets ?? []) {
+    const path = config[field];
+    if (typeof path === 'string') config[field] = posix.join(plugin!.resolveFrom, path);
+  }
+  return config;
+}
+
+/**
+ * The loader writes the theme's routes, then the effects' default routes, then the project's. The
+ * two sides match when replacing one side's block of effect routes with the other's, at the same
+ * position, makes them equal; removing every route that equals a default would also remove an
+ * authored route the revision does not have yet.
+ */
+function sameRoutes(variant: SceneProject, published: SceneProject): boolean {
+  const variantRoutes = variant.modulation.map(routeKey);
+  const publishedRoutes = published.modulation.map(routeKey);
+  const variantBlock = effectRoutes(variant.effects, sceneEffectCatalog(variant)).map(routeKey);
+  const publishedBlock = effectRoutes(published.effects, sceneEffectCatalog(published)).map(
+    routeKey,
+  );
+  const shared = Math.min(
+    variantRoutes.length - variantBlock.length,
+    publishedRoutes.length - publishedBlock.length,
+  );
+  for (let start = 0; start <= shared; start += 1) {
+    const variantRest = withoutBlock(variantRoutes, variantBlock, start);
+    const publishedRest = withoutBlock(publishedRoutes, publishedBlock, start);
+    if (variantRest !== null && variantRest === publishedRest) return true;
+  }
+  return false;
+}
+
+function withoutBlock(routes: string[], block: string[], start: number): string | null {
+  const found = block.every((route, offset) => routes[start + offset] === route);
+  if (!found) return null;
+  return JSON.stringify(routes.toSpliced(start, block.length));
+}
+
+const routeKey = (route: ModRoute) => JSON.stringify(route);
 
 /** The root's effect packages, which a recorded scene loads when a selection names their effect. */
 function effectPackageIds(project: ResolvedProject): Set<string> {
@@ -52,9 +109,10 @@ function packageId(plugin: ResolvedPlugin): string {
 }
 
 /**
- * Everything an effect selection leaves unchanged: not its routes, nor the whole-set reads, nor
- * the root's effect packages that a recorded scene loads to apply a selected package effect. The
- * root keeps its own packages, identities included, so a package that changed is noticed.
+ * Everything an effect selection leaves unchanged: not its parameters or routes (`selectedFrom`
+ * checks those), nor the whole-set reads, nor the root's effect packages that a recorded scene
+ * loads to apply a selected package effect. The root keeps its own packages, identities included,
+ * so a package that changed is noticed.
  */
 function withoutEffects({ scenes, ...project }: ResolvedProject, rootEffects: Set<string>) {
   return {
@@ -74,19 +132,9 @@ function appearanceWithoutEffects<Scene extends Omit<SceneProject, 'scenes'>>({
   effects: _effects,
   envelope: _envelope,
   travel: _travel,
-  modulation,
-  plugins,
+  modulation: _modulation,
+  plugins: _plugins,
   ...scene
 }: Scene) {
-  const routes = effectDefaultRoutes({ plugins });
-  return {
-    ...scene,
-    modulation: modulation.filter((route) => !routes.has(JSON.stringify(route))),
-  };
-}
-
-function effectDefaultRoutes(scene: Pick<SceneProject, 'plugins'>) {
-  const catalog = sceneEffectCatalog(scene);
-  const routes = catalog.names().flatMap((name) => catalog.get(name).routes);
-  return new Set(routes.map((route) => JSON.stringify(route)));
+  return scene;
 }
