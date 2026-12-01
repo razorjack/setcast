@@ -182,7 +182,8 @@ with `Theme "<name>" from <package> has an invalid default visualizer: … Unkno
 (or `default effect`). A plugin name does not identify a package, so Setcast cannot name the
 package to add; the hint asks you to list the package that provides the plugin, or to set
 `visualizer:` or `effects:` in the project. A derived theme that inherits such a default needs that
-package listed too.
+package listed too. The error names the theme that declares the default, so when `foundry` inherits
+an invalid default or route from its parent, the message starts with the parent's name and package.
 
 ### Retargeting
 

@@ -16,7 +16,7 @@ import { FEATURE_SOURCES } from '../audio/audio.ts';
 import { backgroundWarnings } from '../background.ts';
 import { isVideoFile } from '../export/file-types.ts';
 import { logoEnlargement, type Announcement, type Branding } from '../branding.ts';
-import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
+import { ConfigError, SetcastError, describeValue, zodIssues } from '../errors.ts';
 import { compileMix, mixWarnings } from '../mix/mix.ts';
 import { Timeline } from '../mix/timeline.ts';
 import { ModPatchSchema, type ModRoute } from '../modulation.ts';
@@ -525,10 +525,34 @@ export function themeRoutes(theme: Theme): ModRoute[] {
   const parsed = ModPatchSchema.safeParse(theme.modulation);
   if (parsed.success) return parsed.data;
   const issue = zodIssues(parsed.error)[0]!;
+  const [, index = '0', rest = issue.path] = /^\[(\d+)\](.*)$/.exec(issue.path) ?? [];
+  const owner = routeOwner(theme, Number(index));
   throw new SetcastError(
-    `${themeLabel(theme)} has an invalid modulation route: ${issue.path} ${issue.message}`,
+    `${themeLabel(owner.theme)} has an invalid modulation route: [${owner.index}]${rest} ${issue.message}`,
     "A theme's default patch uses the same route schema as modulation: in setcast.yaml.",
   );
+}
+
+/**
+ * The theme that declared route `index` of `theme`'s flattened patch, and the route's index in
+ * that theme's own list: a derived theme's patch is its parent's routes, then its own.
+ */
+function routeOwner(theme: Theme, index: number): { theme: Theme; index: number } {
+  let owner = theme;
+  let at = index;
+  while (owner.parent) {
+    const inherited = owner.parent.modulation.length;
+    if (at >= inherited) return { theme: owner, index: at - inherited };
+    owner = owner.parent;
+  }
+  return { theme: owner, index: at };
+}
+
+/** The theme that declared `theme`'s default for `key`: a derived theme inherits it unchanged. */
+function declaringTheme(theme: Theme, key: 'visualizer' | 'effects' | 'tracklist'): Theme {
+  let owner = theme;
+  while (owner.parent && owner.parent[key] === owner[key]) owner = owner.parent;
+  return owner;
 }
 
 /** The project's `visualizer:` when it has one, otherwise the theme's default, otherwise a spectrum. */
@@ -582,7 +606,7 @@ function invalidDefault(theme: Theme, kind: 'visualizer' | 'effect', error: Conf
     ? `List the plugin package that provides ${kind} "${missing}" in plugins:, or set ${key}: in the project to replace the theme's default.`
     : `A theme's default ${key} uses the same blocks as ${key}: in setcast.yaml.`;
   return new SetcastError(
-    `${themeLabel(theme)} has an invalid default ${kind}: ${issue.path} ${issue.message}`,
+    `${themeLabel(declaringTheme(theme, key))} has an invalid default ${kind}: ${issue.path} ${issue.message}`,
     hint,
     { cause: error },
   );
@@ -598,7 +622,7 @@ function resolveProjectTracklist(
   if (parsed.success) return resolveTracklist(written, parsed.data);
   const issue = zodIssues(parsed.error)[0]!;
   throw new SetcastError(
-    `${themeLabel(theme)} has an invalid default tracklist: ${issue.path} ${issue.message}`,
+    `${themeLabel(declaringTheme(theme, 'tracklist'))} has an invalid default tracklist: ${issue.path} ${issue.message} The theme declares ${describeValue(counts)}.`,
     "A theme's default tracklist uses the same keys as tracklist: in setcast.yaml.",
   );
 }

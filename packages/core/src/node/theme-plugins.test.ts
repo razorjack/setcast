@@ -267,6 +267,51 @@ test('an invalid route in a package theme names the theme and its package', asyn
   );
 });
 
+test('an invalid default that a derived theme inherits names the ancestor that declares it', async () => {
+  const { project, load } = await workspace();
+  let packages = 0;
+  /** A load of foundry, which extends cast; each case gets its own package directories. */
+  const loadFoundry = async (
+    castDefaults: string,
+    foundryRoutes = "[{ source: 'bass', target: 'glow' }]",
+  ) => {
+    packages += 1;
+    await themePackage(
+      join(project, `plugins/cast-${packages}`),
+      'cast',
+      `[{ name: 'cast', css: './theme.css', ${castDefaults} }]`,
+    );
+    await themePackage(
+      join(project, `plugins/foundry-${packages}`),
+      'foundry',
+      `[{ name: 'foundry', css: './theme.css', extends: 'cast', modulation: ${foundryRoutes} }]`,
+    );
+    return load(
+      recorded(
+        `theme: foundry\nplugins: [./plugins/foundry-${packages}, ./plugins/cast-${packages}]`,
+      ),
+    );
+  };
+  await expect(loadFoundry(`visualizer: [{ name: 'nope' }]`)).rejects.toThrow(
+    /^Theme "cast" from cast has an invalid default visualizer: visualizer\[0\]\.name Unknown visualizer "nope"/,
+  );
+  await expect(loadFoundry(`effects: [{ name: 'nope' }]`)).rejects.toThrow(
+    /^Theme "cast" from cast has an invalid default effect/,
+  );
+  await expect(loadFoundry(`tracklist: { before: -1 }`)).rejects.toThrow(
+    'Theme "cast" from cast has an invalid default tracklist: before before must be a whole number of listings from 0 to 99. The theme declares {"before":-1}.',
+  );
+  await expect(
+    loadFoundry(`modulation: [{ source: 'bass', target: 'a' }, { source: 'nope', target: 'b' }]`),
+  ).rejects.toThrow(/^Theme "cast" from cast has an invalid modulation route: \[1\]\.source/);
+  await expect(
+    loadFoundry(
+      `modulation: [{ source: 'bass', target: 'a' }]`,
+      "[{ source: 'bass', target: 'b' }, { source: 'nope', target: 'c' }]",
+    ),
+  ).rejects.toThrow(/^Theme "foundry" from foundry has an invalid modulation route: \[1\]\.source/);
+});
+
 test('the unknown-theme error lists package themes; --theme selects one', async () => {
   const { project, load } = await workspace();
   await themePackage(
