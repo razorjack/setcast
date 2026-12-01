@@ -54,8 +54,6 @@ interface LocatedPackage {
   name: string;
   version: string;
   root: string;
-  /** Whether package.json sets "type": "module", which makes .js files ES modules. */
-  module: boolean;
   schema: string;
   resolve: (specifier: string) => string;
 }
@@ -66,18 +64,29 @@ interface LocatedPackage {
  */
 async function requireModuleFile(located: LocatedPackage, file: string, subpath: string) {
   const real = await realpath(file);
-  const inside = relative(located.root, real);
-  if (!inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+  if (!insidePackage(located.root, real))
     throw new SetcastError(
-      `Plugin "${located.name}" resolves ${subpath} to ${real}, which is outside the package (${located.root}).`,
+      `Plugin "${located.name}" resolves ${subpath} to ${real}, which is outside the package (${located.root}) or in its node_modules.`,
       `Add "exports": { "./setcast": "./schema.js", "./setcast/browser": "./browser.js" } to its package.json, pointing each at a file inside the package.`,
     );
   const extension = extname(real);
-  if (extension === '.mjs' || (extension === '.js' && located.module)) return;
+  if (extension === '.mjs' || (extension === '.js' && (await moduleScope(located.root, real))))
+    return;
   throw new SetcastError(
     `Plugin "${located.name}" resolves ${subpath} to ${real}, which is not a JavaScript ES module.`,
     'Point the export at a .mjs file, or at a .js file with "type": "module" in package.json. Setcast loads plain ES modules only, not TypeScript or CommonJS.',
   );
+}
+
+/** Whether Node loads `file`'s .js files as ES modules: the nearest package.json decides. */
+async function moduleScope(root: string, file: string): Promise<boolean> {
+  let directory = dirname(file);
+  while (directory !== root && directory.startsWith(root + sep)) {
+    const manifest = await readManifest(directory);
+    if (manifest) return manifest.type === 'module';
+    directory = dirname(directory);
+  }
+  return (await readManifest(root))?.type === 'module';
 }
 
 async function installedPackage(root: string, name: string): Promise<LocatedPackage> {
@@ -99,7 +108,6 @@ async function installedPackage(root: string, name: string): Promise<LocatedPack
     name,
     version: manifest.version,
     root: manifest.root,
-    module: manifest.module,
     schema,
     resolve: resolveExport,
   };
@@ -110,7 +118,7 @@ async function installedManifest(entry: string, name: string) {
   while (dirname(root) !== root) {
     const manifest = await readManifest(root);
     if (manifest?.name === name && typeof manifest.version === 'string')
-      return { root, version: manifest.version, module: manifest.type === 'module' };
+      return { root, version: manifest.version };
     root = dirname(root);
   }
   throw new SetcastError(
@@ -158,7 +166,6 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
     name,
     version,
     root: directory,
-    module: manifest.type === 'module',
     schema: resolveExport(`${name}/setcast`),
     resolve: resolveExport,
   };

@@ -167,6 +167,28 @@ test('entry files are plain JavaScript ES modules', async () => {
   await expect(loadPlugins(project, ['./plugins/ts'])).rejects.toThrow(
     'which is not a JavaScript ES module.',
   );
+  await localPackage(join(project, 'plugins/nested'), pair(), {
+    name: 'nested',
+    exports: { './setcast': './lib/schema.js', './setcast/browser': './browser.js' },
+  });
+  await writeFiles(join(project, 'plugins/nested/lib'), {
+    'schema.js': pair(),
+    'package.json': '{}',
+  });
+  await expect(loadPlugins(project, ['./plugins/nested'])).rejects.toThrow(
+    'lib/schema.js, which is not a JavaScript ES module.',
+  );
+});
+
+test("an entry file that links into the package's node_modules is not part of it", async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await writeFiles(join(project, 'plugins/pair/node_modules/dep'), { 'schema.js': pair() });
+  await rm(join(project, 'plugins/pair/schema.js'));
+  await symlink('node_modules/dep/schema.js', join(project, 'plugins/pair/schema.js'));
+  await expect(loadPlugins(project, ['./plugins/pair'])).rejects.toThrow(
+    /node_modules\/dep\/schema\.js, which is outside the package .* or in its node_modules\./,
+  );
 });
 
 test('a broken package boundary reports the package, the value and the fix', async () => {
