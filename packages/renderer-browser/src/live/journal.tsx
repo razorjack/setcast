@@ -132,6 +132,7 @@ export class JournalRecorder {
       this.queue = Promise.resolve();
       this.failed = false;
       this.active = true;
+      this.starting = false;
       this.scene(this.props.selection, this.props.art, 0);
       this.initialPerformance(atOrigin);
       if (audio !== this.props.input.capture.audio) this.stop();
