@@ -423,31 +423,33 @@ async function checkLowerThird() {
       for (const renderer of renderers) {
         const out = join(directory, `${art}-${renderer}.png`);
         command('still', directory, '--at', '0.8', '--renderer', renderer, '--out', out);
-        assertPlate(out, `${renderer} over ${art} art`);
+        assertPlate(out, art, `${renderer} over ${art} art`);
       }
     }
     const video = join(directory, 'lower-third.mp4');
     command('render', directory, '--range', '0.7-0.9', '--out', video);
-    assertPlate(video, 'rendered video over white art');
+    assertPlate(video, 'white', 'rendered video over white art');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
 
 /**
- * The plate is clearly darker than the art beside it, and over white art darker than its base
- * opacity of 0.5 allows (about 131).
+ * The art beside the plate shows as expected, the plate is clearly darker than it, and over white
+ * art the plate is darker than its base opacity of 0.5 allows (about 131).
  */
-function assertPlate(file, label) {
+function assertPlate(file, art, label) {
   const pixels = firstFrame(file);
   const mean = (x, y) => {
     const offset = (y * 320 + x) * 3;
     const [red, green, blue] = pixels.subarray(offset, offset + 3);
     return (red + green + blue) / 3;
   };
-  const [plate, art] = [mean(46, 180 - 44), mean(160, 70)];
-  assert(plate < art - 30, `${label}: no credit plate (plate ${plate}, art ${art})`);
-  if (art > 240)
+  const [plate, beside] = [mean(46, 180 - 44), mean(160, 70)];
+  const level = { white: 255, grey: 85 }[art];
+  assert(Math.abs(beside - level) < 20, `${label}: the art shows ${beside}, not ${level}`);
+  assert(plate < beside - 30, `${label}: no credit plate (plate ${plate}, art ${beside})`);
+  if (art === 'white')
     assert(plate < 70, `${label}: the plate over white art was not darkened: ${plate}`);
 }
 
