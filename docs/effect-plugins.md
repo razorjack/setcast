@@ -222,7 +222,8 @@ setcast schema effect --project my-set | grep -c '"leak"'
 
 `validate` loads the package, checks its definition and the `effects:` entry, and prints
 `Valid project`. If the package has a mistake, the error names the package, the field and the fix;
-[the error table](plugins.md#loader-errors) lists them all.
+[the error table](plugins.md#loader-errors) lists them all. `validate` does not load
+`browser.js`: the player in the next step, or a still render, checks the drawing.
 
 ### 5. Watch it in the player
 
@@ -349,8 +350,8 @@ the package. `effectSchema` rejects unknown keys and lists the keys the effect t
 ### Strength and modulation targets
 
 An effect's strength on a frame is `amount` times the value of the target `fx-<name>`, clamped to
-0..1. No route writes `fx-<name>` by default, so the strength is `amount`; a user route on it
-fades the effect with the music or the timeline:
+0..1. When no route writes `fx-<name>`, the strength is `amount`. A package's default routes may
+write it; a user route on it fades the effect with the music or the timeline:
 
 ```yaml
 modulation:
@@ -412,7 +413,9 @@ list.
 
 A `scope: frame` filter applies to a wrapper outside the stage, so it processes everything,
 including layers of effects listed earlier or later. A `scope: art` filter applies to the
-background after the theme's own filter. Filters of several effects chain in list order.
+background after the theme's own filter on the art image. Setcast's base stylesheet applies it
+to `.sc-bg` through the CSS variable `--fx-art-filter`; a custom theme that sets its own `filter`
+on `.sc-bg` must end it with `var(--fx-art-filter,)`, or art-scoped filters have no effect there. Filters of several effects chain in list order.
 
 **Layers.** Setcast renders each component inside
 `<div class="sc-fx sc-fx-<name>" data-layer="under|over" style="--fx-strength: …">`. The base

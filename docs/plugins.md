@@ -61,6 +61,11 @@ it shares the host's single copy of each:
 - `./setcast/browser` is the drawing: a React component for a visualizer, an object of drawing
   functions for an effect. Setcast bundles it into the page that renders frames.
 
+Setcast finds both entries with Node's `require.resolve`, even though the files are ES modules, so
+each export must resolve without the `import` condition. Point each subpath at a file, as above,
+or give it a `default` condition; an export with only an `import` condition fails with
+`Cannot resolve plugin`.
+
 Publish plain JavaScript. Node does not compile TypeScript or JSX inside `node_modules`, so a
 package that ships `.ts` or `.jsx` sources fails to load. Compile first, or write
 `React.createElement` calls as the examples do. Every file in the package must be a regular file:
@@ -175,9 +180,10 @@ with old browser code.
 `setcast render --resume` and `--cache` reuse earlier work only when nothing that affects the
 output has changed. A plugin's identity is a hash of every file in its package (excluding
 `node_modules`), plus the compiled browser bundle and its declared media. Editing any file of the
-package invalidates stored chunks of projects that list it. A project with a plugin visualizer or
-plugin effect never receives the built-in partial reuse for announcement text edits, because the
-plugin may read any field of the project. Stored work is not shared across machines.
+package invalidates stored chunks of projects that list it. A project that lists any plugin
+package, in its own `plugins:` or a recorded scene's, never receives the built-in partial reuse
+for announcement text edits: the page imports every listed package, and a package may read any
+field of the project. Stored work is not shared across machines.
 
 ## Loader errors
 
@@ -203,11 +209,12 @@ others appear when the project loads, before anything renders.
 | `Plugin "…" has an effect schema without name: z.literal('…')` | The schema does not fix `name` to the effect's name | Use `effectSchema(name, …)` |
 | `… does not parse { name: … } to an amount from 0 to 1` | A required setting without a default, or a default `amount` that is missing, not finite or outside 0..1 | Give `amount` a default from 0 to 1; give every other setting a default or make it optional |
 | `… whose scope does not accept exactly frame and art` | `scope` is not an enum of exactly `frame` and `art` | Use `EffectScopeSchema`, or remove `scope` |
-| `… that JSON Schema cannot represent` / `is not an object schema` | Transforms, functions or a non-object effect schema | Use JSON-compatible Zod types in an object |
+| `… that JSON Schema cannot represent` / `is not an object schema` | Transforms, `preprocess`, `catch`, functions or a non-object effect schema | Use JSON-compatible Zod types in an object |
 | `Plugin "…" has an invalid route at effect.routes[i]… (got …)` | A default route that fails the route schema | Write it like a `modulation:` route |
 | `Plugin "…" routes effect.routes[i] to "…", outside its own targets` | A route target other than `fx-<name>` or `fx-<name>-<reaction>` with a nonempty reaction | Use the effect's own targets |
 | `Plugin "…" gives effect.routes[i] scope: play` | Effects read stage modulation only | Remove `scope` |
-| `Conflicting packages provide … "…": a and b` | The project and a recorded scene use different packages or versions for one name | Use one version everywhere |
+| `Conflicting packages provide … "…": a and b` | The project and a recorded scene use different packages for one name | Use one package everywhere |
+| `Plugin "…" has different contents in the project and one of its scenes` | The project and a recorded scene resolve different versions or copies of one package | Install one version where the project and all its scenes resolve it |
 | `… in another scene of this project` | An effect name in one scene extends one in another scene | Rename; scenes share one bundle |
 | `Plugin "…" is not in the running browser bundle` | A recalled scene needs a package that preview or live did not bundle at startup | Add it to the root `plugins:` and restart |
 | `… file not found` / `… is not a file inside the project` / `Plugin media must be a nonempty project-relative file path` | A declared media field points outside the project, to a directory or a link, or is empty | Use a regular file inside the project |
@@ -216,5 +223,6 @@ others appear when the project loads, before anything renders.
 | `Unknown effect "…" in the address` | A player or preview URL toggles an effect the project does not load | Choose one of the listed effects |
 | `Plugin "…" changed after it was loaded` | Package files changed while the command ran | Restart the command |
 | _browser_ `Effect package "…": the default export of /setcast/browser has none of filter, Under and Over` | The drawing draws nothing | Export at least one of them |
-| _browser_ `Effect package "…": filter in the default export of /setcast/browser is …, not a function` | A member that is not a function or component | Export functions, or leave the member out |
+| _browser_ `Effect package "…": the default export of /setcast/browser is …, not an object` | A missing default export, or a function or array instead of an object | Export an object such as `{ Over: Leak }` |
+| _browser_ `Effect package "…": the default export of /setcast/browser has a filter that is …` / `has an Over that is …` | `filter` is not a function, or `Under`/`Over` is not a React component | Export a function or component, or leave the member out |
 | _browser_ `Effect package "…": the drawing has Under/Over layers, but effect.layers is not true` | Layers without the flag in `./setcast` | Add `layers: true` to the definition |

@@ -82,8 +82,9 @@ example, in the project's `css:` file:
 
 Supply layout and appearance through the project's or theme's CSS. Use the Setcast hooks, media
 wrappers and readiness holds described in [the renderer contract](theme-plugin-contract.md).
-Motion must depend only on absolute frame time, so a frame renders the same after a backward seek
-or in another export worker. Parsed configuration must stay JSON-compatible and keep its literal
+A drawing may use audio, time and the other frame inputs, but it must produce the same result for
+the same frame and configuration, whatever frame rendered before it, so a frame renders the same
+after a backward seek or in another export worker. Parsed configuration must stay JSON-compatible and keep its literal
 `name`.
 
 ## Verification
