@@ -151,8 +151,8 @@ What it shows in each case:
   play whose art the background shows. When several plays are in focus, only the first is
   credited.
 - **Label**: the play's recording `label`. Without one, the plate shows the catalog number alone.
-- **Catalog number**: the `extensions` entry named by `catalog`. A string or a number is shown;
-  any other JSON value is ignored. The play's entry is used when it can be shown, otherwise the
+- **Catalog number**: the `extensions` entry named by `catalog`. Nonempty text or a number is
+  shown; any other JSON value, and empty text, is ignored. The play's entry is used when it can be shown, otherwise the
   recording's. Without a label and a catalog number, the credit plate is not drawn.
 - **Countdown**: the time to the next drop in mix scope, in whole seconds rounded up, as `m:ss`. A
   drop scoped to plays does not count. With no drop ahead, or one further away than `countdown`,

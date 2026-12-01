@@ -58,13 +58,14 @@ function focusedCredit(mix, catalogKey) {
   return { label, catalog, presence };
 }
 
-/** The play's own entry, else its recording's; only a string or a number counts as one. */
+/** The play's own entry, else its recording's; only nonempty text or a number counts as one. */
 function catalogNumber({ play, recording }, key) {
   return shownEntry(play.extensions?.[key]) ?? shownEntry(recording.extensions?.[key]);
 }
 
 function shownEntry(entry) {
-  if (typeof entry === 'string' || typeof entry === 'number') return String(entry);
+  if (typeof entry === 'number') return String(entry);
+  if (typeof entry === 'string' && entry !== '') return entry;
   return null;
 }
 
