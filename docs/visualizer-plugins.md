@@ -98,7 +98,7 @@ Each entry of the definition's `visualizers` list is a `VisualizerDefinition` fr
 | field | meaning |
 | --- | --- |
 | `name` | the visualizer's name, as users write it in `visualizer:` |
-| `schema` | a JSON-compatible Zod object schema with `name: z.literal(name)`. Write an `error:` message for every constraint a user can break, as above; Setcast shows it with the block's path, such as `visualizer[1].gain` |
+| `schema` | a JSON-compatible Zod object schema with `name: z.literal(name)`, without `transform`, `preprocess` or `catch`: `setcast inspect --appearance` and saved scenes write the parsed block back, which must parse to the same block. Write an `error:` message for every constraint a user can break, as above; Setcast shows it with the block's path, such as `visualizer[1].gain` |
 | `wholeSet` | `true` requests the recorded set's envelope (`project.envelope`) before rendering. Live output omits the visualizer with a warning, because a live session has no end |
 | `audio` | `false` when the component never reads real-time audio or audio history, so scenes without audio consumers skip analysis. Defaults to `true` |
 | `assets` | top-level schema fields that hold project-relative media paths (see [plugin media](plugins.md#media)) |

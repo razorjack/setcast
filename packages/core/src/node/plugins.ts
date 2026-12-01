@@ -7,7 +7,7 @@ import { SetcastError } from '../errors.ts';
 import { Registry } from '../registry.ts';
 import { visualizers, type VisualizerSpec } from '../visualizers.ts';
 import { effects, type EffectSpec } from '../effects.ts';
-import { effectNameConflict, effectPluginSpec } from '../effect-plugins.ts';
+import { effectNameConflict, effectPluginSpec, rejectValueChanges } from '../effect-plugins.ts';
 import { importers as builtInImporters } from '../importers/index.ts';
 import type { ListedImporter } from '../importers/importer.ts';
 import {
@@ -293,9 +293,16 @@ function requireVisualizerSchema({ name, schema }: VisualizerSpec, packageName: 
     );
 }
 
+/**
+ * The schema as JSON Schema. Configured visualizers are printed back as YAML and parsed again, so
+ * the schema must parse its own output unchanged: no transforms and no `catch`.
+ */
 function visualizerJsonSchema(packageName: string, name: string, schema: z.ZodType) {
   try {
-    return z.toJSONSchema(schema, { io: 'input' });
+    const input = z.toJSONSchema(schema, { io: 'input' });
+    z.toJSONSchema(schema, { io: 'output' });
+    rejectValueChanges(schema, 'visualizer');
+    return input;
   } catch (cause) {
     throw new SetcastError(
       `Plugin "${packageName}" has a visualizer schema for "${name}" that JSON Schema cannot represent: ${(cause as Error).message}`,

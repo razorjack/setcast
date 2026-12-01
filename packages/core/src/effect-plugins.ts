@@ -54,7 +54,7 @@ function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
   try {
     input = z.toJSONSchema(schema, { io: 'input' });
     z.toJSONSchema(schema, { io: 'output' });
-    rejectValueChanges(schema);
+    rejectValueChanges(schema, 'effect');
   } catch (cause) {
     throw new SetcastError(
       `Plugin "${packageName}" has an effect schema for "${name}" that JSON Schema cannot represent: ${(cause as Error).message}`,
@@ -71,12 +71,12 @@ function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
 }
 
 /**
- * Rejects `transform` (also inside `preprocess`) and `catch` anywhere in the schema. JSON Schema
- * conversion accepts both in some positions, but they change a value as it parses, so a saved
- * scene that writes the parsed entry back would change it again on the next load, and `catch`
- * would turn an invalid value into a valid one without an error.
+ * Rejects `transform` (also inside `preprocess`) and `catch` anywhere in a plugin's schema. JSON
+ * Schema conversion accepts both in some positions, but they change a value as it parses, so a
+ * saved scene or `inspect --appearance` output that writes the parsed entry back would change it
+ * again on the next load, and `catch` would turn an invalid value into a valid one without an error.
  */
-function rejectValueChanges(schema: z.ZodType) {
+export function rejectValueChanges(schema: z.ZodType, kind: 'visualizer' | 'effect') {
   const seen = new Set<unknown>();
   const visit = (node: unknown) => {
     if (seen.has(node) || !isSchema(node)) return;
@@ -84,7 +84,7 @@ function rejectValueChanges(schema: z.ZodType) {
     const { def } = node._zod;
     if (def.type === 'transform' || def.type === 'catch')
       throw new Error(
-        `${def.type === 'catch' ? 'catch' : 'Transforms'} cannot appear in an effect schema`,
+        `${def.type === 'catch' ? 'catch' : 'Transforms'} cannot appear in ${kind === 'effect' ? 'an effect' : 'a visualizer'} schema`,
       );
     for (const member of Object.values(def)) {
       if (Array.isArray(member)) member.forEach(visit);

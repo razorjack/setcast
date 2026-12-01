@@ -265,6 +265,10 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
       export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), assets: [7] }] };`,
     callable: `import { z } from ${zod};
       export default { apiVersion: 1, visualizers: [{ name: 'call', schema: z.strictObject({ name: z.literal('call'), run: z.function() }) }] };`,
+    shifting: `import { z } from ${zod};
+      export default { apiVersion: 1, visualizers: [{ name: 'shift', schema: z.strictObject({ name: z.literal('shift'), bars: z.number().transform((bars) => bars * 2) }) }] };`,
+    forgiving: `import { z } from ${zod};
+      export default { apiVersion: 1, visualizers: [{ name: 'forgive', schema: z.strictObject({ name: z.literal('forgive'), bars: z.number().catch(32) }) }] };`,
   };
   for (const [name, schema] of Object.entries(definitions))
     await localPackage(join(project, `plugins/${name}`), schema, { name });
@@ -307,6 +311,12 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
   );
   await expect(loadPlugins(project, ['./plugins/callable'])).rejects.toThrow(
     'Plugin "callable" has a visualizer schema for "call" that JSON Schema cannot represent',
+  );
+  await expect(loadPlugins(project, ['./plugins/shifting'])).rejects.toThrow(
+    'Plugin "shifting" has a visualizer schema for "shift" that JSON Schema cannot represent',
+  );
+  await expect(loadPlugins(project, ['./plugins/forgiving'])).rejects.toThrow(
+    'Plugin "forgiving" has a visualizer schema for "forgive" that JSON Schema cannot represent: catch cannot appear in a visualizer schema',
   );
 });
 

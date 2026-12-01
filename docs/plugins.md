@@ -465,7 +465,7 @@ show it in the page's console. The others appear when the project loads, before 
 | `Plugin "…" gives … the stylesheet "…", which contains !important` | `!important` in any spelling, also inside a string or written with CSS escapes; in a theme it would beat the project's `css:` file | Remove it; raise specificity or set the property inline |
 | `Plugin "…" declares unknown asset field "…" for … "…"` | A field in `assets` that the plugin's schema lacks | Add the field to the schema |
 | `Plugin "…" has an invalid schema for "…"` | A visualizer schema that is not an object with `name: z.literal(name)` | See [visualizer packages](visualizer-plugins.md) |
-| `Plugin "…" has a visualizer schema for "…" that JSON Schema cannot represent` | Functions, transforms or other types without a JSON form | Use JSON-compatible Zod types |
+| `Plugin "…" has a visualizer schema for "…" that JSON Schema cannot represent` | Functions, transforms, `preprocess`, `catch` or other types without a JSON form | Use JSON-compatible Zod types |
 | `Plugin "…" provides visualizer "…", which is already a visualizer` | A built-in, another plugin of the package or another listed package has the name | Rename, or list only one of the packages |
 | `Plugin "…" provides effect "…", but "…" is already an effect` | A built-in, another plugin of the package or another listed package has the name | Rename, or list only one of the packages |
 | `… would own fx-…, a reaction target of "…"` | One effect name is another followed by a hyphen, such as `grain-flicker` | Rename so neither name extends the other |
