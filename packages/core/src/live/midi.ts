@@ -14,8 +14,39 @@ export const MIDI_ACTIONS = [
   'scene-6',
   'scene-7',
   'scene-8',
+  'control-1',
+  'control-2',
+  'control-3',
+  'control-4',
+  'control-5',
+  'control-6',
+  'control-7',
+  'control-8',
 ] as const;
 export type MidiAction = (typeof MIDI_ACTIONS)[number];
+
+/** The live control an action sets, counted from 1, or null when it sets none. */
+export function controlAction(action: MidiAction): number | null {
+  if (!action.startsWith('control-')) return null;
+  return Number(action.slice('control-'.length));
+}
+
+/** Actions that set a level from a control change; the MIDI buffer coalesces their values. */
+export const isLevelAction = (action: MidiAction): boolean =>
+  action === 'intensity' || action === 'brightness' || controlAction(action) !== null;
+
+/**
+ * The level a control action sets. A control change sets its value; a note-on toggles the
+ * control, so 0 becomes 1 and any other level becomes 0. `current` is the control's setting.
+ */
+export function controlActionLevel(
+  kind: MidiMessage['kind'],
+  value: number,
+  current: number,
+): number {
+  if (kind === 'cc') return value;
+  return current === 0 ? 1 : 0;
+}
 
 /** The scene pad an action recalls, counted from 0, or null when it recalls none. */
 export function scenePad(action: MidiAction): number | null {
@@ -40,7 +71,7 @@ const mappingRecord = z
     MidiKeySchema,
     z.enum(MIDI_ACTIONS, {
       error:
-        'Choose intensity, brightness, blackout, branding, messages or scene-1 through scene-8.',
+        'Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.',
     }),
   )
   .refine((mapping) => Object.keys(mapping).length <= 256, {

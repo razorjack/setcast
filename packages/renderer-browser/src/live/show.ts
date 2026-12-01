@@ -1,10 +1,16 @@
-import { scenePad, type ResolvedLiveProject } from '@setcast/core';
+import {
+  controlAction,
+  controlActionLevel,
+  scenePad,
+  type MidiControl,
+  type ResolvedLiveProject,
+} from '@setcast/core';
 import { useSequence } from './sequence-session.ts';
 import { usePreparedScene } from './prepared-scene.ts';
 import { usePerformance, type LivePerformance } from './performance.ts';
 import { useSceneBank, useSceneRecall, type SceneBank, type SceneRecall } from './bank.tsx';
 import { useSessionJournal } from './journal.tsx';
-import { useMidi, type MidiAction } from './midi.ts';
+import { useMidi } from './midi.ts';
 import type { SceneControl } from './scene-control.ts';
 import type { LiveInput } from './input.ts';
 import { useAnnouncements } from './announcements.ts';
@@ -77,8 +83,14 @@ function midiDispatch({
   bank: SceneBank;
   recall: SceneRecall;
 }) {
-  return (action: MidiAction, value: number) => {
-    if (action === 'intensity') performance.change({ intensity: value * 2 });
+  return ({ action, value, kind }: MidiControl) => {
+    const control = controlAction(action);
+    if (control !== null)
+      performance.setControl(
+        control,
+        controlActionLevel(kind, value, performance.control(control)),
+      );
+    else if (action === 'intensity') performance.change({ intensity: value * 2 });
     else if (action === 'brightness') performance.change({ brightness: value });
     else if (action === 'blackout') performance.toggleBlackout();
     else if (action === 'branding') scene.branding.toggle('visible');

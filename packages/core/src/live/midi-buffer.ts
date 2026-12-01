@@ -1,14 +1,23 @@
-import { midiKey, type MidiAction, type MidiMapping, type MidiMessage } from './midi.ts';
+import {
+  controlAction,
+  isLevelAction,
+  midiKey,
+  type MidiAction,
+  type MidiMapping,
+  type MidiMessage,
+} from './midi.ts';
 
 export interface MidiControl {
   action: MidiAction;
   value: number;
+  /** The message that set it: control actions toggle on a note and follow a control change. */
+  kind: MidiMessage['kind'];
 }
 
 /** Feed decoded messages and validated immutable mappings. Hosts own flush cadence. */
 export class MidiControlBuffer {
   private mapping: MidiMapping | null = null;
-  private pending = new Map<MidiAction, number>();
+  private pending = new Map<MidiAction, MidiControl>();
   private pressed = new Set<string>();
 
   push(message: MidiMessage, mapping: MidiMapping): MidiControl | null {
@@ -16,8 +25,14 @@ export class MidiControlBuffer {
     const key = midiKey(message);
     const action = mapping[key];
     if (!action) return null;
-    if (action === 'intensity' || action === 'brightness') {
-      this.pending.set(action, message.value);
+    const control = { action, value: message.value, kind: message.kind };
+    if (message.kind === 'note' && controlAction(action) !== null) {
+      // The note came after any coalesced control change, so it decides the control's level.
+      this.pending.delete(action);
+      return control;
+    }
+    if (isLevelAction(action)) {
+      this.pending.set(action, control);
       return null;
     }
     if (message.kind === 'cc') {
@@ -28,12 +43,12 @@ export class MidiControlBuffer {
       if (this.pressed.has(key)) return null;
       this.pressed.add(key);
     }
-    return { action, value: message.value };
+    return control;
   }
 
   flush(mapping: MidiMapping): MidiControl[] {
     this.sync(mapping);
-    const controls = [...this.pending].map(([action, value]) => ({ action, value }));
+    const controls = [...this.pending.values()];
     this.pending.clear();
     return controls;
   }

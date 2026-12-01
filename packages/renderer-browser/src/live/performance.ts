@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   DEFAULT_PERFORMANCE,
+  controlLevel,
   nextBar,
   rampAt,
+  withControl,
   type PerformanceEvent,
   type PerformanceState,
   type ResolvedLiveProject,
@@ -53,6 +55,10 @@ export class LivePerformance {
     this.target = { ...this.target, ...patch };
     this.fade({ ...this.target, brightness: this.blackout ? 0 : this.target.brightness }, duration);
   };
+  /** The setting of control `control` (1 to 8), the level its slider shows. */
+  control = (control: number) => controlLevel(this.target, control);
+  setControl = (control: number, level: number) =>
+    this.change({ controls: withControl(this.target.controls, control, level) });
   toggleBlackout = () => {
     this.blackout = !this.blackout;
     if (this.transition?.phase !== 'loading') this.finish(false);

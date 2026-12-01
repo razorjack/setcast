@@ -7,6 +7,7 @@ import {
   learnMidiMapping,
   MidiControlBuffer,
   type MidiAction,
+  type MidiControl,
   type MidiMapping,
   type MidiConfig,
 } from '@setcast/core';
@@ -15,7 +16,7 @@ import type { Report } from '../player/report.ts';
 export { midiMessage, midiKey, type MidiAction } from '@setcast/core';
 
 export function useMidi(
-  dispatch: (action: MidiAction, value: number) => void,
+  dispatch: (control: MidiControl) => void,
   report: Report,
   initial?: MidiConfig,
 ) {
@@ -61,7 +62,7 @@ export type LiveMidi = ReturnType<typeof useMidi>;
 
 type MidiLatest = {
   current: {
-    dispatch: (action: MidiAction, value: number) => void;
+    dispatch: (control: MidiControl) => void;
     mapping: MidiMapping;
     learning: MidiAction | null;
   };
@@ -86,15 +87,15 @@ function useMidiInput(
         return;
       }
       const control = controls.push(message, latest.current.mapping);
-      if (control) latest.current.dispatch(control.action, control.value);
+      if (control) latest.current.dispatch(control);
     };
     const timer = window.setInterval(() => {
       if (latest.current.learning) {
         controls.reset();
         return;
       }
-      for (const { action, value } of controls.flush(latest.current.mapping))
-        latest.current.dispatch(action, value);
+      for (const control of controls.flush(latest.current.mapping))
+        latest.current.dispatch(control);
     }, 100);
     input.addEventListener('midimessage', receive);
     return () => {

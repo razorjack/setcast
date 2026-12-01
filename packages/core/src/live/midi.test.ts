@@ -4,6 +4,8 @@ import {
   MidiConfigSchema,
   MidiMappingSchema,
   MidiProfileSchema,
+  controlAction,
+  controlActionLevel,
   learnMidiMapping,
   midiMessage,
   midiKey,
@@ -84,7 +86,7 @@ test('continuous controls coalesce while CC switches dispatch once per rising ed
   const mapping = { 'cc:1:7': 'brightness' as const, 'cc:1:44': 'blackout' as const };
   for (const value of [1, 40, 80])
     expect(controls.push(midiMessage([0xb0, 7, value])!, mapping)).toBeNull();
-  expect(controls.flush(mapping)).toEqual([{ action: 'brightness', value: 80 / 127 }]);
+  expect(controls.flush(mapping)).toEqual([{ action: 'brightness', value: 80 / 127, kind: 'cc' }]);
   expect(controls.flush(mapping)).toEqual([]);
   expect(controls.push(midiMessage([0xb0, 44, 127])!, mapping)?.action).toBe('blackout');
   expect(controls.push(midiMessage([0xb0, 44, 127])!, mapping)).toBeNull();
@@ -109,4 +111,34 @@ test('scene actions name their pad from 0; other actions name none', () => {
   expect(scenePad('scene-1')).toBe(0);
   expect(scenePad('scene-8')).toBe(7);
   expect(scenePad('blackout')).toBeNull();
+});
+
+test('control actions follow a control change and toggle on a note at the same full value', () => {
+  const controls = new MidiControlBuffer();
+  const mapping = { 'cc:1:20': 'control-1' as const, 'note:1:60': 'control-1' as const };
+  expect(controls.push(midiMessage([0xb0, 20, 127])!, mapping)).toBeNull();
+  const [knob] = controls.flush(mapping);
+  expect(knob).toEqual({ action: 'control-1', value: 1, kind: 'cc' });
+  const pad = controls.push(midiMessage([0x90, 60, 127])!, mapping);
+  expect(pad).toEqual({ action: 'control-1', value: 1, kind: 'note' });
+  expect(controlActionLevel(knob!.kind, knob!.value, 1)).toBe(1);
+  expect(controlActionLevel(pad!.kind, pad!.value, 1)).toBe(0);
+  expect(controlActionLevel(pad!.kind, pad!.value, 0)).toBe(1);
+  expect(controlActionLevel(pad!.kind, pad!.value, 0.3)).toBe(0);
+  expect(midiMessage([0x80, 60, 0])).toBeNull();
+  controls.push(midiMessage([0xb0, 20, 64])!, mapping);
+  controls.push(midiMessage([0x90, 60, 127])!, mapping);
+  expect(controls.flush(mapping)).toEqual([]);
+});
+
+test('control actions name their control from 1 and map without a default', () => {
+  expect(controlAction('control-1')).toBe(1);
+  expect(controlAction('control-8')).toBe(8);
+  expect(controlAction('scene-1')).toBeNull();
+  expect(Object.values(DEFAULT_MIDI).some((action) => controlAction(action) !== null)).toBe(false);
+  expect(MidiMappingSchema.parse({ 'cc:1:20': 'control-8' })).toEqual({ 'cc:1:20': 'control-8' });
+  const invalid = MidiMappingSchema.safeParse({ 'cc:1:20': 'control-9' });
+  expect(invalid.error?.issues[0]?.message).toBe(
+    'Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.',
+  );
 });
