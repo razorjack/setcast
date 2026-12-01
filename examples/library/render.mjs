@@ -33,6 +33,7 @@ function reportError(error) {
 }
 
 async function renderProject(projectDir, options) {
+  const range = options.range ? parseRange(options.range) : undefined;
   const loaded = await loadProject(projectDir, {
     themes,
     configFile: options.config,
@@ -40,7 +41,6 @@ async function renderProject(projectDir, options) {
   });
   for (const warning of loaded.warnings) console.warn(`warning: ${warning}`);
 
-  const range = options.range ? parseRange(options.range) : undefined;
   const out = options.out ? resolve(options.out) : resolve(loaded.dir, loaded.config.output.file);
 
   const project = readsWholeSet(loaded.project)
@@ -66,8 +66,9 @@ async function renderProject(projectDir, options) {
 
 /** `0:30-0:40` as seconds. `render` clips the end to the recording and rejects a late start. */
 function parseRange(text) {
-  const [start, end] = text.split('-').map((part) => parseTime(part));
-  if (start === null || end === null || end === undefined || end <= start)
+  const parts = text.split('-');
+  const [start, end] = parts.map((part) => parseTime(part));
+  if (parts.length !== 2 || start === null || end === null || end <= start)
     throw new SetcastError(`Invalid --range "${text}".`, 'Use START-END, e.g. 0:30-0:40.');
   return [start, end];
 }
