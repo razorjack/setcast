@@ -355,11 +355,14 @@ interface RouteFacts {
 
 /**
  * Every control that `performance.controls` or a shown `automation:` state gives an entry. A ramp
- * without duration jumps to `to` at once, so its `from` is never shown.
+ * without duration jumps to `to` at once, so its `from` is never shown; an entry that a later one
+ * at the same time replaces, or that starts at the end of the recording, shows nothing.
  */
-function setControls({ performance, automation = [] }: ResolvedProject): Set<number> {
+function setControls({ performance, automation = [], mix }: ResolvedProject): Set<number> {
+  const end = toSeconds(mix.duration);
   let count = performance?.controls?.length ?? 0;
-  for (const { from, to, duration } of automation) {
+  for (const [index, { at, from, to, duration }] of automation.entries()) {
+    if (at >= end || automation[index + 1]?.at === at) continue;
     const shownFrom = duration > 0 ? (from.controls?.length ?? 0) : 0;
     count = Math.max(count, shownFrom, to.controls?.length ?? 0);
   }
