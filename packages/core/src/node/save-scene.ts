@@ -1,4 +1,4 @@
-import { pluginEntries, rebasePluginEntry } from './plugins.ts';
+import { localPackageDirectories, pluginEntries, rebasePluginEntry } from './plugins.ts';
 import { isPackagePath, pluginAssets } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory } from './copy-scenes.ts';
 import { constants } from 'node:fs';
@@ -207,9 +207,11 @@ async function copyScenes(
   for (const [index, entry] of config.scenes.entries()) {
     const source = await sceneDirectory(root, entry.preset);
     const preset = `scenes/${index}`;
-    await copySceneDirectory(source, join(output, preset));
+    const resolved = project.scenes?.[index]?.scene;
+    const packages = await localPackageDirectories(root, resolved?.plugins ?? []);
+    await copySceneDirectory(source, join(output, preset), packages);
     await rewriteScene(root, selection, {
-      resolved: project.scenes?.[index]?.scene,
+      resolved,
       from: relative(root, source).split(sep).join('/'),
       to: posix.join(basename(output), preset),
     });

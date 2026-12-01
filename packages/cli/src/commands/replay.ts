@@ -9,6 +9,7 @@ import {
   sceneDirectory,
   copySceneDirectory,
   loadLiveProject,
+  localPackageDirectories,
   rebasePluginEntry,
   rebaseScene,
 } from '@setcast/core/node';
@@ -95,7 +96,8 @@ async function copyScenes(
       config.plugins = config.plugins.map((entry: string) =>
         rebasePluginEntry(entry, location, moved),
       );
-    await copySceneDirectory(source, join(output, target));
+    const packages = await localPackageDirectories(source, project.plugins ?? []);
+    await copySceneDirectory(source, join(output, target), packages);
     await writeFile(join(output, target, 'live.yaml'), stringify(config));
     scene.preset = target;
   }

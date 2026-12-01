@@ -341,6 +341,18 @@ function segments(path: string): string[] {
     .filter((segment) => segment && segment !== '.');
 }
 
+/** The real directories of the local packages among `plugins`, whose `resolveFrom` is relative to `root`. */
+export async function localPackageDirectories(
+  root: string,
+  plugins: readonly ResolvedPlugin[],
+): Promise<string[]> {
+  const local = plugins.filter((plugin) => isPackagePath(plugin.entry));
+  const directories = local.map((plugin) =>
+    realpath(resolve(root, plugin.resolveFrom, plugin.entry)),
+  );
+  return [...new Set(await Promise.all(directories))];
+}
+
 /** The `plugins:` list that names a scene's packages from directory `to`, each package once. */
 export function pluginEntries(plugins: readonly ResolvedPlugin[], to: string): string[] {
   const entries = new Map<string, string>();

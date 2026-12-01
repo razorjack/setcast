@@ -49,6 +49,7 @@ export {
   pluginRegistration,
   assertPluginSet,
   sceneEffectCatalog,
+  localPackageDirectories,
   rebasePluginEntry,
   pluginEntries,
   type PluginCatalogs,

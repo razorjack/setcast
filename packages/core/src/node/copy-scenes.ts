@@ -1,5 +1,5 @@
 import { cp, lstat, realpath } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import { SetcastError } from '../errors.ts';
 
 export async function sceneDirectory(root: string, preset: string): Promise<string> {
@@ -13,8 +13,16 @@ export async function sceneDirectory(root: string, preset: string): Promise<stri
   return source;
 }
 
-/** Presets contain copied media, so links are unnecessary and must not escape on relocation. */
-export async function copySceneDirectory(source: string, target: string) {
+/**
+ * Presets contain copied media, so links are unnecessary and must not escape on relocation.
+ * `node_modules` and the `packages` directories (local plugin packages, which the copied YAML
+ * keeps naming in place) are left out.
+ */
+export async function copySceneDirectory(
+  source: string,
+  target: string,
+  packages: readonly string[] = [],
+) {
   if (!outside(relative(source, target)))
     throw new SetcastError(
       'Cannot copy a scene into itself.',
@@ -23,6 +31,7 @@ export async function copySceneDirectory(source: string, target: string) {
   await cp(source, target, {
     recursive: true,
     filter: async (path) => {
+      if (basename(path) === 'node_modules' || packages.includes(resolve(path))) return false;
       const info = await lstat(path);
       if (!info.isFile() && !info.isDirectory())
         throw new SetcastError(
