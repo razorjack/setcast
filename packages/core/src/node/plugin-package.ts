@@ -398,12 +398,47 @@ const forbiddenHints: Record<string, string> = {
     'An important declaration in a layer would beat the theme and project rules that must win over plugin CSS. Remove !important; raise specificity or set the property inline instead.',
 };
 
-/** `@import` or `!important` outside comments, in any spelling CSS accepts, or null. */
+/**
+ * `@import` or `!important` outside comments, in any spelling CSS accepts, or null. Strings count,
+ * and CSS escapes such as `\69` are decoded first, so `!\69mportant` is found too.
+ */
 export function stylesheetViolation(css: string): '@import' | '!important' | null {
-  const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const code = decodeEscapes(withoutComments(css));
   if (/@import\b/i.test(code)) return '@import';
   if (/!\s*important\b/i.test(code)) return '!important';
   return null;
+}
+
+/** The stylesheet without its comments; comment-like text inside a string stays. */
+function withoutComments(css: string): string {
+  let code = '';
+  let quote: string | null = null;
+  for (let index = 0; index < css.length; index++) {
+    const character = css[index]!;
+    if (quote) {
+      code += character;
+      if (character === '\\') code += css[++index] ?? '';
+      else if (character === quote) quote = null;
+    } else if (character === '/' && css[index + 1] === '*') {
+      const end = css.indexOf('*/', index + 2);
+      index = end === -1 ? css.length : end + 1;
+    } else if (character === '\\') {
+      code += character + (css[++index] ?? '');
+    } else {
+      if (character === '"' || character === "'") quote = character;
+      code += character;
+    }
+  }
+  return code;
+}
+
+/** CSS escapes decoded: up to six hex digits and one optional space, or one escaped character. */
+function decodeEscapes(css: string): string {
+  return css.replace(/\\(?:([0-9a-fA-F]{1,6})\s?|([^\n0-9a-fA-F]))/g, (_, hex, character) => {
+    if (!hex) return character;
+    const point = Number.parseInt(hex, 16);
+    return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '\ufffd';
+  });
 }
 
 /** A plugin stylesheet as the browser applies it: url()s inlined, inside `@layer fallback`. */
