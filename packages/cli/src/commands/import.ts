@@ -7,15 +7,17 @@ import {
   importers,
   importPlays,
   recognizes,
+  ConfigError,
   SetcastError,
   ProjectConfigSchema,
+  zodIssues,
   compileMix,
   type ImportedPlay,
   type ImportSource,
   type ListedImporter,
 } from '@setcast/core';
 import { CONFIG_FILE, loadImporters } from '@setcast/core/node';
-import { parseDocument, stringify } from 'yaml';
+import { parseDocument, stringify, type Document } from 'yaml';
 import { load } from '../project.ts';
 import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag } from '../args.ts';
 import { bold, dim, highlightYaml, intro, log, outro, formatPath, steel } from '../ui.ts';
@@ -42,8 +44,8 @@ export async function run(argv: string[]): Promise<void> {
   const options = parseOptions(argv);
 
   intro('import');
-  const source = await readTracklist(options.file);
   const candidates = await loadImporters(options.dir, { configFile: options.configFile });
+  const source = await readTracklist(options.file);
   const listed = selectImporter(source, candidates, options.format);
   const tracks = importPlays(listed, source);
   requireTracks(tracks, options.file);
@@ -156,10 +158,22 @@ async function replaceTracks(
     'plays',
     tracks.map((track) => ({ ...toYaml(track), evidence: [source] })),
   );
-  compileMix(ProjectConfigSchema.parse(doc.toJS()), toSeconds(loaded.project.mix.duration));
+  requireValidPlays(doc, configFile, toSeconds(loaded.project.mix.duration));
   // padding off so rewriting one block does not reformat `[1, 1.06]` elsewhere in the file
   await writeFile(path, doc.toString({ flowCollectionPadding: false }));
   return path;
+}
+
+/** The new plays checked against the recording, with issues reported against the written file. */
+function requireValidPlays(doc: Document, configFile: string, durationSeconds: number): void {
+  const parsed = ProjectConfigSchema.safeParse(doc.toJS());
+  if (!parsed.success) throw new ConfigError(configFile, zodIssues(parsed.error));
+  try {
+    compileMix(parsed.data, durationSeconds);
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    throw new ConfigError(configFile, error.issues);
+  }
 }
 
 async function readProjectConfig(dir: string, configFile: string): Promise<string> {

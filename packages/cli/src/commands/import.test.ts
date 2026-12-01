@@ -93,7 +93,12 @@ test('import --write --config replaces the plays of that file only, which must e
     expect(portrait).toContain('output: {width: 1080, height: 1920}');
     expect(await readFile(join(dir, 'setcast.yaml'), 'utf8')).toBe(main);
 
-    const absent = run(join(dir, 'set.txt'), dir, '--config', 'square.yaml');
+    await writeFile(join(dir, 'late.txt'), '00:20 Stigma - Too Late');
+    const late = run(join(dir, 'late.txt'), dir, '--config', 'portrait.yaml', '--write');
+    expect(late.status).toBe(2);
+    expect(late.stderr + late.stdout).toContain('portrait.yaml has 1 problem');
+
+    const absent = run(join(dir, 'missing.txt'), dir, '--config', 'square.yaml');
     expect(absent.status).toBe(2);
     expect(absent.stderr + absent.stdout).toContain(`No square.yaml found in ${dir}`);
   } finally {
