@@ -4,15 +4,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { type Page } from 'playwright';
 import { loadLiveProject, loadProject } from '@setcast/core/node';
-import {
-  evaluateModulation,
-  performanceAt,
-  readSession,
-  replayEvents,
-  DEFAULT_PERFORMANCE,
-  Timeline,
-  silentAnalyzer,
-} from '@setcast/core';
+import { readSession, replayEvents } from '@setcast/core';
 import { themes } from '../../themes/src/index.ts';
 import { play } from '../src/index.ts';
 import { launchLiveBrowser, pageErrors, writeFixture } from './live-harness.ts';
@@ -107,7 +99,6 @@ try {
   assert.equal(await page.getByLabel('Tempo (BPM)', { exact: true }).inputValue(), '120');
   assert.equal(await page.getByLabel('Control 1', { exact: true }).inputValue(), '0.4');
   await stageVariable(page, '--mod-knob', '0.8');
-  const liveKnob = await stageValue(page, '--mod-knob');
   await page.getByText('MIDI controls', { exact: true }).click();
   await page.getByRole('button', { name: 'Connect MIDI', exact: true }).click();
   await page.getByLabel('MIDI input', { exact: true }).selectOption('fixture');
@@ -119,6 +110,13 @@ try {
     () =>
       (document.querySelector('input[aria-label="Intensity"]') as HTMLInputElement)?.value === '2',
   );
+  await page.getByLabel('MIDI action').selectOption('control-1');
+  await page.getByRole('button', { name: 'Learn MIDI', exact: true }).click();
+  await page.evaluate(() => window.emitMidi([0xb0, 21, 0]));
+  await page.getByRole('button', { name: 'Learn MIDI', exact: true }).waitFor();
+  await page.evaluate(() => window.emitMidi([0xb0, 21, 102]));
+  await stageVariable(page, '--mod-knob', String(Math.round((2 * 102 * 10000) / 127) / 10000));
+  const liveKnob = await stageValue(page, '--mod-knob');
   const popupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Operator window', exact: true }).click();
   const operator = await popupPromise;
@@ -230,9 +228,8 @@ function stageValue(page: Page, name: string) {
 }
 
 /**
- * `--mod-knob` one second before the journal ends, in the project that `setcast replay` makes of
- * it. Plain Node cannot load the React frame assembly, so this composes the same core functions
- * `resolveFrame` does: the scene shown then, the automation's performance and its routes.
+ * `--mod-knob` one second before the journal ends, drawn by the recorded player from the project
+ * that `setcast replay` makes of the journal.
  */
 async function replayedKnob(file: string, journal: ReturnType<typeof readSession>) {
   execFileSync(
@@ -248,28 +245,33 @@ async function replayedKnob(file: string, journal: ReturnType<typeof readSession
     ],
     { stdio: 'pipe' },
   );
-  const directory = (await readdir(root)).find((entry) => entry.startsWith('replay-'))!;
-  const { project } = await loadProject(join(root, directory), {
-    themes,
-    probeDuration: async () => 300,
-  });
-  const time = journal.events.at(-1)!.sample / journal.header.sampleRate - 1;
-  const scene = project.scenes!.filter((entry) => entry.at <= time).at(-1)!.scene;
-  const performance = performanceAt(
-    project.performance ?? DEFAULT_PERFORMANCE,
-    project.automation ?? [],
-    time,
+  const directory = join(
+    root,
+    (await readdir(root)).find((entry) => entry.startsWith('replay-'))!,
   );
-  const values = evaluateModulation(scene.modulation, {
-    time,
-    fps: project.fps,
-    mix: new Timeline(project.mix).at(time),
-    analyzer: silentAnalyzer,
-    bpm: scene.bpm,
-    beatOffset: scene.beatOffset,
-    controls: performance.controls,
-  });
-  return String(values.knob);
+  const { project } = await loadProject(directory, { themes, probeDuration: async () => 300 });
+  const replayed = await play(project, { projectDir: directory, port: 0 });
+  const viewer = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  try {
+    await viewer.goto(replayed.url);
+    await viewer.getByRole('button', { name: 'Play (Space)', exact: true }).click();
+    await viewer.getByRole('button', { name: 'Pause (Space)', exact: true }).click();
+    const time = journal.events.at(-1)!.sample / journal.header.sampleRate - 1;
+    const frame = Math.round(time * project.fps);
+    // The dock, and its scrubber, stay hidden until the pointer moves.
+    await viewer.mouse.move(720, 980);
+    await viewer.getByLabel('Seek', { exact: true }).fill(String(frame / project.fps));
+    await viewer.waitForFunction(
+      (frame) => Number(document.querySelector('main')?.getAttribute('data-frame')) === frame,
+      frame,
+    );
+    return await viewer.evaluate(() =>
+      document.querySelector<HTMLElement>('main .setcast')!.style.getPropertyValue('--mod-knob'),
+    );
+  } finally {
+    await viewer.close();
+    await replayed.close();
+  }
 }
 
 /** A silent 8 kHz mono 16-bit WAV, standing in for the separately recorded master. */
