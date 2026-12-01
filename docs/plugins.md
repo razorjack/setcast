@@ -277,7 +277,7 @@ export default {
 | --- | --- | --- |
 | `name` | yes | The name `--format` selects. It must differ from the built-in importers (`cue`, `plain`) and from every other listed importer |
 | `description` | no | One line on the format |
-| `test` | yes | `(source) => boolean`: whether the file looks like this importer's format |
+| `test` | yes | `(source) => boolean`: whether the file looks like this importer's format. Any other return value is a `TypeError` |
 | `parse` | yes | `(source) => rows`: the plays the file lists |
 
 `source` is `{ path, bytes, text }`: the path as the user gave it, the file's bytes as a
@@ -498,6 +498,7 @@ show it in the page's console. The others appear when the project loads, before 
 | `Importer "…" from … failed on …: …` | A package importer threw an error that is not a `SetcastError`; the original is the `cause` | Check that the file has the importer's format, choose another with `--format`, or report it to the package author |
 | `Importer "…" from … returned an invalid row for …: row …, field …: …` (or `an invalid result`) | `parse` returned something other than a list of `{ at, title, artist?, label? }` rows | Fix the importer; see [Importers](#importers) |
 | `Unknown importer "…" in --format.` | `--format` names no built-in or listed importer | Choose one of the importers the hint lists |
+| `Importer "…" from … returned … from test for …; test must return true or false.` | `test` returned something other than a boolean (a `TypeError`) | Return `true` or `false` |
 | `No importer recognizes …` | No importer's `test` accepts the file | Choose an importer with `--format`, or list the package that reads the format |
 | `Unknown effect "…" in the address` | A player or preview URL toggles an effect the project does not load | Choose one of the listed effects |
 | `Plugin "…" changed after it was loaded` | Package files changed while the command ran | Restart the command |

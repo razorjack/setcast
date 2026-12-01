@@ -29,7 +29,11 @@ export interface ListedImporter {
 
 /** Whether the importer recognizes `source`. */
 export function recognizes(listed: ListedImporter, source: ImportSource): boolean {
-  return Boolean(attributed(listed, source, () => listed.importer.test(source)));
+  const recognized: unknown = attributed(listed, source, () => listed.importer.test(source));
+  if (typeof recognized === 'boolean') return recognized;
+  throw new TypeError(
+    `${importerLabel(listed)} returned ${received(recognized)} from test for ${source.path}; test must return true or false.`,
+  );
 }
 
 /**

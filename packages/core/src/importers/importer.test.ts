@@ -134,3 +134,24 @@ test("a SetcastError and a built-in's failure pass through unchanged", () => {
     ),
   ).toThrow(builtIn);
 });
+
+test('recognizes requires test to return a boolean', () => {
+  expect(
+    recognizes(
+      importer(
+        () => [],
+        () => false,
+      ),
+      source,
+    ),
+  ).toBe(false);
+  const sniffing = importer(
+    () => [],
+    () => 'yes' as never,
+  );
+  expect(() => recognizes(sniffing, source)).toThrow(
+    new TypeError(
+      'Importer "history" from setcast-import-history returned "yes" from test for history.txt; test must return true or false.',
+    ),
+  );
+});
