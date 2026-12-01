@@ -1,4 +1,3 @@
-import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   formatDuration,
@@ -8,16 +7,20 @@ import {
   detectSections,
   estimateBpm,
   formatTime,
-  formatTimecode,
   SetcastError,
-  ProjectConfigSchema,
-  compileMix,
   summarizeEnvelope,
   type Envelope,
   type DraftAnnotation,
 } from '@setcast/core';
-import { readEnvelope, type LoadedProject } from '@setcast/core/node';
-import { isSeq, parseDocument, stringify, type Document } from 'yaml';
+import {
+  draftAnnotationEntry,
+  draftChanges,
+  mergeDraftAnnotations,
+  readEnvelope,
+  type DraftChanges,
+  type LoadedProject,
+} from '@setcast/core/node';
+import { stringify } from 'yaml';
 import { load } from '../project.ts';
 import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag } from '../args.ts';
 import {
@@ -45,9 +48,6 @@ Drafts retain detected times; review them before accepting with --write.
 
 Buildups follow musical intent rather than energy, so those stay yours to place.`;
 
-/** A drafted event this close to one already in the project is the same event. */
-const SAME_EVENT_SECONDS = 2;
-
 /** Bar heights of the energy overview, quietest first. */
 const LEVELS = '▁▂▃▄▅▆▇█';
 
@@ -61,15 +61,9 @@ interface AnalyzeOptions {
 interface AnalysisDraft {
   annotations: DraftAnnotation[];
   bpm: number | null;
-  offset: number | null;
+  beatOffset: number | null;
   seconds: number;
   energy: Envelope;
-}
-
-interface AnalysisChanges {
-  annotations: DraftAnnotation[];
-  tempo: number | null;
-  offset: number | null;
 }
 
 export async function run(argv: string[]): Promise<void> {
@@ -78,6 +72,7 @@ export async function run(argv: string[]): Promise<void> {
   intro('analyze');
   const loaded = await load(options.dir, { configFile: options.configFile });
   const analysis = await analyzeProject(loaded, options.sensitivity);
+  const configFile = loaded.configFile!;
 
   showAnalysis(analysis);
   if (analysis.annotations.length === 0 && !analysis.bpm) {
@@ -85,19 +80,20 @@ export async function run(argv: string[]): Promise<void> {
     return;
   }
 
-  const changes = changesFor(loaded, analysis);
   if (!options.write) {
-    printDraft(analysis.annotations, changes, loaded.configFile!);
+    printDraft(analysis.annotations, draftChanges(loaded.config, analysis), configFile);
     return;
   }
 
-  if (changes.annotations.length === 0 && !changes.tempo) {
-    outro(`${loaded.configFile} already has all of these.`);
+  const { file, changes } = await mergeDraftAnnotations(loaded.dir, analysis, {
+    configFile,
+    durationSeconds: toSeconds(loaded.project.mix.duration),
+  });
+  if (changes.annotations.length === 0 && !changes.bpm) {
+    outro(`${configFile} already has all of these.`);
     return;
   }
-
-  const path = await updateProject(loaded, changes);
-  showWrittenChanges(path, changes);
+  showWrittenChanges(file, changes);
 }
 
 function parseOptions(argv: string[]): AnalyzeOptions {
@@ -143,7 +139,7 @@ function draftFrom(energy: Envelope, sensitivity: number): AnalysisDraft {
   return {
     annotations: drafted,
     bpm,
-    offset: bpm ? estimateBeatOffset(energy, bpm) : null,
+    beatOffset: bpm ? estimateBeatOffset(energy, bpm) : null,
     seconds: energy.bass.length * energy.hop,
     energy,
   };
@@ -200,85 +196,26 @@ const eventLine = (event: DraftAnnotation): string => {
   return `${time}  ${accent(name)} ${dim(`intensity ${event.intensity.toFixed(2)}`)}`;
 };
 
-function changesFor(loaded: LoadedProject, analysis: AnalysisDraft): AnalysisChanges {
-  const stated = loaded.config.annotations;
-  const isNew = (drafted: DraftAnnotation) =>
-    !stated.some(
-      (event) =>
-        event.scope === 'mix' &&
-        event.kind === drafted.kind &&
-        Math.abs(toSeconds(event.at) - drafted.at) < SAME_EVENT_SECONDS,
-    );
-
-  return {
-    annotations: analysis.annotations.filter(isNew),
-    tempo: newTempo(loaded.config.bpm, analysis.bpm),
-    offset: analysis.offset,
-  };
-}
-
-/** A project that already states a tempo keeps it; analysis only fills in an empty `bpm:`. */
-const newTempo = (stated: number | undefined, detected: number | null): number | null => {
-  if (stated !== undefined || !detected) return null;
-  return Math.round(detected * 10) / 10;
-};
-
 /** The dry run prints every drafted event, not just the ones the configuration is missing. */
 function printDraft(
   annotations: DraftAnnotation[],
-  changes: AnalysisChanges,
+  changes: DraftChanges,
   configFile: string,
 ): void {
   const draft: Record<string, unknown> = {};
-  if (changes.tempo) {
-    draft.bpm = changes.tempo;
-    draft.beatOffset = changes.offset;
+  if (changes.bpm) {
+    draft.bpm = changes.bpm;
+    draft.beatOffset = changes.beatOffset;
   }
-  draft.annotations = annotations.map(toYaml);
+  draft.annotations = annotations.map(draftAnnotationEntry);
 
   process.stdout.write(`\n${highlightYaml(stringify(draft))}`);
   outro(`Add the block above to ${configFile}, or re-run with --write.`);
 }
 
-async function updateProject(loaded: LoadedProject, changes: AnalysisChanges): Promise<string> {
-  const path = join(loaded.dir, loaded.configFile!);
-  const doc = parseDocument(await readFile(path, 'utf8'));
-
-  if (changes.tempo) {
-    doc.set('bpm', changes.tempo);
-    if (!doc.has('beatOffset')) doc.set('beatOffset', changes.offset);
-  }
-  appendAnnotations(doc, changes.annotations);
-  compileMix(ProjectConfigSchema.parse(doc.toJS()), toSeconds(loaded.project.mix.duration));
-
-  // padding off so rewriting one block does not reformat `[1, 1.06]` elsewhere in the file
-  await writeFile(path, doc.toString({ flowCollectionPadding: false }));
-  return path;
-}
-
-/** Adds to the `annotations:` the user already wrote, so nothing of theirs is rewritten. */
-function appendAnnotations(doc: Document, annotations: DraftAnnotation[]): void {
-  const existing = doc.get('annotations');
-  if (isSeq(existing)) {
-    existing.flow = false;
-    for (const event of annotations) existing.add(doc.createNode(toYaml(event)));
-    return;
-  }
-  if (annotations.length) doc.set('annotations', annotations.map(toYaml));
-}
-
-function showWrittenChanges(path: string, changes: AnalysisChanges): void {
+function showWrittenChanges(path: string, changes: DraftChanges): void {
   const added: string[] = [];
   if (changes.annotations.length) added.push(`${changes.annotations.length} annotations`);
-  if (changes.tempo) added.push(`bpm: ${changes.tempo} with beatOffset`);
+  if (changes.bpm) added.push(`bpm: ${changes.bpm} with beatOffset`);
   outro(`Added ${added.join(' and ')} to ${formatPath(path)}`);
-}
-
-function toYaml(event: DraftAnnotation): Record<string, string | number> {
-  const yamlEvent: Record<string, string | number> = {
-    kind: event.kind,
-    at: formatTimecode(event.at),
-  };
-  if (event.kind === 'drop') yamlEvent.intensity = event.intensity;
-  return yamlEvent;
 }

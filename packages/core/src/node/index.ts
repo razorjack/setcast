@@ -12,6 +12,14 @@ export {
 } from './project.ts';
 export { themeCatalog, type ThemeCatalog } from './themes.ts';
 export { loadImporters } from './importers.ts';
+export {
+  draftAnnotationEntry,
+  draftChanges,
+  mergeDraftAnnotations,
+  type AnnotationDraft,
+  type DraftChanges,
+  type MergeDraftOptions,
+} from './draft-annotations.ts';
 export { audioDuration, probeAudio } from './media.ts';
 
 export { loadLiveProject, readLiveConfig, type LoadedLiveProject } from './live.ts';
