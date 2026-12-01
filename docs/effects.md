@@ -30,18 +30,19 @@ parameters; any other turns on with the defaults below.
 
 ## Effects from packages
 
-An installed npm package can add an effect. List the package in `plugins:` and use its effect in
-`effects:` like a built-in:
+A plugin package, a directory in the project or an installed npm package, can add effects. List
+the package in `plugins:` and use its effects in `effects:` like built-ins:
 
 ```yaml
-plugins: [setcast-fx-leak]
+plugins: [./plugins/leak]
 effects:
   - name: leak
     warmth: 0.8
 ```
 
 A package effect has the same `amount`, `fx-<name>` targets, default routes, layers, filters,
-`scope` and toggles as the built-ins below; its own README lists its settings and CSS variables.
+`scope` and toggles as the built-ins below, and may bring a stylesheet that the theme can
+override; its own README lists its settings, classes and CSS variables.
 [Effect packages](effect-plugins.md) has a tutorial that builds one and the full contract.
 
 ## Strength and reactions

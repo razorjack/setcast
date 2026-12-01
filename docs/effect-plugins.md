@@ -1,11 +1,12 @@
 # Effect packages
 
 An effect is a whole-frame treatment, such as film grain or a color grade, that a project switches
-on with `effects:` over any theme (see [effects](effects.md) for the seven built-ins). An effect
-package adds one more effect from an npm package, without changing Setcast. This page starts with
-a tutorial that builds a light leak from an empty directory to a rendered still, then documents
-the contract in full. What effect packages share with visualizer packages (installation, trust,
-saved scenes, restarts, the loader's errors) is in [plugin packages](plugins.md).
+on with `effects:` over any theme (see [effects](effects.md) for the seven built-ins). A plugin
+package adds more effects, from a directory in your project or an npm package, without changing
+Setcast. This page starts with a tutorial that builds a light leak as a local package and renders
+it, then documents the contract in full. What effects share with visualizers (local and installed
+packages, trust, peers, stylesheets, saved scenes, restarts, the loader's errors) is in
+[plugin packages](plugins.md).
 
 ![The light leak over the demo art: warm light from the lower left and a faint pink glow in the upper right](assets/effect-plugins/leak.jpg)
 
@@ -21,66 +22,72 @@ You need a clone of Setcast that runs (see the README's quick start), Chrome or 
 player, and a shell on macOS or Linux. The commands assume the clone is at `~/src/setcast`; adjust
 the path to yours.
 
-### 1. Create the package
+### 1. Create a project and the package directory
 
-Make a directory beside your projects, outside the Setcast clone:
+Setcast is not published to npm yet, so run the clone's command through a shell function, then
+create a demo project:
 
 ```sh
-mkdir setcast-fx-leak && cd setcast-fx-leak
+SETCAST=~/src/setcast
+setcast() { node "$SETCAST/packages/cli/bin/setcast.js" "$@"; }
+setcast init my-set --demo --yes
 ```
 
-Create `package.json`:
+The shell function stands in for the `setcast` command in this shell session. Define it again in a
+new terminal.
+
+The package is a directory inside the project:
+
+```sh
+mkdir -p my-set/plugins/leak
+```
+
+Create `my-set/plugins/leak/package.json`:
 
 ```json
 {
-  "name": "setcast-fx-leak",
-  "version": "0.1.0",
-  "private": true,
-  "description": "A warm light leak for Setcast that swells with the highs.",
-  "files": [
-    "schema.js",
-    "browser.js"
-  ],
+  "name": "leak",
   "type": "module",
   "exports": {
     "./setcast": "./schema.js",
     "./setcast/browser": "./browser.js"
-  },
-  "peerDependencies": {
-    "@setcast/core": "0.1.0",
-    "react": ">=19",
-    "zod": ">=4 <5"
   }
 }
 ```
 
 Setcast reads the two `exports`. `./setcast` is the definition, which Node loads when a project
 is read, so it must not import React or touch the DOM. `./setcast/browser` is the drawing, which
-runs in the page that renders frames. Setcast, React and Zod are peer dependencies because the
-package must use the host's copies: two copies of React in one page break hooks, and Setcast
-recognizes a schema only if it comes from the same Zod. `private: true` prevents an accidental
-`npm publish` while you work; remove it when you publish.
+runs in the page that renders frames. The package needs no `node_modules` and no install step:
+its imports of `@setcast/core`, `react` and `zod` always resolve to the copies of the Setcast that
+runs the command, so the package and Setcast share one React and one Zod (see
+[peers](plugins.md#peers-come-from-the-host)).
 
 ### 2. Define the effect
 
-Create `schema.js`, the definition:
+Create `my-set/plugins/leak/schema.js`, the definition:
 
 ```js
 import { EffectScopeSchema, effectSchema, numberSetting } from '@setcast/core';
 
 export default {
   apiVersion: 1,
-  effect: {
-    name: 'leak',
-    schema: effectSchema('leak', 0.5, {
-      warmth: numberSetting('warmth', 0, 1).default(0.6),
-      scope: EffectScopeSchema,
-    }),
-    routes: [{ source: 'highs', target: 'fx-leak-swell', smooth: 0.4 }],
-    layers: true,
-  },
+  effects: [
+    {
+      name: 'leak',
+      schema: effectSchema('leak', 0.5, {
+        warmth: numberSetting('warmth', 0, 1).default(0.6),
+        scope: EffectScopeSchema,
+      }),
+      routes: [{ source: 'highs', target: 'fx-leak-swell', smooth: 0.4 }],
+      layers: true,
+      css: './leak.css',
+    },
+  ],
 };
 ```
+
+A package lists its plugins per kind, so the same package could add a second effect or a
+visualizer beside this one.
 
 - `name` is what users write in `effects:`.
 - `schema` checks one `effects:` entry. `effectSchema('leak', 0.5, { … })` builds an object schema
@@ -97,10 +104,11 @@ export default {
   silence them.
 - `layers: true` says the drawing adds elements to the scene. Node needs to know this without
   loading the drawing, because a transparent export omits layers and warns about it.
+- `css` names the effect's stylesheet, which the next step creates.
 
 ### 3. Draw it
 
-Create `browser.js`, the drawing:
+Create `my-set/plugins/leak/browser.js`, the drawing:
 
 ```js
 import { createElement as h } from 'react';
@@ -131,10 +139,7 @@ function Leak({ strength }) {
 
 function glowStyle(center, size, ink, opacity) {
   return {
-    position: 'absolute',
-    inset: 0,
     background: `radial-gradient(ellipse ${size} at ${center.x}px ${center.y}px, ${ink}, transparent 70%)`,
-    mixBlendMode: 'var(--fx-leak-blend, screen)',
     opacity: Math.min(1, opacity),
   };
 }
@@ -151,12 +156,22 @@ function leakFilter({ config, strength }) {
   return h('feColorMatrix', { type: 'matrix', values: values.flat().join(' ') });
 }
 
-export default { Over: Leak, filter: leakFilter };
+export default { effects: { leak: { Over: Leak, filter: leakFilter } } };
 ```
 
-The default export says how the effect draws: `Over` is a React component drawn over the whole
-scene, and `filter` returns an SVG filter for the frame. An effect may also have `Under`, drawn
-over the art but below visualizers and credits.
+Create `my-set/plugins/leak/leak.css`, the stylesheet:
+
+```css
+/* Each glow covers the frame; its gradient and opacity change every frame and stay inline. */
+.sc-fx-leak-glow {
+  inset: 0;
+  mix-blend-mode: screen;
+}
+```
+
+The default export of `browser.js` maps each effect's name to how it draws: `Over` is a React
+component drawn over the whole scene, and `filter` returns an SVG filter for the frame. An effect
+may also have `Under`, drawn over the art but below visualizers and credits.
 
 - `strength` is `amount` times the target `fx-leak`, clamped to 0..1. Setcast skips an effect
   whose strength is 0, so the drawing never runs for an effect that is switched off.
@@ -165,65 +180,46 @@ over the art but below visualizers and credits.
   exactly what playback shows at the same moment, and every export worker draws the same pixels.
 - The glows move by whole pixels (`Math.round`). Fractional positions paint slightly differently
   in different browser tabs, which shows as a shimmer when workers render alternate frames.
-- Colors and the blend mode are CSS variables with fallbacks. A theme or a project's `css:` can
-  set `--fx-leak-ink` under `.sc-fx-leak`, or for its whole stage, without touching the package.
+- What changes every frame (the gradient's position and the opacity) is inline. What a theme may
+  want to change is in `leak.css`: Setcast places the stylesheet in a cascade layer, so any rule of
+  a theme or of the project's `css:` wins over it, for example
+  `.theme-pirate .sc-fx-leak-glow { mix-blend-mode: multiply; }`. The inks are CSS variables with
+  fallbacks, so a theme can set `--fx-leak-ink` under `.sc-fx-leak` or for its whole stage.
 - The filter is a plain function of the frame: Setcast calls it, so it cannot use hooks. It
   returns SVG filter primitives whose input is the rendered frame (`SourceGraphic`).
 
 JSX works too if you compile it to JavaScript before publishing; Setcast does not compile
 packages.
 
-### 4. Install it in a project
-
-Setcast is not published to npm yet, so link the package into a project by hand. Create a demo
-project beside the package:
-
-```sh
-cd ..
-SETCAST=~/src/setcast
-setcast() { node "$SETCAST/packages/cli/bin/setcast.js" "$@"; }
-setcast init my-set --demo --yes
-```
-
-The shell function stands in for the `setcast` command in this shell session. Define it again in a
-new terminal.
-
-Link the clone's `@setcast/core` into the package, then the package into the project:
-
-```sh
-mkdir -p setcast-fx-leak/node_modules/@setcast
-ln -s "$SETCAST/packages/core" setcast-fx-leak/node_modules/@setcast/core
-mkdir -p my-set/node_modules
-ln -s ../../setcast-fx-leak my-set/node_modules/setcast-fx-leak
-```
-
-Node resolves a linked package's imports from its real directory, so the package needs its own
-link to `@setcast/core`; because that link points into the clone, Setcast and the package share
-one copy. If your definition imports `zod` itself, link
-`"$SETCAST/packages/core/node_modules/zod"` to `setcast-fx-leak/node_modules/zod` the same way.
-Once Setcast and your package are on npm, `npm install setcast-fx-leak` in a project that has
-`@setcast/cli` replaces these links.
+### 4. List it in the project
 
 Add the package and the effect to the end of `my-set/setcast.yaml`:
 
 ```yaml
 plugins:
-  - setcast-fx-leak
+  - ./plugins/leak
 effects:
   - name: leak
 ```
 
-Check the project:
+The path is relative to `setcast.yaml`. Check the project:
 
 ```sh
 setcast validate my-set
 setcast schema effect --project my-set | grep -c '"leak"'
 ```
 
-`validate` loads the package, checks its definition and the `effects:` entry, and prints
-`Valid project`. If the package has a mistake, the error names the package, the field and the fix;
-[the error table](plugins.md#loader-errors) lists them all. `validate` does not load
-`browser.js`: the player in the next step, or a still render, checks the drawing.
+`validate` loads the package, checks its definition, its stylesheet and the `effects:` entry, and
+prints `Valid project`. If the package has a mistake, the error names the package, the field and
+the fix; [the error table](plugins.md#loader-errors) lists them all. `validate` does not load
+`browser.js`; a still render checks the drawing. Render the moment after the demo's drop:
+
+```sh
+setcast still my-set --at 0:09 --out my-set/out/leak.jpg
+```
+
+The image shows a warm glow in the lower left and a faint pink one in the upper right, as in the
+picture at the top of this page.
 
 ### 5. Watch it in the player
 
@@ -246,27 +242,40 @@ modulation:
   # - { source: highs, target: fx-leak-swell, range: [0, 0] }   # or hold the glow steady
 ```
 
-Setcast reads a package once per process. After you edit `schema.js` or `browser.js`, stop the
-player with Ctrl+C and start it again.
+Setcast reads a package once per process. After you edit `schema.js`, `browser.js` or `leak.css`,
+stop the player with Ctrl+C and start it again. `setcast still` starts a fresh process each time,
+so it always shows the current files.
 
 ### 6. Check stills
 
-Render the moment after the demo's drop, then the same moment in every built-in theme:
+Render the same moment in every built-in theme:
 
 ```sh
-setcast still my-set --at 0:09 --out my-set/out/leak.jpg
 setcast still my-set --at 0:09 --theme all --out my-set/out/leak.jpg
 ```
 
 Look at each image. Credits must stay readable. On themes with a light background, such as pirate,
-escapement and quicksilver, `screen` adds little; a theme can set `--fx-leak-blend` and the inks
-under `.sc-fx-leak`. Then check portrait: in the `output:` block of `my-set/setcast.yaml`, change
+escapement and quicksilver, `screen` adds little; a theme can override `mix-blend-mode` on
+`.sc-fx-leak-glow` and set the inks under `.sc-fx-leak`. Then check portrait: in the `output:` block of `my-set/setcast.yaml`, change
 `width` to 1080 and `height` to 1920, and render again. Finally, set `background:` to a dark and
 then a bright piece of real art and render once more for each.
 
-### 7. Before you publish
+### 7. Share or publish it
 
-- [ ] The name is unique, and the package is named `setcast-fx-<name>`.
+Several projects can share the package directory: move it beside them and list it with a path
+that leaves the project, such as `../house-plugins/leak`. To publish it on npm:
+
+1. Rename it `setcast-fx-<name>` in `package.json`, and add a `version`, a `description` and a
+   `files` list of what ships (`schema.js`, `browser.js`, `leak.css`).
+2. Add `peerDependencies`: `"@setcast/core": ">=0.1.0"`, plus `"react": ">=19"` and
+   `"zod": ">=4 <5"` if the package imports them. The range is advisory; `apiVersion` is the
+   compatibility check, and Setcast always provides its own copies.
+3. Publish. Users install it in their project and list `setcast-fx-<name>` in `plugins:`.
+
+The finished, publishable package is
+[`examples/setcast-fx-leak`](../examples/setcast-fx-leak). Before you share it:
+
+- [ ] The name is unique.
 - [ ] `setcast validate` passes in a recorded project, and `setcast validate --live` passes in a
       directory whose `live.yaml` lists the package (see below).
 - [ ] `{ name: <name> }` alone gives a sensible look; every setting has a default and a
@@ -276,39 +285,39 @@ then a bright piece of real art and render once more for each.
 - [ ] Nothing flashes more than three times a second (see [Rules](#rules)).
 - [ ] The drawing uses only `RenderFrame`, the config and integer-seeded randomness; it keeps no
       state between frames.
-- [ ] `node_modules` and development links are not in the package (`files` in `package.json`
-      lists what ships), and `private: true` is removed.
-- [ ] The README lists the settings, the modulation targets and the CSS variables.
+- [ ] The stylesheet's selectors start with `.sc-fx-<name>`, and it uses no CSS animation or
+      transition.
+- [ ] The README lists the settings, the modulation targets, the classes and the CSS variables.
 
 A minimal `live.yaml` for the live check needs only the package and the effect; everything else
-has defaults:
+has defaults. In a new directory beside `my-set`:
 
 ```yaml
 plugins:
-  - setcast-fx-leak
+  - ../my-set/plugins/leak
 effects:
   - name: leak
 ```
 
-Put it in a new directory beside `my-set`, link the package into that directory's `node_modules`
-as in step 4, and run `setcast validate <directory> --live`. `setcast schema effect --project`
-reads `setcast.yaml`, so run it against the recorded project, not this directory.
+Run `setcast validate <directory> --live`. `setcast schema effect --project` reads `setcast.yaml`,
+so run it against the recorded project, not this directory.
 
 ## Reference
 
 ### Definition
 
-The default export of `./setcast` is an `EffectPlugin`:
+Each entry of the definition's `effects` list (see [the definition](plugins.md#the-definition)) is
+an `EffectDefinition`:
 
 | field | type | meaning |
 | --- | --- | --- |
-| `apiVersion` | `1` | the contract version |
-| `effect.name` | string | lowercase letters, digits and hyphens, starting with a letter (see [Names](#names)) |
-| `effect.schema` | Zod schema | parses one `effects:` entry (see [Schema](#schema)) |
-| `effect.routes` | route list | default reactions, written like `modulation:` entries (see [Default routes](#default-routes)) |
-| `effect.layers` | boolean | `true` when the drawing has `Under` or `Over`; default `false` |
-| `effect.travel` | boolean | `true` when the drawing reads `project.travel`; default `false` |
+| `name` | string | lowercase letters, digits and hyphens, starting with a letter (see [Names](#names)) |
+| `schema` | Zod schema | parses one `effects:` entry (see [Schema](#schema)) |
+| `routes` | route list | default reactions, written like `modulation:` entries (see [Default routes](#default-routes)) |
+| `layers` | boolean | `true` when the drawing has `Under` or `Over`; default `false` |
+| `travel` | boolean | `true` when the drawing reads `project.travel`; default `false` |
 | `assets` | string list | top-level schema fields that hold project-relative media paths (see [plugin media](plugins.md#media)) |
+| `css` | path | a stylesheet relative to the package root, applied while a scene draws the effect (see [stylesheets](plugins.md#stylesheets)) |
 
 `layers` and `travel` live in the definition because Node never loads the drawing. With
 `travel: true`, recorded commands read the whole set before rendering and fill
@@ -321,8 +330,9 @@ whole set, so `travel` is null there; fall back to time.
 ### Names
 
 An effect name must not equal a built-in effect (`grain`, `grade`, `crt`, `haze`, `glitch`,
-`vhs`, `signal`) or the effect of another package the project lists. In addition, no effect name
-may be another followed by a hyphen, in either direction. Each effect owns the modulation target
+`vhs`, `signal`), another effect of the same package or an effect of another package the project
+lists. In addition, no effect name may be another followed by a hyphen, in either direction, also
+between two effects of one package. Each effect owns the modulation target
 `fx-<name>` and every target that starts with `fx-<name>-`, so an effect named `grain-flicker`
 would own `fx-grain-flicker`, which is grain's flicker reaction. Visualizer names are a separate
 namespace: an effect may share a name with a visualizer.
@@ -385,7 +395,8 @@ default one, and `range: [0, 0]` silences it.
 
 ### Drawing
 
-The default export of `./setcast/browser` is an object with at least one of these members:
+The drawing of an effect is an object under its name in the `effects` map of
+`./setcast/browser`, with at least one of these members:
 
 | member | type | drawn |
 | --- | --- | --- |
@@ -421,7 +432,9 @@ on `.sc-bg` must end it with `var(--fx-art-filter,)`, or art-scoped filters have
 `<div class="sc-fx sc-fx-<name>" data-layer="under|over" style="--fx-strength: …">`. The base
 stylesheet makes that root `position: absolute; inset: 0; overflow: hidden; pointer-events: none`
 and every direct child `position: absolute`; direct children of an `over` root also get
-`z-index: 5`, above branding. Give each child `inset: 0` or an explicit box. The root forms no
+`z-index: 5`, above branding. These structural rules win over the effect's stylesheet, which sits
+in a cascade layer; set one of those properties inline if the effect must change it. Give each
+child `inset: 0` or an explicit box, in the stylesheet or inline. The root forms no
 stacking context, so a child's `mix-blend-mode` blends with the scene below. The stage root
 carries `data-effects="leak grain"`, so a theme can adapt to an active effect.
 
@@ -432,13 +445,16 @@ transition. Keep no state in components: derive everything from the frame.
 Hold the frame for any other asynchronous work with `useHoldUntil(label, load)`, so no frame is
 captured before it finishes.
 
-### Styling with CSS variables
+### Styling
 
-A package cannot ship a stylesheet. Layers style themselves with inline styles and read CSS
-variables with fallbacks, such as `var(--fx-leak-ink, #ff8a3d)`. Themes and a project's `css:`
-set those variables under `.sc-fx-<name>`, on the stage root, or under a theme class such as
-`.theme-pirate .sc-fx-leak`. Give child elements class names of the form `sc-fx-<name>-<part>` so
-users can target them. Document every variable with its default.
+Put what a theme may restyle in the effect's stylesheet (`css`), and what changes every frame
+inline. Setcast wraps the stylesheet in `@layer fallback`, so a theme's or a project's ordinary
+rule wins over it, for example `.theme-pirate .sc-fx-leak-glow { mix-blend-mode: multiply; }`.
+Start every selector with `.sc-fx-<name>`, and give child elements class names of the form
+`sc-fx-<name>-<part>` so users can target them. Colors that a theme should be able to set without
+restyling an element are CSS variables with fallbacks, such as `var(--fx-leak-ink, #ff8a3d)`.
+Document every class and variable with its default. See [stylesheets](plugins.md#stylesheets) for
+the rules Setcast enforces.
 
 ### Public helpers
 
@@ -454,7 +470,7 @@ From `@setcast/core`:
 | `random(...values)` | a number in [0, 1) from whole numbers |
 | `randomInt(low, high, ...values)` | a whole number in [low, high] from whole numbers |
 | `travelAt(travel, seconds)` | the set's accumulated `{ bass, high }` energy at a moment, for `travel: true` |
-| types `EffectPlugin`, `EffectDefinition`, `SetcastPlugin`, `EffectConfig` | for TypeScript authors |
+| types `PackageDefinition`, `EffectDefinition`, `EffectConfig` | for TypeScript authors |
 
 From `@setcast/core/react`:
 
@@ -518,7 +534,7 @@ translucent pixels.
 
 ### Live output
 
-Effect packages work in `setcast live`. List every package that a recalled scene needs in the
+Package effects work in `setcast live`. List every package that a recalled scene needs in the
 root `live.yaml`'s `plugins:`, because the session bundles its plugins once at startup. Timeline
 sources (`since:drop`, `in:breakdown`, …) rest in live output, because a live session has no
 annotations; audio and tempo sources react. `project.travel` is null live, and `project.mix` is
@@ -527,9 +543,9 @@ cover effects.
 
 ### Limits
 
-- One effect per package; no packs.
 - Each effect appears once in `effects:`, because its strength and reactions are shared targets.
-- No package stylesheet; style layers inline and expose CSS variables.
+- A stylesheet cannot use `@import` or `!important`, and cannot override `base.css`'s structural
+  rules for effect layers.
 - `filter` is a function, not a component, and cannot use hooks.
 - No state across frames, `Math.random`, CSS animation or reads of DOM pixels.
 - Media fields are top-level strings; nested fields and lists of files are not tracked.
@@ -537,12 +553,14 @@ cover effects.
 ### Verification in Setcast
 
 `vp run package-smoke` packs and installs `scripts/fixtures/setcast-fx-fixture`, a test effect with
-a layer, a filter, a default route and a media field, and this page's leak. It checks validation,
+a layer, a filter, a default route and a media field, and this page's leak. It also renders
+`scripts/fixtures/local-pair`, a local package with a visualizer, an effect and a stylesheet, from
+a project directory without `node_modules`. It checks validation,
 schemas, export pixels, a project re-route, cache and resume, mixed plugin sets in one render
 session, preview seeks, the players and their effect toggles, live output, saved scenes and the
 optional Remotion exporter. To compare export workers frame by frame for an effect package, run
-this from the Setcast clone, with the package directory after `--plugin` and a directory that does
-not exist yet after `--out`:
+this from the Setcast clone, with the package directory after `--plugin`, its effects after
+`--effects` and a directory that does not exist yet after `--out`:
 
 ```sh
 node packages/renderer-browser/bench/worker-frames.ts --plugin examples/setcast-fx-leak --effects '[{"name":"leak"}]' --out /tmp/leak-frames

@@ -5,9 +5,9 @@ exporters. Start with YAML and CSS when customizing a show. Use the core APIs wh
 Setcast or building a visualizer into a host. Browser is the default exporter;
 `renderer: remotion` selects the optional compatibility adapter.
 
-This guide maps the implemented contracts. Explicit visualizer and effect packages are supported
-through `plugins:`; see [plugin packages](plugins.md). Setcast does not discover packages
-automatically or provide a hosted configuration service.
+This guide maps the implemented contracts. Visualizers and effects from local package directories
+and installed npm packages are supported through `plugins:`; see [plugin packages](plugins.md).
+Setcast does not discover packages automatically or provide a hosted configuration service.
 
 ## Configuration before code
 
@@ -152,8 +152,9 @@ For GPU effects, use the public `ShaderCanvas`, `Shader<C>` and `GpuCanvasConfig
 buffers, premultiplied output, absolute-time uniforms, context recovery and a complete shader
 example. A registered visualizer's schema also needs its literal `name` field.
 
-The stock CLI loads explicitly configured visualizer and effect packages through `plugins:`. The
-shared package layout, project-specific catalogs, asset declarations and lifecycle rules are
+The stock CLI loads explicitly configured plugin packages, local directories or installed npm
+packages, through `plugins:`. The shared package layout, host peers, stylesheets,
+project-specific catalogs, asset declarations and lifecycle rules are
 specified in [plugin packages](plugins.md); the kind-specific contracts are in
 [visualizer packages](visualizer-plugins.md) and [effect packages](effect-plugins.md). Embedding
 hosts can still register visualizers directly using the example above.
