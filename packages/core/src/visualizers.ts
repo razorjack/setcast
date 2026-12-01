@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { FEATURE_SOURCES, HISTORY_SECONDS } from './audio/audio.ts';
-import { ConfigError, zodIssues, type Issue } from './errors.ts';
+import { ConfigError, describeValue, zodIssues, type Issue } from './errors.ts';
 import type { ResolvedProject } from './project.ts';
 import { findPlugin } from './plugins.ts';
 import { Registry } from './registry.ts';
 import { GpuCanvasConfigSchema } from './gpu.ts';
 
 /** A value as a message quotes it: `2`, `"red"`, `[1,2]`. */
-export const quoted = (input: unknown): string => JSON.stringify(input) ?? String(input);
+export const quoted = (input: unknown): string => describeValue(input);
 
 /**
  * A number from `min` to `max` in a `visualizer:` or `effects:` block, with one message for every way

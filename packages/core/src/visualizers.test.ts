@@ -32,6 +32,15 @@ describe('visualizer schemas', () => {
     ]);
   });
 
+  test('a value JSON cannot show is named as written', () => {
+    expect(issuesOf({ name: 'spectrum', bars: Infinity })).toEqual([
+      {
+        path: 'visualizer.bars',
+        message: 'bars must be a whole number from 8 to 64, not Infinity.',
+      },
+    ]);
+  });
+
   test('meters name the audio features they show', () => {
     expect(issuesOf({ name: 'meters', bands: ['bass', 'sub'] })).toEqual([
       {
