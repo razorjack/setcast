@@ -84,18 +84,26 @@ test('missing sequence scenes fail before starting the player', async () => {
   });
 });
 
-test('band and control routes react live; routes on namespaced kinds keep the live warning', async () => {
+test('cue, band and control routes react live; play routes, until: and namespaced spans rest', async () => {
   const live = join(dir, 'routes');
   await mkdir(live, { recursive: true });
-  const warning =
-    'Live input has no tracks or annotations. Unconditional audio, manual tempo and control routes can react; other routes stay at their resting values.';
-  await writeFile(join(live, 'live.yaml'), 'modulation: [{source: band:40-90, target: kick}]\n');
-  expect((await loadLiveProject(live, { themes })).warnings).not.toContain(warning);
-  await writeFile(join(live, 'live.yaml'), 'modulation: [{source: control:1, target: knob}]\n');
+  const reacting = [
+    '{source: band:40-90, target: kick}',
+    '{source: control:1, target: knob}',
+    '{source: since:drop, target: flash, when: drop}',
+    '{source: since:vj:strobe, target: strobe}',
+    '{source: in:breakdown, target: calm}',
+  ];
+  await writeFile(join(live, 'live.yaml'), `modulation: [${reacting.join(', ')}]\n`);
   expect((await loadLiveProject(live, { themes })).warnings).toEqual([]);
-  await writeFile(
-    join(live, 'live.yaml'),
-    'modulation: [{source: since:vj:strobe, target: flash}]\n',
-  );
-  expect((await loadLiveProject(live, { themes })).warnings).toContain(warning);
+  const resting = [
+    '{source: until:drop, target: rise}',
+    '{source: in:vj:strobe, target: hold}',
+    '{source: bass, target: panel, scope: play}',
+    '{source: until:drop, target: rise-again}',
+  ];
+  await writeFile(join(live, 'live.yaml'), `modulation: [${resting.join(', ')}]\n`);
+  expect((await loadLiveProject(live, { themes })).warnings).toEqual([
+    'Live routes on until:drop, in:vj:strobe, bass (scope: play) stay at their resting values. A live session has no plays, so scope: play routes rest, and its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest. Drive live routes from audio, tempo, controls, since:<kind> or in:<section>.',
+  ]);
 });

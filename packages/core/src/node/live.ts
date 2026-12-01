@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
-import { isAudioSource, parseSource, type ModRoute } from '../modulation.ts';
+import { parseSource, type ModRoute } from '../modulation.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
 import type { EffectPackages } from './plugins.ts';
@@ -148,9 +148,11 @@ function liveYaml<T>(resolve: () => T): T {
 
 function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[] {
   const warnings: string[] = [];
-  if (config.modulation.some((route) => !reactsLive(route))) {
+  const resting = config.modulation.filter((route) => !reactsLive(route));
+  if (resting.length) {
+    const sources = [...new Set(resting.map(describeRoute))].join(', ');
     warnings.push(
-      'Live input has no tracks or annotations. Unconditional audio, manual tempo and control routes can react; other routes stay at their resting values.',
+      `Live routes on ${sources} stay at their resting values. A live session has no plays, so scope: play routes rest, and its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest. Drive live routes from audio, tempo, controls, since:<kind> or in:<section>.`,
     );
   }
   if (
@@ -170,15 +172,21 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
 }
 
 /**
- * Live input has no plays, sections or annotations, so only unconditional audio, tempo and control
- * routes move. The operator sets a control from the panel or MIDI, so a control route needs nothing
- * else in live.yaml.
+ * Whether a live route can move. A live session has no plays, and its cues have no end and no known
+ * next one, so play routes, `until:` sources and namespaced spans rest. Cues set the sections and
+ * `since:` history; the operator fires them, built-in or namespaced, from the panel, a MIDI mapping
+ * that may live only in the browser's profile, or a later external source, so live.yaml cannot
+ * prove that a kind is never fired. Controls come from the panel or MIDI likewise.
  */
 function reactsLive(route: ModRoute): boolean {
-  if (route.scope === 'play' || route.when) return false;
+  if (route.scope === 'play') return false;
   const source = parseSource(route.source);
-  return isAudioSource(source) || source.kind === 'tempo' || source.kind === 'control';
+  if (source.kind === 'timeline') return source.direction === 'since';
+  return source.kind !== 'span';
 }
+
+const describeRoute = (route: ModRoute) =>
+  route.scope === 'play' ? `${route.source} (scope: play)` : route.source;
 
 /** live.yaml in `dir`, validated; a missing file gives the defaults that `setcast live` uses. */
 export async function readLiveConfig(dir: string): Promise<LiveConfig> {

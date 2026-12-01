@@ -539,6 +539,7 @@ describe('control sources', () => {
     expect(controlTargets(routes)).toEqual([
       { control: 1, targets: ['fx-grain', 'zoom'] },
       { control: 2, targets: ['glow'] },
+      { control: 5, targets: ['drop'] },
     ]);
     expect(controlTargets([route({})])).toEqual([]);
   });
