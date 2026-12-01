@@ -407,23 +407,43 @@ function checkDefinition(definition: unknown, name: string): PackageDefinition {
   return parsed.data as PackageDefinition;
 }
 
+const SINGLE_FORM_KEYS = ['visualizer', 'effect', 'assets'];
+
 /** The single-plugin form of earlier development builds, reported with its rewrite. */
 function requireListForm(definition: unknown, name: string) {
   if (typeof definition !== 'object' || definition === null) return;
-  const { visualizer, effect, assets: fields } = definition as Record<string, unknown>;
-  if (visualizer === undefined && effect === undefined && fields === undefined) return;
-  const kind = effect === undefined ? 'visualizers' : 'effects';
-  const plugin = (effect ?? visualizer ?? {}) as Record<string, unknown>;
-  const keys = Object.keys(plugin).filter((key) => key !== 'name');
-  const members = [
-    `name: ${JSON.stringify(plugin.name ?? 'name')}`,
-    ...keys.map((key) => key),
-    ...(fields === undefined ? [] : [`assets: ${JSON.stringify(fields)}`]),
-  ];
+  const present = SINGLE_FORM_KEYS.filter((key) => key in definition);
+  if (!present.length) return;
   throw new SetcastError(
-    `Plugin "${name}" uses the single-plugin definition form (${['visualizer', 'effect', 'assets'].filter((key) => key in definition).join(', ')} at the top level), which Setcast no longer reads.`,
-    `List plugins per kind and move assets into the plugin:\nexport default {\n  apiVersion: 1,\n  ${kind}: [{ ${members.join(', ')} }],\n};`,
+    `Plugin "${name}" uses the single-plugin definition form (${present.join(', ')} at the top level), which Setcast no longer reads.`,
+    `List plugins per kind and move assets into the plugin:\n${listFormRewrite(definition as Record<string, unknown>)}`,
   );
+}
+
+/**
+ * The same definition in the list form. Values JSON can show are kept; others, such as a schema,
+ * become a placeholder comment, because their source cannot be recovered at runtime.
+ */
+function listFormRewrite(definition: Record<string, unknown>): string {
+  const kind = 'effect' in definition ? 'effects' : 'visualizers';
+  const plugin = { ...((definition.effect ?? definition.visualizer ?? {}) as object) };
+  const entries = Object.entries(plugin);
+  if ('assets' in definition) entries.push(['assets', definition.assets]);
+  const members = entries.map(([key, value]) => `${key}: ${sourceOf(key, value)}`);
+  return `export default {\n  apiVersion: 1,\n  ${kind}: [{ ${members.join(', ')} }],\n};`;
+}
+
+function sourceOf(key: string, value: unknown): string {
+  if (isPlainJson(value)) return JSON.stringify(value);
+  return `/* your ${key} */`;
+}
+
+/** Whether JSON shows `value` faithfully: arrays and plain objects of JSON values only. */
+function isPlainJson(value: unknown): boolean {
+  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return true;
+  if (Array.isArray(value)) return value.every(isPlainJson);
+  if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  return Object.values(value).every(isPlainJson);
 }
 
 /** Checks a plugin's `css`: a regular `.css` file inside the package, without @import or !important. */

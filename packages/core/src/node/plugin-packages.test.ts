@@ -215,6 +215,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
     unknown: `import { effectSchema } from ${core};
       export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), colour: 'red' }] };`,
     themes: 'export default { apiVersion: 1, themes: [] };',
+    hollow: 'export default { apiVersion: 1, visualizer: undefined };',
     version: 'export default { apiVersion: 2, effects: [] };',
     number: 'export default { apiVersion: 1, visualizers: [3] };',
     fields: `import { effectSchema } from ${core};
@@ -231,13 +232,16 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
   await expect(loadPlugins(project, ['./plugins/single'])).rejects.toMatchObject({
     message:
       'Plugin "single" uses the single-plugin definition form (effect, assets at the top level), which Setcast no longer reads.',
-    hint: `List plugins per kind and move assets into the plugin:\nexport default {\n  apiVersion: 1,\n  effects: [{ name: "leak", schema, layers, assets: ["image"] }],\n};`,
+    hint: `List plugins per kind and move assets into the plugin:\nexport default {\n  apiVersion: 1,\n  effects: [{ name: "leak", schema: /* your schema */, layers: true, assets: ["image"] }],\n};`,
   });
   await expect(loadPlugins(project, ['./plugins/unknown'])).rejects.toThrow(
     'Plugin "unknown" has an invalid /setcast default export: effects[0]: Unknown key "colour". A plugin takes: name, schema, routes, layers, travel, assets, css.',
   );
   await expect(loadPlugins(project, ['./plugins/themes'])).rejects.toThrow(
     'Unknown key "themes". A definition takes: apiVersion, visualizers, effects.',
+  );
+  await expect(loadPlugins(project, ['./plugins/hollow'])).rejects.toThrow(
+    'Plugin "hollow" uses the single-plugin definition form (visualizer at the top level)',
   );
   await expect(loadPlugins(project, ['./plugins/version'])).rejects.toThrow(
     'apiVersion: apiVersion must be 1; received 2.',
