@@ -82,6 +82,9 @@ function JournalEntries({ journal }: { journal: JournalRecorder }) {
   );
 }
 
+/** At most this many ramps made while the journal opens are kept, within the write queue's 32. */
+const OPENING_RAMPS = 16;
+
 export class JournalRecorder {
   file: string | null = null;
   active = false;
@@ -90,6 +93,8 @@ export class JournalRecorder {
   failed = false;
   audio: LiveInput['capture']['audio'] = null;
   origin = 0;
+  /** Ramps made while the journal opens, recorded once it has. */
+  opening: PerformanceEvent[] = [];
   queue = Promise.resolve();
   props: JournalProps;
   changed: () => void;
@@ -106,9 +111,11 @@ export class JournalRecorder {
     const audio = this.props.input.capture.audio;
     if (!audio || this.starting || this.active || this.pending > 0) return;
     this.starting = true;
+    this.opening = [];
     this.changed();
     try {
       this.origin = Math.round(audio.capturedTime * audio.sampleRate);
+      const atOrigin = this.props.performance?.();
       const saved = await playerWrite(
         '/journal/start',
         JSON.stringify({
@@ -126,28 +133,20 @@ export class JournalRecorder {
       this.failed = false;
       this.active = true;
       this.scene(this.props.selection, this.props.art, 0);
-      this.initialPerformance();
+      this.initialPerformance(atOrigin);
       if (audio !== this.props.input.capture.audio) this.stop();
     } catch (error) {
       this.props.report(String(error));
     } finally {
       this.starting = false;
+      this.opening = [];
       this.changed();
     }
   };
-  /**
-   * The levels at the journal's origin. A ramp that started while the journal was opening has
-   * not been recorded, so the journal holds its start values and records the ramp where it began.
-   */
-  initialPerformance() {
-    const ramp = this.props.performance?.();
+  /** The ramp in progress at the journal's origin, then the ramps made while the journal opened. */
+  initialPerformance(ramp: PerformanceEvent | undefined) {
     if (!ramp || !this.audio) return;
     const now = this.origin / this.audio.sampleRate;
-    if (ramp.at > now) {
-      this.event({ type: 'performance', sample: 0, from: ramp.from, to: ramp.from, duration: 0 });
-      this.performance(ramp);
-      return;
-    }
     this.event({
       type: 'performance',
       sample: 0,
@@ -155,8 +154,15 @@ export class JournalRecorder {
       to: ramp.to,
       duration: Math.max(0, ramp.at + ramp.duration - now),
     });
+    for (const later of this.opening) this.performance(later);
   }
   performance = (ramp: PerformanceEvent) => {
+    if (this.starting) {
+      // A later ramp starts from the level of the one it replaces, so dropping the oldest of a
+      // long burst keeps every recorded level right and bounds the writes queued at once.
+      this.opening = [...this.opening, ramp].slice(-OPENING_RAMPS);
+      return;
+    }
     if (!this.audio) return;
     const sample = Math.max(0, Math.round(ramp.at * this.audio.sampleRate) - this.origin);
     this.event({
