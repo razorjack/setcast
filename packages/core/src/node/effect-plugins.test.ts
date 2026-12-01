@@ -240,3 +240,24 @@ test('a selected package effect reaches recorded scenes that do not list its pac
   const { project: own } = await loadProject(root, options);
   expect(own.scenes![0]!.scene.plugins).toBeUndefined();
 });
+
+test('the project and its scenes use one version of each package', () => {
+  const record = (name: string, digest: string, version: string) => ({
+    kind: 'effect' as const,
+    package: 'setcast-fx-leak',
+    version,
+    digest,
+    resolveFrom: '.',
+    name,
+    assets: [],
+    layers: false,
+    travel: false,
+  });
+  const project = {
+    plugins: [record('leak', 'a', '1.0.0')],
+    scenes: [{ at: 1, scene: { plugins: [record('warm-leak', 'b', '2.0.0')] } }],
+  };
+  expect(() => projectPlugins(project as never)).toThrow(
+    'Plugin "setcast-fx-leak" has different contents in the project and one of its scenes (versions 1.0.0 and 2.0.0).',
+  );
+});

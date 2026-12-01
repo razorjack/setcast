@@ -145,7 +145,7 @@ test('scene bundles reject missing and conflicting plugin versions', async () =>
     plugins: plugins.map((plugin) => ({ ...plugin, digest: 'changed' })),
   };
   expect(() => projectPlugins({ ...project, scenes: [{ at: 0, scene }] })).toThrow(
-    'Conflicting packages',
+    'has different contents in the project and one of its scenes',
   );
 });
 

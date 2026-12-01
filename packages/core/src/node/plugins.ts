@@ -294,7 +294,9 @@ export function projectPlugins(project: SceneProject): ResolvedPlugin[] {
     (scene) => scene.plugins ?? [],
   );
   const provided = new Map<string, ResolvedPlugin>();
+  const installed = new Map<string, ResolvedPlugin>();
   for (const plugin of entries) {
+    requireOneVersion(installed, plugin);
     const key = `${plugin.kind}:${plugin.name}`;
     const previous = provided.get(key);
     if (previous && (previous.package !== plugin.package || previous.digest !== plugin.digest))
@@ -308,6 +310,20 @@ export function projectPlugins(project: SceneProject): ResolvedPlugin[] {
   return [...provided.values()].sort(
     (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),
   );
+}
+
+/**
+ * One bundle imports each package once, and a saved scene's manifest records one version of it,
+ * even when a renamed contribution lets two versions avoid a name conflict.
+ */
+function requireOneVersion(installed: Map<string, ResolvedPlugin>, plugin: ResolvedPlugin) {
+  const previous = installed.get(plugin.package);
+  if (previous && previous.digest !== plugin.digest)
+    throw new SetcastError(
+      `Plugin "${plugin.package}" has different contents in the project and one of its scenes (versions ${previous.version} and ${plugin.version}).`,
+      'Install one version of the package where the project and all its scenes resolve it.',
+    );
+  installed.set(plugin.package, plugin);
 }
 
 /** One browser bundle registers every scene's effects, so their names follow the catalog rules. */
