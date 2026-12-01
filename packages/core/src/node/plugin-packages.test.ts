@@ -412,6 +412,26 @@ test('a copied scene leaves out a link to its local package', async () => {
   expect(scene.plugins).toEqual(['../../../scenes/a/plugins/pair']);
 });
 
+test('a scene that finds an installed package only in its own node_modules cannot be copied', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'scenes/a/node_modules/pair'), pair(), { version: '1.0.0' });
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml': 'theme: ./theme.css\nplugins: [pair]\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
+  const saving = saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
+  await expect(saving).rejects.toThrow(
+    /Scene scenes\/a loads plugin package "pair" from its own node_modules/,
+  );
+  await expect(saving).rejects.toMatchObject({
+    hint: expect.stringContaining('Install "pair" in the project that contains the scene'),
+  });
+});
+
 test('a scene copied into a saved scene keeps naming its package directory', async () => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));

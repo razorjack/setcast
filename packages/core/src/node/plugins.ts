@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises';
-import { posix, relative, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import { join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { SetcastError } from '../errors.ts';
@@ -374,6 +375,39 @@ export async function localPackageDirectories(
     realpath(resolve(root, plugin.resolveFrom, plugin.entry)),
   );
   return [...new Set(await Promise.all(directories))];
+}
+
+/**
+ * Copies of a scene leave its `node_modules` out, so a package the scene lists by name must not
+ * resolve from there: the copy would load another install, or none.
+ */
+export async function requireProjectInstalls(
+  directory: string,
+  entries: readonly string[],
+  scene: string,
+) {
+  const real = await realpath(directory);
+  const require = createRequire(join(real, 'package.json'));
+  for (const entry of entries) {
+    if (isPackagePath(entry)) continue;
+    const file = resolvedFile(require, `${entry}/setcast`);
+    if (!file || relative(real, await realpath(file)).startsWith('..')) continue;
+    throw new SetcastError(
+      `Scene ${scene} loads plugin package "${entry}" from its own node_modules (${file}), which a copy of the scene leaves out.`,
+      `Install "${entry}" in the project that contains the scene instead, so the copy finds the same package there.`,
+    );
+  }
+}
+
+/** The file Node resolves `specifier` to, or null when it resolves to nothing. */
+function resolvedFile(require: NodeJS.Require, specifier: string): string | null {
+  try {
+    return require.resolve(specifier);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'MODULE_NOT_FOUND' || code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') return null;
+    throw error;
+  }
 }
 
 /** The `plugins:` list that names a scene's packages from directory `to`, each package once. */

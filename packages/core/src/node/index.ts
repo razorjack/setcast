@@ -50,6 +50,7 @@ export {
   assertPluginSet,
   sceneEffectCatalog,
   localPackageDirectories,
+  requireProjectInstalls,
   rebasePluginEntry,
   pluginEntries,
   type PluginCatalogs,

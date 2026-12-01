@@ -12,6 +12,7 @@ import {
   localPackageDirectories,
   rebasePluginEntry,
   rebaseScene,
+  requireProjectInstalls,
   sceneMedia,
 } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
@@ -97,6 +98,8 @@ async function copyScenes(
       config.plugins = config.plugins.map((entry: string) =>
         rebasePluginEntry(entry, location, moved),
       );
+    if (Array.isArray(config.plugins))
+      await requireProjectInstalls(source, config.plugins, scene.preset);
     const packages = await localPackageDirectories(source, project.plugins ?? []);
     const media = sceneMedia(source, project);
     await copySceneDirectory(source, join(output, target), { packages, media });

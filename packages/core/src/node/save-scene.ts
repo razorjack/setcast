@@ -1,4 +1,9 @@
-import { localPackageDirectories, pluginEntries, rebasePluginEntry } from './plugins.ts';
+import {
+  localPackageDirectories,
+  pluginEntries,
+  rebasePluginEntry,
+  requireProjectInstalls,
+} from './plugins.ts';
 import { isPackagePath, pluginAssets } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory, sceneMedia } from './copy-scenes.ts';
 import { constants } from 'node:fs';
@@ -208,6 +213,8 @@ async function copyScenes(
     const source = await sceneDirectory(root, entry.preset);
     const preset = `scenes/${index}`;
     const resolved = project.scenes?.[index]?.scene;
+    const written = (await sourceConfig(source, 'live.yaml')).plugins;
+    if (Array.isArray(written)) await requireProjectInstalls(source, written, entry.preset);
     const packages = await localPackageDirectories(root, resolved?.plugins ?? []);
     const media = resolved ? sceneMedia(root, resolved) : [];
     await copySceneDirectory(source, join(output, preset), { packages, media });
