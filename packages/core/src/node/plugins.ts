@@ -253,7 +253,11 @@ function requireAssetFields(
   }
 }
 
-/** Every plugin a project and its scenes load, once each, for one browser bundle. */
+/**
+ * Every plugin a project and its scenes load, once each, for one browser bundle. The first record
+ * wins: the project's, whose entry resolves the package from the root, before a scene's record of
+ * the same package, which may resolve from a directory that sees another install.
+ */
 export function projectPlugins(project: SceneProject): ResolvedPlugin[] {
   const entries = [project, ...(project.scenes ?? []).map(({ scene }) => scene)].flatMap(
     (scene) => scene.plugins ?? [],
@@ -269,7 +273,8 @@ export function projectPlugins(project: SceneProject): ResolvedPlugin[] {
         `Conflicting packages provide ${plugin.kind} "${plugin.name}": ${previous.package} and ${plugin.package}.`,
         `Use one package version for this ${plugin.kind} in the project and all its scenes.`,
       );
-    if (!previous && plugin.kind === 'effect') requireBundleEffectName(provided, plugin);
+    if (previous) continue;
+    if (plugin.kind === 'effect') requireBundleEffectName(provided, plugin);
     provided.set(key, plugin);
   }
   return [...provided.values()].sort(

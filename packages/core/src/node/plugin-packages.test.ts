@@ -456,6 +456,9 @@ test('a selected root effect loads the root copy in a scene that sees another in
   expect(loaded.scenes![0]!.scene.plugins).toEqual([
     expect.objectContaining({ name: 'pair-tint', version: '1.0.0', entry: 'pair' }),
   ]);
+  const plugins = projectPlugins(loaded);
+  expect(plugins.map((plugin) => plugin.resolveFrom)).toEqual(['.', '.']);
+  await expect(pluginRegistration(project, plugins)).resolves.toBeDefined();
 });
 
 test('one package reached through two spellings counts once', async () => {
