@@ -274,7 +274,7 @@ function requireAssetFields(plugin: SetcastPlugin, packageName: string) {
   const kind = 'effect' in plugin ? 'effect' : 'visualizer';
   const input = z.toJSONSchema(spec.schema, { io: 'input' });
   for (const field of plugin.assets ?? []) {
-    if (!input.properties?.[field])
+    if (!input.properties || !Object.hasOwn(input.properties, field))
       throw new SetcastError(
         `Plugin "${packageName}" declares unknown asset field "${field}".`,
         `Include each declared media field in the ${kind} schema, such as ${field}: z.string().optional().`,

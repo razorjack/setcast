@@ -160,6 +160,16 @@ test('declared effect media must exist in the schema and in the project', async 
     message: 'Plugin "setcast-fx-unknown" declares unknown asset field "image".',
     hint: expect.stringContaining('effect schema'),
   });
+  await install(
+    root,
+    'setcast-fx-inherited',
+    `import { effectSchema } from ${core};
+    export default { apiVersion: 1, assets: ['constructor'],
+      effect: { name: 'inherited', schema: effectSchema('inherited', 1, {}) } };`,
+  );
+  await expect(loadPlugins(root, ['setcast-fx-inherited'])).rejects.toThrow(
+    'declares unknown asset field "constructor"',
+  );
   await install(root, 'setcast-fx-leak', leak);
   await writeFile(
     join(root, 'live.yaml'),

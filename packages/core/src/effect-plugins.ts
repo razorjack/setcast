@@ -30,19 +30,30 @@ function requireEffectSchema(packageName: string, name: string, schema: z.ZodTyp
       `Build the schema with effectSchema('${name}', defaultAmount, { ... }) from @setcast/core, or add name: z.literal('${name}').`,
     );
   const defaults = schema.safeParse({ name });
-  const amount = defaults.success ? (defaults.data as { amount?: unknown }).amount : undefined;
-  if (typeof amount !== 'number' || amount < 0 || amount > 1)
+  const parsed = defaults.success ? (defaults.data as { name?: unknown; amount?: unknown }) : {};
+  const amount = parsed.amount;
+  const switchesOn =
+    parsed.name === name && typeof amount === 'number' && amount >= 0 && amount <= 1;
+  if (!switchesOn) {
+    const received = defaults.success ? JSON.stringify(amount) : 'a parse error';
     throw new SetcastError(
-      `Plugin "${packageName}" has an effect schema that does not parse { name: ${name} } to an amount from 0 to 1 (got ${defaults.success ? JSON.stringify(amount) : 'a parse error'}).`,
-      'Themes and the effect toggles switch an effect on with its name alone. Give amount and every other setting a default; effectSchema(name, defaultAmount, shape) does this for amount.',
+      `Plugin "${packageName}" has an effect schema that does not parse { name: ${name} } to an amount from 0 to 1 (got ${received}).`,
+      'Themes and the effect toggles switch an effect on with its name alone. Give amount a default from 0 to 1, and give every other required setting a default or make it optional; effectSchema(name, defaultAmount, shape) does this for amount.',
     );
-  if ('scope' in properties) requireScope(packageName, name, schema, defaults.data);
+  }
+  if ('scope' in properties) requireScope(packageName, name, schema, properties.scope);
 }
 
+/**
+ * The schema's properties as JSON Schema. Configured effects travel as JSON to the browser and
+ * are parsed there again, so the schema must describe the same JSON on both sides: the output
+ * conversion rejects transforms, which would parse differently the second time.
+ */
 function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
   let input;
   try {
     input = z.toJSONSchema(schema, { io: 'input' });
+    z.toJSONSchema(schema, { io: 'output' });
   } catch (cause) {
     throw new SetcastError(
       `Plugin "${packageName}" has an effect schema for "${name}" that JSON Schema cannot represent: ${(cause as Error).message}`,
@@ -59,16 +70,16 @@ function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
 }
 
 /** The host reads `config.scope` to place the filter, so it must mean what the built-ins mean. */
-function requireScope(packageName: string, name: string, schema: z.ZodType, defaults: unknown) {
-  const parsedScope = (scope: string) => {
-    const parsed = schema.safeParse({ name, scope });
-    return parsed.success ? (parsed.data as { scope?: unknown }).scope : undefined;
+function requireScope(packageName: string, name: string, schema: z.ZodType, scope: unknown) {
+  const { enum: values, default: fallback } = scope as { enum?: unknown[]; default?: unknown };
+  const parsesTo = (value: string) => {
+    const parsed = schema.safeParse({ name, scope: value });
+    return parsed.success && (parsed.data as { scope?: unknown }).scope === value;
   };
-  const fallback = (defaults as { scope?: unknown }).scope;
   const exact =
-    parsedScope('frame') === 'frame' &&
-    parsedScope('art') === 'art' &&
-    !schema.safeParse({ name, scope: 'stage' }).success &&
+    values?.length === 2 &&
+    parsesTo('frame') &&
+    parsesTo('art') &&
     (fallback === undefined || fallback === 'frame' || fallback === 'art');
   if (!exact)
     throw new SetcastError(
@@ -85,15 +96,19 @@ function effectPluginRoutes(
   const parsed = ModPatchSchema.safeParse(written);
   if (!parsed.success) {
     const issue = zodIssues(parsed.error)[0]!;
+    const received = JSON.stringify(valueAt(written, parsed.error.issues[0]!.path));
     throw new SetcastError(
-      `Plugin "${packageName}" has an invalid route at effect.routes${issue.path}: ${issue.message}`,
+      `Plugin "${packageName}" has an invalid route at effect.routes${issue.path} (got ${received}): ${issue.message}`,
       'Effect routes use the same keys as modulation: in setcast.yaml (source, target, range, curve, smooth, window, when).',
     );
   }
   for (const [index, route] of parsed.data.entries()) {
     const at = `effect.routes[${index}]`;
     const strength = strengthTarget(name);
-    if (route.target !== strength && !route.target.startsWith(`${strength}-`))
+    const reaction = route.target.startsWith(`${strength}-`)
+      ? route.target.slice(strength.length + 1)
+      : null;
+    if (route.target !== strength && !reaction)
       throw new SetcastError(
         `Plugin "${packageName}" routes ${at} to "${route.target}", outside its own targets.`,
         `Route to ${strength} or ${strength}-<reaction>, so the package cannot change a theme's or another effect's targets.`,
@@ -105,6 +120,15 @@ function effectPluginRoutes(
       );
   }
   return parsed.data;
+}
+
+function valueAt(written: unknown, path: readonly PropertyKey[]): unknown {
+  let value = written;
+  for (const key of path) {
+    if (value === null || typeof value !== 'object') return undefined;
+    value = (value as Record<PropertyKey, unknown>)[key];
+  }
+  return value;
 }
 
 /**

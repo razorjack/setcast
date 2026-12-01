@@ -15,6 +15,9 @@ test('a package drawing needs a member, and layers need layers: true', () => {
   expect(() => definePluginEffect('setcast-fx-flat', plugin('flat'), { Over: Layer })).toThrow(
     'the drawing has Over layers, but effect.layers is not true in /setcast',
   );
+  expect(() =>
+    definePluginEffect('setcast-fx-word', plugin('word'), { filter: 'yes' } as never),
+  ).toThrow('filter in the default export of /setcast/browser is string, not a function');
   definePluginEffect('setcast-fx-veil', plugin('veil', true), { Under: Layer });
   definePluginEffect('setcast-fx-tint', plugin('tint'), { filter: () => null });
   expect(effects.get('veil')).toMatchObject({ layers: true, Under: Layer });

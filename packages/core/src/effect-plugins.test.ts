@@ -37,10 +37,18 @@ test('a schema must name its effect and switch it on with the name alone', () =>
   expect(spec(z.strictObject({ name: z.literal('leak'), amount: z.number() }))).toThrow(
     expect.objectContaining({
       message: expect.stringContaining('does not parse { name: leak } to an amount from 0 to 1'),
-      hint: expect.stringContaining('Give amount and every other setting a default'),
+      hint: expect.stringContaining('Give amount a default from 0 to 1'),
     }),
   );
   expect(spec(effectSchema('leak', 2, {}))).toThrow('(got 2)');
+  expect(
+    spec(z.strictObject({ name: z.literal('leak'), amount: z.number().default(NaN) })),
+  ).toThrow('does not parse { name: leak } to an amount from 0 to 1');
+  const renamed = z.strictObject({
+    name: z.literal('leak').transform(() => 'grain'),
+    amount: z.number().default(1),
+  });
+  expect(spec(renamed)).toThrow('that JSON Schema cannot represent');
   expect(spec(z.string())).toThrow('not an object schema');
 });
 
@@ -54,6 +62,9 @@ test('scope must accept exactly frame and art', () => {
     expect.objectContaining({ hint: expect.stringContaining('EffectScopeSchema') }),
   );
   expect(withScope(z.enum(['frame']).default('frame'))).toThrow('exactly frame and art');
+  expect(withScope(z.enum(['frame', 'art', 'credits']).default('frame'))).toThrow(
+    'exactly frame and art',
+  );
   expect(withScope(EffectScopeSchema)).not.toThrow();
   expect(withScope(z.enum(['frame', 'art']).optional())).not.toThrow();
 });
@@ -68,7 +79,7 @@ test('routes are checked under the package name and stay on the effect’s own t
   expect(routes({ source: 'treble', target: 'fx-leak' })).toThrow(
     expect.objectContaining({
       message: expect.stringMatching(
-        /^Plugin "setcast-fx-leak" has an invalid route at effect\.routes\[1\]\.source: Unknown source "treble"/,
+        /^Plugin "setcast-fx-leak" has an invalid route at effect\.routes\[1\]\.source \(got "treble"\): Unknown source "treble"/,
       ),
     }),
   );
@@ -76,6 +87,10 @@ test('routes are checked under the package name and stay on the effect’s own t
     'routes effect.routes[1] to "glow", outside its own targets',
   );
   expect(routes({ source: 'bass', target: 'fx-leaky' })).toThrow('outside its own targets');
+  expect(routes({ source: 'bass', target: 'fx-leak-' })).toThrow('outside its own targets');
+  expect(routes({ source: 'bass', target: 'Leak' })).toThrow(
+    'invalid route at effect.routes[1].target (got "Leak"): Target must be kebab-case',
+  );
   expect(routes({ source: 'bass', target: 'fx-leak-glow', scope: 'play' })).toThrow(
     expect.objectContaining({
       hint: 'Effects read stage (mix) modulation. Remove scope from the route.',

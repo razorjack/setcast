@@ -80,6 +80,13 @@ export function definePluginEffect(
 ): Effect {
   const spec = effectPluginSpec(packageName, plugin.effect);
   const { filter, Under, Over } = drawing ?? {};
+  const members = { filter, Under, Over };
+  for (const [member, value] of Object.entries(members)) {
+    if (value !== undefined && typeof value !== 'function')
+      throw new Error(
+        `Effect package "${packageName}": ${member} in the default export of /setcast/browser is ${typeof value}, not a function. Export ${member} as a function, or leave it out.`,
+      );
+  }
   if (!filter && !Under && !Over)
     throw new Error(
       `Effect package "${packageName}": the default export of /setcast/browser has none of filter, Under and Over. Export an object with at least one of them, such as { Over: Leak }.`,
