@@ -107,7 +107,8 @@ modulation:
 ```
 
 `.sc-panel { outline: calc(var(--mod-spotlight, 0) * 4px) solid var(--accent); }` then outlines
-only the panel of `second` for three seconds.
+only the panel of `second` for three seconds. Use one of your own play IDs and a time while that
+play is heard, so its panel is on screen; at a time when the play is silent, nothing shows.
 
 ## Errors
 
@@ -141,7 +142,9 @@ Loading warns, and continues, when a route cannot move:
 
 In a project with recorded `scenes:`, each scene's routes are checked against the project's mix,
 and a warning several scenes share names them all once. Live input has no annotations, so a live
-scene warns that its timeline routes rest.
+scene warns that its timeline routes rest. That warning covers the routes written in `live.yaml`,
+not the defaults of a theme or an effect. The `smooth` and `window` warnings are given for recorded
+projects only, and `window: 1` is never reported because it is the default.
 
 ## Example: a strobe cue
 
