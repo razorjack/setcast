@@ -21,8 +21,8 @@ import { Timeline } from '../mix/timeline.ts';
 import type { Annotation } from '../mix/mix-schema.ts';
 import {
   ModPatchSchema,
+  isAudioSource,
   parseSource,
-  readsAudio,
   type ModRoute,
   type ParsedSource,
 } from '../modulation.ts';
@@ -347,43 +347,52 @@ function uncreditedWarnings({ tracklist, mix }: ResolvedProject): string[] {
 interface RouteFacts {
   annotations: readonly Annotation[];
   bpm: number | null;
+  hasDrop: boolean;
 }
 
-function modulationWarnings(routes: readonly ModRoute[], facts: RouteFacts): string[] {
+function modulationWarnings(
+  routes: readonly ModRoute[],
+  { annotations, bpm }: Pick<RouteFacts, 'annotations' | 'bpm'>,
+): string[] {
   const effectiveRoutes = [
     ...new Map(routes.map((route) => [`${route.scope}:${route.target}`, route])).values(),
   ];
-  const hasDrop = facts.annotations.some((annotation) => annotation.kind === 'drop');
-  return effectiveRoutes.flatMap((route) => {
-    const source = parseSource(route.source);
-    const audio = readsAudio(route);
-    const warnings: string[] = [];
-    if (source.kind === 'tempo' && !facts.bpm) {
-      warnings.push(
-        `modulation route "${route.target}" uses ${route.source}, but the project has no bpm; its source stays at 0.`,
-      );
-    }
-    if (!audio && route.smooth > 0) {
-      warnings.push(
-        `modulation route "${route.target}" sets smooth, but smooth only applies to audio sources.`,
-      );
-    }
-    if (audio && route.window !== 1) {
-      warnings.push(
-        `modulation route "${route.target}" sets window, but window only applies to timeline sources.`,
-      );
-    }
-    if (route.when === 'drop' && !hasDrop) {
-      warnings.push(
-        `modulation route "${route.target}" uses when: drop, but the set has no drop annotations; the route never fires.`,
-      );
-    }
-    warnings.push(...customKindWarnings(route, source, facts.annotations));
-    return warnings;
-  });
+  const hasDrop = annotations.some((annotation) => annotation.kind === 'drop');
+  return effectiveRoutes.flatMap((route) => routeWarnings(route, { annotations, bpm, hasDrop }));
 }
 
-/** A route on a namespaced kind rests when the mix has no annotation that could move it. */
+function routeWarnings(route: ModRoute, facts: RouteFacts): string[] {
+  const source = parseSource(route.source);
+  const audio = isAudioSource(source);
+  const warnings: string[] = [];
+  if (source.kind === 'tempo' && !facts.bpm) {
+    warnings.push(
+      `modulation route "${route.target}" uses ${route.source}, but the project has no bpm; its source stays at 0.`,
+    );
+  }
+  if (!audio && route.smooth > 0) {
+    warnings.push(
+      `modulation route "${route.target}" sets smooth, but smooth only applies to audio sources.`,
+    );
+  }
+  if (audio && route.window !== 1) {
+    warnings.push(
+      `modulation route "${route.target}" sets window, but window only applies to timeline sources.`,
+    );
+  }
+  if (route.when === 'drop' && !facts.hasDrop) {
+    warnings.push(
+      `modulation route "${route.target}" uses when: drop, but the set has no drop annotations; the route never fires.`,
+    );
+  }
+  warnings.push(...customKindWarnings(route, source, facts.annotations));
+  return warnings;
+}
+
+/**
+ * A route on a namespaced kind rests when the mix has no annotation in the route's scope that
+ * could move it: a mix route reads mix annotations, a play route annotations scoped to plays.
+ */
 function customKindWarnings(
   route: ModRoute,
   source: ParsedSource,
@@ -392,20 +401,32 @@ function customKindWarnings(
   const custom = source.kind === 'span' || (source.kind === 'timeline' && source.custom);
   if (!custom) return [];
   const kind = source.annotation;
+  const span = source.kind === 'span';
+  const scoped = route.scope === 'mix' ? 'mix-scoped' : 'play-scoped';
+  const matching = annotations.filter(
+    (annotation) =>
+      annotation.kind === kind && (annotation.scope === 'mix') === (route.scope === 'mix'),
+  );
   const rest = `the route rests at range[0] (${route.range[0]})`;
-  const matching = annotations.filter((annotation) => annotation.kind === kind);
   if (matching.length === 0)
     return [
-      `modulation route "${route.target}" reads ${route.source}, but no annotation in the mix has kind ${kind}, so ${rest}. Add one to annotations: (for example {at: 1:00, kind: ${kind}}) or correct the kind.`,
+      `modulation route "${route.target}" reads ${route.source}, but no ${scoped} annotation in the mix has kind ${kind}, so ${rest}. Add one to annotations: (for example ${exampleAnnotation(kind, route.scope, span)}) or correct the kind.`,
     ];
   if (
-    source.kind === 'span' &&
+    span &&
     !matching.some((annotation) => 'until' in annotation && annotation.until !== undefined)
   )
     return [
-      `modulation route "${route.target}" reads ${route.source}, but no ${kind} annotation has until, so none is ever active and ${rest}. Give the annotations until: to make them spans, or read since:${kind} instead.`,
+      `modulation route "${route.target}" reads ${route.source}, but no ${scoped} ${kind} annotation has until, so none is ever active and ${rest}. Give the annotations until: to make them spans, or read since:${kind} instead.`,
     ];
   return [];
+}
+
+/** An annotation, written as YAML, that would move a route on `kind`. */
+function exampleAnnotation(kind: string, scope: ModRoute['scope'], span: boolean): string {
+  const until = span ? ', until: 1:30' : '';
+  const plays = scope === 'play' ? ', scope: {plays: [<play id>]}' : '';
+  return `{at: 1:00${until}, kind: ${kind}${plays}, data: {}}`;
 }
 
 /**

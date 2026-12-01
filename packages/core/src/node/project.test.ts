@@ -503,20 +503,31 @@ annotations:
   - { at: 10, kind: vj:strobe, data: null }
   - { at: 20, kind: vj:wash, data: null }
   - { at: 30, kind: vj:fog, until: 40, data: null }
+  - { at: 50, kind: vj:mist, data: null }
+  - { at: 60, kind: vj:mist, until: 70, scope: { plays: [one] }, data: null }
+plays: [{ id: one, at: 0, title: One }]
 modulation:
   - { source: since:vj:strobe, target: strobe }
   - { source: until:vj:flash, target: flash, range: [0.2, 1] }
   - { source: in:vj:wash, target: wash }
   - { source: in:vj:fog, target: fog }
+  - { source: in:vj:mist, target: mist }
+  - { source: since:vj:fog, scope: play, target: fog-panel }
   - { source: band:40-90, target: kick, smooth: 0.1, window: 2 }
 `,
       'custom-kinds',
     );
     expect(warnings).toContain(
-      'modulation route "flash" reads until:vj:flash, but no annotation in the mix has kind vj:flash, so the route rests at range[0] (0.2). Add one to annotations: (for example {at: 1:00, kind: vj:flash}) or correct the kind.',
+      'modulation route "flash" reads until:vj:flash, but no mix-scoped annotation in the mix has kind vj:flash, so the route rests at range[0] (0.2). Add one to annotations: (for example {at: 1:00, kind: vj:flash, data: {}}) or correct the kind.',
     );
     expect(warnings).toContain(
-      'modulation route "wash" reads in:vj:wash, but no vj:wash annotation has until, so none is ever active and the route rests at range[0] (0). Give the annotations until: to make them spans, or read since:vj:wash instead.',
+      'modulation route "wash" reads in:vj:wash, but no mix-scoped vj:wash annotation has until, so none is ever active and the route rests at range[0] (0). Give the annotations until: to make them spans, or read since:vj:wash instead.',
+    );
+    expect(warnings).toContain(
+      'modulation route "mist" reads in:vj:mist, but no mix-scoped vj:mist annotation has until, so none is ever active and the route rests at range[0] (0). Give the annotations until: to make them spans, or read since:vj:mist instead.',
+    );
+    expect(warnings).toContain(
+      'modulation route "fog-panel" reads since:vj:fog, but no play-scoped annotation in the mix has kind vj:fog, so the route rests at range[0] (0). Add one to annotations: (for example {at: 1:00, kind: vj:fog, scope: {plays: [<play id>]}, data: {}}) or correct the kind.',
     );
     expect(warnings).toContain(
       'modulation route "kick" sets window, but window only applies to timeline sources.',
@@ -539,7 +550,7 @@ scenes: [{ at: 1, preset: scenes/a }, { at: 2, preset: scenes/b }]
       'scene-routes',
     );
     expect(warnings).toContain(
-      'scenes[0], scenes[1]: modulation route "wash" reads in:vj:wash, but no annotation in the mix has kind vj:wash, so the route rests at range[0] (0). Add one to annotations: (for example {at: 1:00, kind: vj:wash}) or correct the kind.',
+      'scenes[0], scenes[1]: modulation route "wash" reads in:vj:wash, but no mix-scoped annotation in the mix has kind vj:wash, so the route rests at range[0] (0). Add one to annotations: (for example {at: 1:00, until: 1:30, kind: vj:wash, data: {}}) or correct the kind.',
     );
   });
 

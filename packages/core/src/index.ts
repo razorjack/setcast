@@ -113,6 +113,7 @@ export {
   evaluateModulation,
   evaluateRoute,
   modulationAt,
+  isAudioSource,
   modulationVars,
   parseSource,
   readsAudio,

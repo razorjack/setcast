@@ -104,11 +104,13 @@ export function parseSource(source: string): ParsedSource {
   return parsed;
 }
 
-/** True when the source reads the audio analyzer, so a renderer has to analyze the master. */
-export function readsAudio(route: Pick<ModRoute, 'source'>): boolean {
-  const { kind } = parseSource(route.source);
-  return kind === 'feature' || kind === 'band';
-}
+/** True when the source reads the audio analyzer: a feature or a band. */
+export const isAudioSource = (source: ParsedSource): boolean =>
+  source.kind === 'feature' || source.kind === 'band';
+
+/** True when the route reads the audio analyzer, so a renderer has to analyze the master. */
+export const readsAudio = (route: Pick<ModRoute, 'source'>): boolean =>
+  isAudioSource(parseSource(route.source));
 
 function readSource(source: string): ParsedSource | { problem: string } {
   if ((FEATURE_SOURCES as readonly string[]).includes(source))

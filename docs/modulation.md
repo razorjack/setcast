@@ -127,9 +127,11 @@ whose errors name the package and the route.
 
 Loading warns, and continues, when a route cannot move:
 
-- A route on a namespaced kind that no annotation in the mix has. The route rests at `range[0]`.
-- An `in:` route on a namespaced kind whose annotations have no `until`. The route rests at
-  `range[0]`.
+- A route on a namespaced kind that no annotation in its scope has: a `scope: mix` route needs a
+  mix annotation of that kind, a `scope: play` route one scoped to plays. The route rests at
+  `range[0]`, and the warning shows an annotation to add.
+- An `in:` route on a namespaced kind whose annotations in its scope have no `until`. The route
+  rests at `range[0]`.
 - `beat` or `bar` without `bpm:`, `smooth` on a source that is not audio, `window` on an audio
   source, and `when: drop` in a set without drops.
 

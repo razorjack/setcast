@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
-import { parseSource, readsAudio } from '../modulation.ts';
+import { isAudioSource, parseSource, type ModRoute } from '../modulation.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
 import type { EffectPackages } from './plugins.ts';
@@ -145,14 +145,7 @@ function liveYaml<T>(resolve: () => T): T {
 
 function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[] {
   const warnings: string[] = [];
-  if (
-    config.modulation.some(
-      (route) =>
-        route.scope === 'play' ||
-        route.when ||
-        (!readsAudio(route) && parseSource(route.source).kind !== 'tempo'),
-    )
-  ) {
+  if (config.modulation.some((route) => !reactsLive(route))) {
     warnings.push(
       'Live input has no tracks or annotations. Unconditional audio and manual tempo routes can react; other routes stay at their resting values.',
     );
@@ -171,6 +164,13 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
     );
   }
   return warnings;
+}
+
+/** Live input has no plays, sections or annotations, so only unconditional audio and tempo routes move. */
+function reactsLive(route: ModRoute): boolean {
+  if (route.scope === 'play' || route.when) return false;
+  const source = parseSource(route.source);
+  return isAudioSource(source) || source.kind === 'tempo';
 }
 
 async function readLiveConfig(root: string): Promise<LiveConfig> {
