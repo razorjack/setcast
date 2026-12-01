@@ -14,7 +14,7 @@ export { loadLiveProject, type LoadedLiveProject } from './live.ts';
 export { appearanceConfig, saveScene } from './save-scene.ts';
 export { rebaseScene } from './scenes.ts';
 
-export { sceneDirectory, copySceneDirectory } from './copy-scenes.ts';
+export { sceneDirectory, copySceneDirectory, sceneMedia } from './copy-scenes.ts';
 
 export {
   validateProject,

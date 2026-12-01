@@ -371,7 +371,9 @@ test('a copied scene leaves out its local packages and node_modules', async () =
   await writeFiles(project, {
     'master.wav': '',
     'scenes/a/theme.css': '.setcast { color: red; }',
-    'scenes/a/live.yaml': 'theme: ./theme.css\nplugins: [./local-plugin]\n',
+    'scenes/a/live.yaml':
+      'theme: ./theme.css\nbackground: local-plugin/bg.png\nplugins: [./local-plugin]\n',
+    'scenes/a/local-plugin/bg.png': 'png',
     'scenes/a/node_modules/other/index.js': '',
     'setcast.yaml':
       'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: scenes/a }]\n',
@@ -380,8 +382,12 @@ test('a copied scene leaves out its local packages and node_modules', async () =
   const saved = await saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
   const copy = join(project, saved.directory, 'scenes/0');
   expect(existsSync(join(copy, 'live.yaml'))).toBe(true);
-  expect(existsSync(join(copy, 'local-plugin'))).toBe(false);
   expect(existsSync(join(copy, 'node_modules'))).toBe(false);
+  expect(existsSync(join(copy, 'local-plugin/bg.png'))).toBe(true);
+  expect(existsSync(join(copy, 'local-plugin/schema.js'))).toBe(false);
+  await expect(
+    loadProject(join(project, saved.directory), { probeDuration: async () => 10 }),
+  ).resolves.toBeDefined();
   const scene = parse(await readFile(join(copy, 'live.yaml'), 'utf8'));
   expect(scene.plugins).toEqual(['../../../scenes/a/local-plugin']);
 });

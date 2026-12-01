@@ -12,6 +12,7 @@ import {
   localPackageDirectories,
   rebasePluginEntry,
   rebaseScene,
+  sceneMedia,
 } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
 import { parseCommandArgs } from '../args.ts';
@@ -97,7 +98,8 @@ async function copyScenes(
         rebasePluginEntry(entry, location, moved),
       );
     const packages = await localPackageDirectories(source, project.plugins ?? []);
-    await copySceneDirectory(source, join(output, target), packages);
+    const media = sceneMedia(source, project);
+    await copySceneDirectory(source, join(output, target), { packages, media });
     await writeFile(join(output, target, 'live.yaml'), stringify(config));
     scene.preset = target;
   }
