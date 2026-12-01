@@ -131,7 +131,7 @@ export function cueProblem(kind: string, data: unknown): string | null {
   if ('problem' in read) return read.problem;
   if (data === undefined) return null;
   if ((CUE_KINDS as readonly string[]).includes(kind))
-    return `A ${kind} cue carries no data; only namespaced kinds such as vj:strobe do. Fire it without data.`;
+    return `A ${kind} cue carries no data; received ${describeValue(data)}. Only namespaced kinds such as vj:strobe carry data; fire it without data.`;
   return cueDataProblem(data);
 }
 

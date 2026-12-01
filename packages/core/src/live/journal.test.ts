@@ -103,7 +103,7 @@ test('journal cues accept the built-in kinds and namespaced kinds with optional 
     return 'parsed';
   };
   expect(problem({ type: 'cue', sample: 0, kind: 'drop', data: 1 })).toBe(
-    'Invalid journal line 2: data: A drop cue carries no data; only namespaced kinds such as vj:strobe do. Remove data from this line. Restore a complete journal line before replaying.',
+    'Invalid journal line 2: data: A drop cue carries no data; received 1. Only namespaced kinds such as vj:strobe carry data; remove data from this line. Restore a complete journal line before replaying.',
   );
   expect(problem({ type: 'cue', sample: 0, kind: 'strobe' })).toMatch(
     /^Invalid journal line 2: kind: Cue kind "strobe" is not built in\./,

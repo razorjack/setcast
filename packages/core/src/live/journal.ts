@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { zodIssues } from '../errors.ts';
+import { describeValue, zodIssues } from '../errors.ts';
 import { AnnouncementSchema, endAnnouncement, type Announcement } from '../branding.ts';
 import { PerformanceRampSchema, rampAt, type PerformanceEvent } from './performance.ts';
 import {
@@ -72,8 +72,10 @@ export const SessionEventSchema = z.discriminatedUnion(
         (cue) => cue.data === undefined || !(CUE_KINDS as readonly string[]).includes(cue.kind),
         {
           path: ['data'],
-          error: (issue) =>
-            `A ${(issue.input as { kind: string }).kind} cue carries no data; only namespaced kinds such as vj:strobe do. Remove data from this line.`,
+          error: (issue) => {
+            const cue = issue.input as { kind: string; data: unknown };
+            return `A ${cue.kind} cue carries no data; received ${describeValue(cue.data)}. Only namespaced kinds such as vj:strobe carry data; remove data from this line.`;
+          },
         },
       ),
     z.strictObject({ type: eventType('scene'), sample, preset: text }, entryError),

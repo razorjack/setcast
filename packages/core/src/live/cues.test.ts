@@ -181,7 +181,7 @@ test('cueProblem checks a kind and its data before a cue is fired', () => {
   expect(cueProblem('vj:strobe', { hue: 0.4 })).toBeNull();
   expect(cueProblem('drop', undefined)).toBeNull();
   expect(cueProblem('drop', 1)).toBe(
-    'A drop cue carries no data; only namespaced kinds such as vj:strobe do. Fire it without data.',
+    'A drop cue carries no data; received 1. Only namespaced kinds such as vj:strobe carry data; fire it without data.',
   );
   expect(cueProblem('strobe', undefined)).toMatch(/^Cue kind "strobe" is not built in\./);
   expect(cueProblem('vj:big', 'x'.repeat(2000))).toMatch(/^Cue data is 2002 bytes of JSON/);
