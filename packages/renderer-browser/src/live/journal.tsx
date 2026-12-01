@@ -50,7 +50,7 @@ interface OpeningCue {
   settle: (outcome: JournalOutcome | Promise<JournalOutcome>) => void;
 }
 
-/** The latest scene that reached output while the journal opened, at its capture sample. */
+/** A scene that reached output while the journal opened, at its capture sample. */
 interface OpeningScene {
   sample: number;
   selection: JournalProps['selection'];
@@ -117,11 +117,12 @@ function JournalEntries({ journal }: { journal: JournalRecorder }) {
 }
 
 /**
- * At most this many ramps and cues made while the journal opens are kept. With the scene and the
- * ramp at the origin they stay within the write queue's 32.
+ * At most this many ramps, cues and scene changes made while the journal opens are kept. With the
+ * scene and the ramp at the origin they fill the write queue's 32 and no more.
  */
 const OPENING_RAMPS = 16;
 const OPENING_CUES = 12;
+const OPENING_SCENES = 2;
 const QUEUE_LIMIT = 32;
 
 export class JournalRecorder {
@@ -136,8 +137,8 @@ export class JournalRecorder {
   opening: PerformanceEvent[] = [];
   /** Cues fired while the journal opens, recorded once it has. */
   openingCues: OpeningCue[] = [];
-  /** The latest scene to reach output while the journal opens, recorded once it has. */
-  openingScene: OpeningScene | null = null;
+  /** The latest scenes to reach output while the journal opens, recorded once it has. */
+  openingScenes: OpeningScene[] = [];
   queue = Promise.resolve();
   props: JournalProps;
   changed: () => void;
@@ -157,7 +158,7 @@ export class JournalRecorder {
     this.audio = audio;
     this.opening = [];
     this.openingCues = [];
-    this.openingScene = null;
+    this.openingScenes = [];
     this.changed();
     try {
       this.origin = Math.round(audio.capturedTime * audio.sampleRate);
@@ -195,7 +196,7 @@ export class JournalRecorder {
       this.starting = false;
       this.opening = [];
       this.openingCues = [];
-      this.openingScene = null;
+      this.openingScenes = [];
       this.changed();
     }
   };
@@ -218,7 +219,7 @@ export class JournalRecorder {
       duration: Math.max(0, ramp.at + ramp.duration - now),
     });
   }
-  /** The ramps, cues and scene change made while the journal opened, in sample order. */
+  /** The ramps, cues and scene changes made while the journal opened, in sample order. */
   recordOpening() {
     const entries: { sample: number; record: () => void }[] = [];
     for (const ramp of this.opening)
@@ -227,8 +228,7 @@ export class JournalRecorder {
       const record = () => cue.settle(this.cue(cue.sample, cue.kind, cue.data, cue.audio)!);
       entries.push({ sample: this.journalSample(cue.sample), record });
     }
-    const scene = this.openingScene;
-    if (scene) {
+    for (const scene of this.openingScenes) {
       const sample = this.journalSample(scene.sample);
       entries.push({ sample, record: () => this.appendScene(scene.selection, scene.art, sample) });
     }
@@ -368,11 +368,13 @@ export class JournalRecorder {
   private holdOpeningScene(selection: JournalProps['selection'], art: Art) {
     const audio = this.audio!;
     void uploadArt(art);
-    this.openingScene = {
-      sample: Math.round(audio.capturedTime * audio.sampleRate),
-      selection,
-      art,
-    };
+    const scene = { sample: Math.round(audio.capturedTime * audio.sampleRate), selection, art };
+    this.openingScenes = [...this.openingScenes, scene];
+    if (this.openingScenes.length <= OPENING_SCENES) return;
+    this.openingScenes.shift();
+    this.props.report(
+      `The journal was still opening when ${OPENING_SCENES + 1} scenes reached output, so it did not record the earliest of them. Its replay shows the scene before that one until the next recorded change; change scenes after the journal shows Recording events.`,
+    );
   }
 }
 

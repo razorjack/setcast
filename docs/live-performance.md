@@ -122,9 +122,10 @@ again, and so does **Start journal**: a journal records the performance from its
 section that began before it would show live and be missing from the replay. Start the journal
 before the set. **Start journal** clears the cues when you press it, even if the journal then fails
 to open. Cues fired while the journal is still opening stay on stage and are journaled once it
-opens, up to 12 of them, and so is the latest scene that reaches output in that time; a notice names
-any cue beyond the 12. A cue, level change or scene from an input started after **Start journal**
-is never written to that journal, because its samples count from another capture.
+opens, up to 12 of them, and so are the last two scenes that reach output in that time; a notice
+names any cue beyond the 12 and a third scene change, whose earliest scene the replay then misses.
+A cue, level change or scene from an input started after **Start journal** is never written to
+that journal, because its samples count from another capture.
 
 A session holds every cue of the last 68 seconds (the 60 second cap of `--since-*` plus 8 seconds of
 lookback), and from before that, the latest cues of each kind, which include the section cue in

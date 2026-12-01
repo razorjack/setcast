@@ -5,7 +5,8 @@ import { JournalRecorder, type JournalOutcome } from './journal.tsx';
 const levels = { intensity: 1, brightness: 1 };
 const SAMPLE_RATE = 48000;
 const ORIGIN = 48000;
-const capture = { sampleRate: SAMPLE_RATE, capturedTime: 1.25 } as JournalRecorder['audio'];
+const clock = { sampleRate: SAMPLE_RATE, capturedTime: 1.25 };
+const capture = clock as JournalRecorder['audio'];
 
 /**
  * A recorder that is opening on `capture` at sample 48000. It collects the events it would append,
@@ -131,13 +132,27 @@ test('a cue from a capture started while the journal opens is not journaled', as
   expect(await after).toMatchObject({ journaled: false, reason: 'capture-changed' });
 });
 
-test('a scene that reaches output while the journal opens is recorded at its sample', () => {
+test('scenes that reach output while the journal opens are recorded at their samples', () => {
   const { journal, events, scenes } = recorder();
   journal.scene(selection, art);
   journal.performance(second);
   open(journal, steady);
   expect(scenes).toEqual([12000]);
   expect(events.map((event) => event.sample)).toEqual([0, 9600]);
+});
+
+test('a journal holds two scene changes while it opens and reports one beyond', () => {
+  const { journal, scenes, notices } = recorder();
+  for (const capturedTime of [1.1, 1.2, 1.3]) {
+    clock.capturedTime = capturedTime;
+    journal.scene(selection, art);
+  }
+  clock.capturedTime = 1.25;
+  open(journal, steady);
+  expect(scenes).toEqual([9600, 14400]);
+  expect(notices).toEqual([
+    'The journal was still opening when 3 scenes reached output, so it did not record the earliest of them. Its replay shows the scene before that one until the next recorded change; change scenes after the journal shows Recording events.',
+  ]);
 });
 
 test('ramps and scenes from a capture started while the journal opens are not journaled', () => {
