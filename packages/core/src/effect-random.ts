@@ -4,6 +4,8 @@
  * draws the same pixels.
  */
 
+import { microseconds } from './time.ts';
+
 /** A 32-bit integer finalizer (lowbias32): every input bit affects every output bit. */
 function mix32(value: number): number {
   let mixed = value >>> 0;
@@ -58,8 +60,10 @@ export function spacedEvents<Event extends { at: number }>(
   events: readonly Event[],
   spacing: number,
 ): Event[] {
+  const gap = microseconds(spacing);
   return events.filter(
-    (event, index) => index === 0 || event.at - events[index - 1]!.at >= spacing,
+    (event, index) =>
+      index === 0 || microseconds(event.at) - microseconds(events[index - 1]!.at) >= gap,
   );
 }
 

@@ -125,7 +125,9 @@ function strengthAt(frame: RenderFrame, config: GlitchConfig, time: number): num
 
 /** Whether a drop or an entrance burst starts within the burst spacing of `time`. */
 function crowds(events: readonly GlitchEvent[], time: number): boolean {
-  return events.some((event) => Math.abs(event.at - time) < BURST_SPACING_SECONDS);
+  const moment = microseconds(time);
+  const spacing = microseconds(BURST_SPACING_SECONDS);
+  return events.some((event) => Math.abs(event.from - moment) < spacing);
 }
 
 /** The `fx-glitch-trigger` route's value at `time`; 0 without a route. */

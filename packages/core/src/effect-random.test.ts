@@ -51,6 +51,7 @@ test('spaced events keep only the first of events crowded together', () => {
   const at = (...times: number[]) => times.map((time) => ({ at: time }));
   expect(spacedEvents(at(1, 1.3, 1.6, 1.9, 3, 3.6, 3.6), 0.6)).toEqual(at(1, 3, 3.6));
   expect(spacedEvents([], 0.6)).toEqual([]);
+  expect(spacedEvents(at(10, 10.6), 0.6)).toEqual(at(10, 10.6));
 });
 
 test('torn rows stay inside the frame and move by whole pixels', () => {

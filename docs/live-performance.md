@@ -107,7 +107,10 @@ sources rest live:
   the journal becomes a play in the replay, and its entrance burst holds back a drop burst that
   follows within 0.6 seconds, although the live stage showed that drop burst. A burst's pattern is
   seeded by its moment, which the replay counts from the master's start, so the replay shows a
-  different pattern of torn rows at the same moment.
+  different pattern of torn rows at the same moment. Onset bursts start on 0.2 second slots of
+  that clock, so the replay also samples the trigger route at other moments: an onset burst that a
+  cue's route drives can appear in the replay where the live stage had none, or the other way
+  round.
 
 When two section cues land on the same capture sample, only the later one counts: the section is
 the later cue's, and the earlier cue does not restart its `since:` source. The replay writes only
