@@ -5,7 +5,7 @@
 // See docs/library.md for what each step does and what the CLI would otherwise do for you.
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { exportSettings, parseTime } from '@setcast/core';
+import { ConfigError, exportSettings, parseTime, SetcastError } from '@setcast/core';
 import { loadProject, probeAudio, readWholeSet, readsWholeSet } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
 import { render, withRenderSession } from '@setcast/renderer-browser/export';
@@ -19,9 +19,17 @@ try {
   const file = await renderProject(positionals[0] ?? '.', values);
   process.stdout.write(`Wrote ${file}\n`);
 } catch (error) {
+  if (!(error instanceof SetcastError)) throw error;
+  reportError(error);
+  process.exitCode = error.exitCode;
+}
+
+/** A failure the user can fix: what is wrong, each configuration issue, and what to do. */
+function reportError(error) {
   console.error(error.message);
+  for (const issue of error instanceof ConfigError ? error.issues : [])
+    console.error(`  ${issue.path || '(root)'}: ${issue.message}`);
   if (error.hint) console.error(error.hint);
-  process.exitCode = error.exitCode ?? 1;
 }
 
 async function renderProject(projectDir, options) {
@@ -60,6 +68,6 @@ async function renderProject(projectDir, options) {
 function parseRange(text) {
   const [start, end] = text.split('-').map((part) => parseTime(part));
   if (start === null || end === null || end === undefined || end <= start)
-    throw new Error(`Invalid --range "${text}". Use START-END, e.g. 0:30-0:40.`);
+    throw new SetcastError(`Invalid --range "${text}".`, 'Use START-END, e.g. 0:30-0:40.');
   return [start, end];
 }
