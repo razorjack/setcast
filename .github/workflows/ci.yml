@@ -61,6 +61,8 @@ jobs:
         run: node packages/renderer-browser/bench/camera.ts
       - name: Portable MIDI profiles, learning and session ownership
         run: node packages/renderer-browser/bench/midi.ts
+      - name: Live cues on stage, journal start and replay
+        run: node packages/renderer-browser/bench/cues.ts
       - name: Decoded export qualification and timing failures
         run: node packages/renderer-browser/bench/export-verification.ts
 
