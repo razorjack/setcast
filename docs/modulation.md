@@ -190,4 +190,13 @@ modulation:
 
 The route replaces the theme's own route on `bg-zoom`, because the project's routes come later.
 Without `when:` it reacts everywhere, not only in drops. Tune the band against your own mix:
-`setcast still --at <a kick>` and `--at <a gap between kicks>` show whether the art moves.
+pick a moment on a kick and one between two kicks (at 174 BPM the beats are 0.34 s apart), for
+example by scrubbing in `setcast play`, and render both:
+
+```sh
+setcast still --at 0:34.00 --out out/kick-on.png
+setcast still --at 0:34.17 --out out/kick-off.png
+```
+
+Replace the two times with your own. The art is slightly larger on the kick; if the two stills
+look the same, move the band or widen `range`.
