@@ -86,14 +86,14 @@ test('controls are optional levels, control 1 first, validated with written erro
     return parsed.error.issues.map((issue) => issue.message).join('\n');
   };
   expect(problem({ controls: Array.from({ length: 9 }, () => 0) })).toBe(
-    'performance.controls has more than 8 entries. Controls run from 1 to 8; remove the entries after the eighth.',
+    'performance.controls has 9 entries, more than 8. Controls run from 1 to 8; remove the entries after the eighth.',
   );
   for (const level of [1.5, -0.1, '0.5'])
     expect(problem({ controls: [0, level] })).toBe(
       `Each performance.controls entry must be a number from 0 to 1, the level of one control; received ${JSON.stringify(level)}. Write controls as a list such as [0.5, 0, 1], control 1 first.`,
     );
-  expect(problem({ controls: 0.5 })).toMatch(
-    /^performance\.controls must be a list of up to 8 numbers from 0 to 1, control 1 first/,
+  expect(problem({ controls: '50%' })).toBe(
+    'performance.controls must be a list of up to 8 numbers from 0 to 1, control 1 first, such as [0.5, 0, 1]; received "50%". A control without an entry is 0.',
   );
   expect(problem({ knob: 1 })).toMatch(/^performance accepts intensity .* and controls/);
 });

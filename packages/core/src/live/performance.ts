@@ -10,7 +10,8 @@ const level = (name: string, maximum: number) => {
 export const CONTROL_COUNT = 8;
 const controlError = (issue: { input?: unknown }) =>
   `Each performance.controls entry must be a number from 0 to 1, the level of one control; received ${describeValue(issue.input)}. Write controls as a list such as [0.5, 0, 1], control 1 first.`;
-const controlsError = `performance.controls must be a list of up to ${CONTROL_COUNT} numbers from 0 to 1, control 1 first, such as [0.5, 0, 1]. A control without an entry is 0.`;
+const controlsError = (issue: { input?: unknown }) =>
+  `performance.controls must be a list of up to ${CONTROL_COUNT} numbers from 0 to 1, control 1 first, such as [0.5, 0, 1]; received ${describeValue(issue.input)}. A control without an entry is 0.`;
 const ControlsSchema = z
   .array(
     z
@@ -22,7 +23,8 @@ const ControlsSchema = z
     },
   )
   .max(CONTROL_COUNT, {
-    error: `performance.controls has more than ${CONTROL_COUNT} entries. Controls run from 1 to ${CONTROL_COUNT}; remove the entries after the eighth.`,
+    error: (issue) =>
+      `performance.controls has ${(issue.input as unknown[]).length} entries, more than ${CONTROL_COUNT}. Controls run from 1 to ${CONTROL_COUNT}; remove the entries after the eighth.`,
   });
 export const PerformanceSchema = z.strictObject(
   {
