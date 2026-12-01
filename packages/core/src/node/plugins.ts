@@ -374,10 +374,10 @@ export async function pluginRegistration(root: string, plugins: ResolvedPlugin[]
     if (loaded.digest !== first!.digest) throw pluginChanged(first!.package);
     packageRoots.push(loaded.root);
     lines.push(`import definition${index} from ${JSON.stringify(loaded.schema)};`);
-    lines.push(`import drawings${index} from ${JSON.stringify(loaded.browser)};`);
+    lines.push(`import * as browser${index} from ${JSON.stringify(loaded.browser)};`);
     const selection = JSON.stringify(await registeredPlugins(loaded, group));
     lines.push(
-      `definePlugins(${JSON.stringify(loaded.name)}, definition${index}, drawings${index}, ${selection});`,
+      `definePlugins(${JSON.stringify(loaded.name)}, definition${index}, browser${index}.default, ${selection});`,
     );
   }
   return { source: lines.join('\n'), packageRoots };

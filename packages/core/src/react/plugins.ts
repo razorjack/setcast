@@ -21,15 +21,29 @@ export function definePlugins(
   selection: PluginSelection,
 ) {
   const maps = requireDrawingMaps(packageName, drawings);
-  requireMatchingNames(packageName, 'visualizers', definition.visualizers ?? [], maps.visualizers);
-  requireMatchingNames(packageName, 'effects', definition.effects ?? [], maps.effects);
+  const visualizers = definition.visualizers ?? [];
+  const effects = definition.effects ?? [];
+  requireMatchingNames(packageName, 'visualizers', visualizers, maps.visualizers);
+  requireMatchingNames(packageName, 'effects', effects, maps.effects);
+  const visualizerDrawings = new Map(
+    visualizers.map((visualizer) => [
+      visualizer.name,
+      requireComponent(packageName, visualizer.name, maps.visualizers[visualizer.name]),
+    ]),
+  );
+  const effectDrawings = new Map(
+    effects.map((effect) => [
+      effect.name,
+      requireEffectDrawing(packageName, effect, maps.effects[effect.name]),
+    ]),
+  );
   for (const [name, css] of Object.entries(selection.visualizers)) {
-    const visualizer = definition.visualizers!.find((entry) => entry.name === name)!;
-    definePluginVisualizer(packageName, visualizer, maps.visualizers[name], css ?? undefined);
+    const visualizer = visualizers.find((entry) => entry.name === name)!;
+    definePluginVisualizer(packageName, visualizer, visualizerDrawings.get(name), css ?? undefined);
   }
   for (const [name, css] of Object.entries(selection.effects)) {
-    const effect = definition.effects!.find((entry) => entry.name === name)!;
-    definePluginEffect(packageName, effect, maps.effects[name], css ?? undefined);
+    const effect = effects.find((entry) => entry.name === name)!;
+    definePluginEffect(packageName, effect, effectDrawings.get(name), css ?? undefined);
   }
 }
 
@@ -62,12 +76,12 @@ function requireMatchingNames(
   const singular = kind === 'visualizers' ? 'visualizer' : 'effect';
   const names = defined.map((entry) => entry.name);
   const missing = names.find((name) => !Object.hasOwn(drawn, name));
-  if (missing)
+  if (missing !== undefined)
     throw new Error(
       `Plugin package "${packageName}" defines ${singular} "${missing}" in /setcast, but /setcast/browser has no ${kind}.${missing} drawing. Add it to the ${kind} map of the browser entry's default export.`,
     );
   const extra = Object.keys(drawn).find((name) => !names.includes(name));
-  if (extra)
+  if (extra !== undefined)
     throw new Error(
       `Plugin package "${packageName}" draws ${singular} "${extra}" in /setcast/browser, but /setcast defines no ${singular} of that name. Define it in ${kind} of /setcast, or remove the drawing. Defined: ${names.join(', ') || 'none'}.`,
     );
@@ -83,19 +97,26 @@ export function definePluginVisualizer(
   component: unknown,
   css?: string,
 ): Visualizer {
-  if (!isComponent(component))
-    throw new Error(
-      `Plugin package "${packageName}": visualizers.${definition.name} in /setcast/browser is ${kindOf(component)}, not a React component. Export a function component, or what memo, forwardRef or lazy returns.`,
-    );
   const { name, schema, wholeSet, audio } = definition;
   return defineVisualizer({
     name,
     schema,
     wholeSet,
     audio,
-    component: component as Visualizer['component'],
+    component: requireComponent(packageName, name, component),
     css,
   });
+}
+
+function requireComponent(
+  packageName: string,
+  name: string,
+  component: unknown,
+): Visualizer['component'] {
+  if (isComponent(component)) return component as Visualizer['component'];
+  throw new Error(
+    `Plugin package "${packageName}": visualizers.${name} in /setcast/browser is ${kindOf(component)}, not a React component. Export a function component, or what memo, forwardRef or lazy returns, not an element such as <Pulse />.`,
+  );
 }
 
 /**
@@ -109,12 +130,22 @@ export function definePluginEffect(
   css?: string,
 ): Effect {
   const spec = effectPluginSpec(packageName, definition);
-  const { filter, Under, Over } = requireDrawing(packageName, definition.name, drawing);
-  if ((Under || Over) && !spec.layers)
-    throw new Error(
-      `Plugin package "${packageName}": effects.${definition.name} in /setcast/browser has ${Under ? 'Under' : 'Over'} layers, but the effect's layers is not true in /setcast. Add layers: true so Node knows that a transparent output omits them.`,
-    );
+  const { filter, Under, Over } = requireEffectDrawing(packageName, definition, drawing);
   return defineEffect({ ...spec, filter, Under, Over, css } as Effect);
+}
+
+/** An effect drawing whose members have the right types and whose layers the definition declares. */
+function requireEffectDrawing(
+  packageName: string,
+  definition: EffectDefinition,
+  drawing: unknown,
+): EffectDrawing {
+  const checked = requireDrawing(packageName, definition.name, drawing);
+  if ((checked.Under || checked.Over) && definition.layers !== true)
+    throw new Error(
+      `Plugin package "${packageName}": effects.${definition.name} in /setcast/browser has ${checked.Under ? 'Under' : 'Over'} layers, but the effect's layers is not true in /setcast. Add layers: true so Node knows that a transparent output omits them.`,
+    );
+  return checked;
 }
 
 function requireDrawing(packageName: string, name: string, drawing: unknown): EffectDrawing {
@@ -147,10 +178,17 @@ function kindOf(value: unknown): string {
   return typeof value;
 }
 
-/** A function component, or what `memo`, `forwardRef` and `lazy` return. */
+const WRAPPED_COMPONENTS = new Set([
+  Symbol.for('react.memo'),
+  Symbol.for('react.forward_ref'),
+  Symbol.for('react.lazy'),
+]);
+
+/** A function component, or what `memo`, `forwardRef` and `lazy` return; never an element. */
 function isComponent(layer: unknown): boolean {
   if (typeof layer === 'function') return true;
-  return typeof layer === 'object' && layer !== null && '$$typeof' in layer;
+  if (typeof layer !== 'object' || layer === null) return false;
+  return WRAPPED_COMPONENTS.has((layer as { $$typeof?: symbol }).$$typeof!);
 }
 
 function isObject(value: unknown): value is object {

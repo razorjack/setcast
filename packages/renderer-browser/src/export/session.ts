@@ -104,8 +104,7 @@ async function openCapture(project: ResolvedProject, options: CaptureOptions): P
     options.signal?.addEventListener('abort', abort, { once: true });
     options.signal?.throwIfAborted();
     if (options.assetPaths) await restrictResources(page, server.url, options.assetPaths, files);
-    await page.goto(server.url);
-    await page.waitForFunction(() => Boolean(window.setcastExport));
+    await startPage(page, server.url);
     if (options.onRuntime)
       options.onRuntime({
         ...(await page.evaluate(observeRenderBrowser)),
@@ -118,6 +117,34 @@ async function openCapture(project: ResolvedProject, options: CaptureOptions): P
     } finally {
       await close();
     }
+  }
+}
+
+/**
+ * Opens the export page and waits for its driver. An error thrown while the page starts, such as
+ * a plugin registration error, fails at once with its own message instead of a timeout.
+ */
+async function startPage(page: Page, url: string) {
+  let stopListening = () => {};
+  const failed = new Promise<never>((_, reject) => {
+    const listener = (error: Error) =>
+      reject(
+        new SetcastError(
+          `The export page failed to start: ${error.message}`,
+          'A plugin error names the package and what to change in it.',
+          { cause: error },
+        ),
+      );
+    page.on('pageerror', listener);
+    stopListening = () => page.off('pageerror', listener);
+  });
+  // The page can fail during goto, before the race below attaches its handler.
+  failed.catch(() => {});
+  try {
+    await page.goto(url);
+    await Promise.race([page.waitForFunction(() => Boolean(window.setcastExport)), failed]);
+  } finally {
+    stopListening();
   }
 }
 

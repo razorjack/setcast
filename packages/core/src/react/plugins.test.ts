@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { forwardRef, lazy, memo } from 'react';
+import { createElement, forwardRef, lazy, memo } from 'react';
 import { z } from 'zod';
 import { effects, resolveEffect } from './effects.tsx';
 import { definePluginEffect, definePluginVisualizer, definePlugins } from './plugins.ts';
@@ -48,6 +48,9 @@ test('a package visualizer drawing must be a React component', () => {
   expect(() => definePluginVisualizer('setcast-viz-none', visualizer('none'), undefined)).toThrow(
     'visualizers.none in /setcast/browser is undefined, not a React component',
   );
+  expect(() =>
+    definePluginVisualizer('setcast-viz-element', visualizer('element'), createElement(Layer)),
+  ).toThrow('visualizers.element in /setcast/browser is object, not a React component');
   definePluginVisualizer('setcast-viz-memo', visualizer('memo-pulse'), memo(Layer));
   definePluginVisualizer('setcast-viz-ref', visualizer('ref-pulse'), forwardRef(Layer));
   definePluginVisualizer(
@@ -84,6 +87,12 @@ test('the drawing map must draw exactly the plugins the definition defines', () 
   ).toThrow(
     'Plugin package "pair" draws effect "glow" in /setcast/browser, but /setcast defines no effect of that name.',
   );
+  expect(() =>
+    definePlugins('pair', definition, { ...both, effects: { ...both.effects, '': {} } }, none),
+  ).toThrow('Plugin package "pair" draws effect "" in /setcast/browser');
+  expect(() =>
+    definePlugins('pair', definition, { ...both, visualizers: { 'pair-pulse': 'Pulse' } }, none),
+  ).toThrow('visualizers.pair-pulse in /setcast/browser is string, not a React component');
   definePlugins('pair', definition, both, {
     visualizers: {},
     effects: { 'pair-tint': '@layer fallback {}' },
