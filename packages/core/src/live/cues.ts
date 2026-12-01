@@ -56,9 +56,13 @@ export function readCueKind(kind: string): { kind: CueKind } | { problem: string
     return {
       problem: `Cue kind "${kind}" is not <namespace>:<name>. A namespaced kind has exactly two nonempty parts and one colon, as in vj:strobe.`,
     };
-  if ((ANNOTATION_KINDS as readonly string[]).includes(parts[0]!))
+  if ((CUE_KINDS as readonly string[]).includes(parts[0]!))
     return {
       problem: `Cue kind "${kind}" uses the built-in kind ${parts[0]} as its namespace. Write ${parts[0]} alone for that cue, or choose a namespace of your own, as in vj:${parts[1]}.`,
+    };
+  if ((ANNOTATION_KINDS as readonly string[]).includes(parts[0]!))
+    return {
+      problem: `Cue kind "${kind}" uses the annotation kind ${parts[0]} as its namespace. Choose a namespace of your own, as in vj:${parts[1]}.`,
     };
   return { kind: kind as CueKind };
 }

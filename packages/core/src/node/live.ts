@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
 import { parseSource, type ModRoute } from '../modulation.ts';
-import { CUE_KINDS } from '../live/cues.ts';
+import { readCueKind } from '../live/cues.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
 import type { EffectPackages } from './plugins.ts';
@@ -149,13 +149,24 @@ function liveYaml<T>(resolve: () => T): T {
 
 function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[] {
   const warnings: string[] = [];
-  const resting = config.modulation.filter((route) => !reactsLive(route));
+  const uncarried = new Map<string, string>();
+  for (const route of config.modulation) {
+    const problem = route.scope === 'play' ? null : uncarriedKind(route);
+    if (problem) uncarried.set(route.source, problem);
+  }
+  const resting = config.modulation.filter(
+    (route) => !reactsLive(route) && !uncarried.has(route.source),
+  );
   if (resting.length) {
     const sources = [...new Set(resting.map(describeRoute))].join(', ');
     warnings.push(
-      `Live routes on ${sources} stay at their resting values. A live session has no plays, so scope: play routes rest; its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest; and no cue has the kind note or technique. Drive live routes from audio, tempo, controls, since:<cue kind> (a built-in cue or a namespaced kind such as vj:strobe) or in:<section>.`,
+      `Live routes on ${sources} stay at their resting values. A live session has no plays, so scope: play routes rest; its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest. Drive live routes from audio, tempo, controls, since:<cue kind> (a built-in cue or a namespaced kind such as vj:strobe) or in:<section>.`,
     );
   }
+  for (const [source, problem] of uncarried)
+    warnings.push(
+      `Live route on ${source} stays at its resting value, because no cue can have that kind. ${problem}`,
+    );
   if (
     !project.bpm &&
     config.modulation.some((route) => parseSource(route.source).kind === 'tempo')
@@ -182,13 +193,17 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
 function reactsLive(route: ModRoute): boolean {
   if (route.scope === 'play') return false;
   const source = parseSource(route.source);
-  if (source.kind === 'timeline')
-    return source.direction === 'since' && (source.custom || isCueKind(source.annotation));
+  if (source.kind === 'timeline') return source.direction === 'since' && !uncarriedKind(route);
   return source.kind !== 'span';
 }
 
-/** Whether a built-in annotation kind is also a cue kind; note and technique are not. */
-const isCueKind = (kind: string) => (CUE_KINDS as readonly string[]).includes(kind);
+/** Why no cue can have the kind of a `since:` route (`since:note`, `since:drop:x`), or null. */
+function uncarriedKind(route: ModRoute): string | null {
+  const source = parseSource(route.source);
+  if (source.kind !== 'timeline' || source.direction !== 'since') return null;
+  const read = readCueKind(source.annotation);
+  return 'problem' in read ? read.problem : null;
+}
 
 const describeRoute = (route: ModRoute) =>
   route.scope === 'play' ? `${route.source} (scope: play)` : route.source;

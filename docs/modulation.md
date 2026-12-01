@@ -189,9 +189,12 @@ Loading warns, and continues, when a route cannot move:
 In a project with recorded `scenes:`, each scene's routes are checked against the project's mix,
 and a warning several scenes share names them all once. A live scene warns about the routes in
 `live.yaml` that cannot move live and names their sources: `scope: play` routes, `until:` sources,
-`in:<namespace>:<name>`, and `since:note` and `since:technique`, because no cue has those kinds. The warning does not cover the defaults of a theme or an effect.
+and `in:<namespace>:<name>`. A `since:` route on a kind that no cue can have gets a warning of its
+own that says why: `since:note` and `since:technique`, a namespace that is an annotation kind
+(`since:drop:x`), and a kind longer than 100 characters. The warnings do not cover the defaults of
+a theme or an effect.
 Audio, tempo and control routes, `since:` on a cue kind and `in:<section>` react live, with or
-without `when:`. A route on a namespaced kind gets no warning even when nothing in `live.yaml` fires
+without `when:`. A route on a valid namespaced kind gets no warning even when nothing in `live.yaml` fires
 it, because the operator can fire the cue from the panel or from a MIDI mapping kept in the
 browser's profile. The `smooth` and `window` warnings are given for recorded
 projects only, and `window: 1` is never reported because it is the default.

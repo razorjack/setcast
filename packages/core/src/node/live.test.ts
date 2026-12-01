@@ -102,9 +102,14 @@ test('cue, band and control routes react live; play routes, until: and namespace
     '{source: bass, target: panel, scope: play}',
     '{source: until:drop, target: rise-again}',
     '{source: since:note, target: written}',
+    '{source: since:drop:x, target: typo}',
+    '{source: since:technique:x, target: borrowed}',
   ];
   await writeFile(join(live, 'live.yaml'), `modulation: [${resting.join(', ')}]\n`);
   expect((await loadLiveProject(live, { themes })).warnings).toEqual([
-    'Live routes on until:drop, in:vj:strobe, bass (scope: play), since:note stay at their resting values. A live session has no plays, so scope: play routes rest; its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest; and no cue has the kind note or technique. Drive live routes from audio, tempo, controls, since:<cue kind> (a built-in cue or a namespaced kind such as vj:strobe) or in:<section>.',
+    'Live routes on until:drop, in:vj:strobe, bass (scope: play) stay at their resting values. A live session has no plays, so scope: play routes rest; its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest. Drive live routes from audio, tempo, controls, since:<cue kind> (a built-in cue or a namespaced kind such as vj:strobe) or in:<section>.',
+    'Live route on since:note stays at its resting value, because no cue can have that kind. "note" is an annotation kind that a cue cannot carry, because it needs text. Write it under annotations: in setcast.yaml, or use a namespaced kind such as vj:note.',
+    'Live route on since:drop:x stays at its resting value, because no cue can have that kind. Cue kind "drop:x" uses the built-in kind drop as its namespace. Write drop alone for that cue, or choose a namespace of your own, as in vj:x.',
+    'Live route on since:technique:x stays at its resting value, because no cue can have that kind. Cue kind "technique:x" uses the annotation kind technique as its namespace. Choose a namespace of your own, as in vj:x.',
   ]);
 });
