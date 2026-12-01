@@ -1,0 +1,189 @@
+import { z } from 'zod';
+import { HISTORY_SECONDS } from '../audio/audio.ts';
+import { describeValue } from '../errors.ts';
+import { ANNOTATION_KINDS, SECTION_KINDS, type Annotation } from '../mix/mix-schema.ts';
+import { emptyMixState, type MixState, type Section } from '../mix/timeline.ts';
+import { SECONDS_CAP } from '../stage.ts';
+import { microseconds } from '../time.ts';
+
+/** The cue kinds a live session can fire without a namespace. */
+export const CUE_KINDS = ['drop', 'breakdown', 'buildup', 'rewind', 'section_end'] as const;
+/** A built-in cue kind or a namespaced kind such as `vj:strobe`. */
+export type CueKind = (typeof CUE_KINDS)[number] | `${string}:${string}`;
+
+const CUE_SECTION_KINDS: readonly string[] = [...SECTION_KINDS, 'section_end'];
+/** Seconds of cues a session keeps whole: the `--since-*` cap plus the renderer's lookback. */
+export const CUE_WINDOW_SECONDS = SECONDS_CAP + HISTORY_SECONDS;
+export const MAX_CUE_KINDS = 256;
+export const MAX_CUES = 4096;
+/** The serialized size of a namespaced cue's data, which a session holds and journals. */
+export const MAX_CUE_DATA_BYTES = 1024;
+
+/**
+ * A namespaced kind whose namespace is not a built-in annotation kind: `drop:x` reads as a drop
+ * with something appended, so it is refused rather than taken as the namespace `drop`.
+ */
+const NAMESPACED_CUE = `(?!(?:${ANNOTATION_KINDS.join('|')}):)[^:]+:[^:]+`;
+export const CUE_KIND_PATTERN = `(?:${CUE_KINDS.join('|')}|${NAMESPACED_CUE})`;
+const CUE_GRAMMAR = `Use ${CUE_KINDS.join(', ')}, or a namespaced kind with two nonempty parts, <namespace>:<name>, such as vj:strobe.`;
+
+/** What `kind` names as a cue kind, or what is wrong with it. The one classifier of cue kinds. */
+export function readCueKind(kind: string): { kind: CueKind } | { problem: string } {
+  if ((CUE_KINDS as readonly string[]).includes(kind)) return { kind: kind as CueKind };
+  if (kind === '') return { problem: `The cue has no kind. ${CUE_GRAMMAR}` };
+  const parts = kind.split(':');
+  if (parts.length === 1) {
+    if ((ANNOTATION_KINDS as readonly string[]).includes(kind))
+      return {
+        problem: `"${kind}" is an annotation kind that a cue cannot carry, because it needs ${kind === 'note' ? 'text' : 'tags'}. Write it under annotations: in setcast.yaml, or use a namespaced kind such as vj:${kind}.`,
+      };
+    return {
+      problem: `Cue kind "${kind}" is not built in. ${CUE_GRAMMAR} A kind of your own needs a namespace, as in vj:${kind}.`,
+    };
+  }
+  if (parts.length > 2 || parts.some((part) => part === ''))
+    return {
+      problem: `Cue kind "${kind}" is not <namespace>:<name>. A namespaced kind has exactly two nonempty parts and one colon, as in vj:strobe.`,
+    };
+  if ((ANNOTATION_KINDS as readonly string[]).includes(parts[0]!))
+    return {
+      problem: `Cue kind "${kind}" uses the built-in kind ${parts[0]} as its namespace. Write ${parts[0]} alone for that cue, or choose a namespace of your own, as in vj:${parts[1]}.`,
+    };
+  return { kind: kind as CueKind };
+}
+
+function cueKindError(input: unknown, label: string): string {
+  if (typeof input !== 'string')
+    return `${label} must be text, such as drop or vj:strobe; received ${describeValue(input)}. ${CUE_GRAMMAR}`;
+  const read = readCueKind(input);
+  return 'problem' in read ? read.problem : `Unknown cue kind "${input}". ${CUE_GRAMMAR}`;
+}
+
+/**
+ * A cue kind as written in a journal: a built-in kind or a namespaced kind. The union keeps the
+ * JSON Schema an `anyOf` of the names and the pattern. A text input fails only the pattern branch,
+ * whose own message names the problem; anything else fails both and reaches the union's message.
+ */
+export function cueKindSchema(label: string) {
+  const error = (issue: { input: unknown }) => cueKindError(issue.input, label);
+  return z
+    .union([z.enum(CUE_KINDS), z.string().regex(new RegExp(`^${NAMESPACED_CUE}$`), { error })], {
+      error,
+    })
+    .transform((kind) => kind as CueKind);
+}
+
+const dataError = `Cue data must be JSON of at most ${MAX_CUE_DATA_BYTES} bytes, with finite numbers. Send a smaller value, such as an id that names a larger setting.`;
+export const CueDataSchema = z
+  .json({ error: dataError })
+  .refine((data) => new TextEncoder().encode(JSON.stringify(data)).length <= MAX_CUE_DATA_BYTES, {
+    error: dataError,
+  });
+export type CueData = z.infer<typeof CueDataSchema>;
+
+/** One cue of a live session: `at` in seconds on the capture clock. */
+export interface LiveCue {
+  at: number;
+  kind: CueKind;
+  /** Optional data of a namespaced kind. */
+  data?: CueData;
+}
+
+export type CueRefusal = 'kind-limit' | 'cue-limit';
+
+/**
+ * `cues` with `cue` added, after the cues no longer needed have gone (`retainCues`), or the limit
+ * that refuses it. `cue` must not be earlier than the last of `cues`.
+ */
+export function withCue(
+  cues: readonly LiveCue[],
+  cue: LiveCue,
+): { cues: LiveCue[] } | { refused: CueRefusal; message: string } {
+  const last = cues.at(-1);
+  if (last && cue.at < last.at)
+    throw new RangeError(
+      `withCue() received a cue at ${cue.at} s after one at ${last.at} s; add cues in capture order.`,
+    );
+  const kept = retainCues(withoutTiedSections([...cues, cue]), cue.at);
+  if (new Set(kept.map((entry) => entry.kind)).size > MAX_CUE_KINDS)
+    return {
+      refused: 'kind-limit',
+      message: `Cue ${cue.kind} was refused: a session holds at most ${MAX_CUE_KINDS} cue kinds. Reuse the kinds you have, or restart capture to clear them.`,
+    };
+  if (kept.length > MAX_CUES)
+    return {
+      refused: 'cue-limit',
+      message: `Cue ${cue.kind} was refused: a session holds at most ${MAX_CUES} cues from the last ${CUE_WINDOW_SECONDS} seconds. Fire fewer cues, or wait for earlier ones to expire.`,
+    };
+  return { cues: kept };
+}
+
+/**
+ * The cues needed to derive the mix state exactly from `now - CUE_WINDOW_SECONDS` onward: every cue
+ * in that window and, from before it, the latest cues of each kind (all of them when several share
+ * that moment). The section cue in force when the window begins is the latest of its kind, so it
+ * stays. `cues` must already be without tied sections.
+ */
+export function retainCues(cues: readonly LiveCue[], now: number): LiveCue[] {
+  const start = now - CUE_WINDOW_SECONDS;
+  const latest = new Map<string, number>();
+  for (const cue of cues) if (cue.at < start) latest.set(cue.kind, cue.at);
+  return cues.filter((cue) => cue.at >= start || latest.get(cue.kind) === cue.at);
+}
+
+/**
+ * `entries` without each section cue that another section cue follows at the same moment: mix
+ * validation rejects two section writes at one time, so live state and replay keep the last one.
+ */
+export function withoutTiedSections<Entry extends { at: number; kind: string }>(
+  entries: readonly Entry[],
+): Entry[] {
+  const kept: Entry[] = [];
+  let tiedSection = -1;
+  for (const entry of entries) {
+    const previous = kept.at(-1);
+    if (!previous || microseconds(previous.at) !== microseconds(entry.at)) tiedSection = -1;
+    if (CUE_SECTION_KINDS.includes(entry.kind)) {
+      if (tiedSection >= 0) kept.splice(tiedSection, 1);
+      tiedSection = kept.length;
+    }
+    kept.push(entry);
+  }
+  return kept;
+}
+
+/**
+ * The mix state of a live frame at `timeSeconds` from the session's cues, in capture order: the
+ * latest cues of each kind in mix scope and the mix section under the timeline's rules. A drop has
+ * intensity 1 and no participants. Nothing is next, so `until:` sources rest, and a live session
+ * has no plays, listings or duration.
+ */
+export function liveMixState(timeSeconds: number, cues: readonly LiveCue[]): MixState {
+  const state = emptyMixState(microseconds(timeSeconds));
+  const heard = withoutTiedSections(cues).filter((cue) => microseconds(cue.at) <= state.time);
+  const last: Record<string, Annotation[]> = {};
+  let section: Section | null = null;
+  let sectionFound = false;
+  for (let index = heard.length - 1; index >= 0; index--) {
+    const cue = heard[index]!;
+    const annotation = cueAnnotation(cue, index);
+    const group = last[cue.kind];
+    if (!group) last[cue.kind] = [annotation];
+    else if (group[0]!.at === annotation.at) group.unshift(annotation);
+    if (!sectionFound && CUE_SECTION_KINDS.includes(cue.kind)) {
+      sectionFound = true;
+      if (cue.kind !== 'section_end') section = { kind: cue.kind, start: annotation.at } as Section;
+    }
+  }
+  state.mixSection = section;
+  state.annotations.mix.last = last;
+  return state;
+}
+
+function cueAnnotation(cue: LiveCue, order: number): Annotation {
+  const stamp = { id: `$cue:${order}`, order, at: microseconds(cue.at), scope: 'mix' as const };
+  if (cue.kind === 'drop') return { ...stamp, kind: 'drop', intensity: 1 };
+  if ((CUE_KINDS as readonly string[]).includes(cue.kind))
+    return { ...stamp, kind: cue.kind as 'breakdown' };
+  return { ...stamp, kind: cue.kind as `${string}:${string}`, data: cue.data ?? null };
+}

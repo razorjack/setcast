@@ -95,6 +95,7 @@ test('frame assembly respects renderer settings and preserves supplied identitie
     durationSeconds: 2.000001,
     project,
     announcements: [],
+    cues: [],
   });
   expect(frame.composition.project).toBe(project);
   expect(frame.mix.currentPlays.map((play) => play.play.id)).toEqual(['second']);

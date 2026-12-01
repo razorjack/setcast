@@ -6,6 +6,7 @@ import {
 } from '../live/performance.ts';
 import type { AudioAnalyzer } from '../audio/audio.ts';
 import type { Announcement } from '../branding.ts';
+import { liveMixState, type LiveCue } from '../live/cues.ts';
 import { evaluateModulation } from '../modulation.ts';
 import {
   sceneAppearance,
@@ -13,9 +14,9 @@ import {
   type ResolvedLiveProject,
   type SceneProject,
 } from '../project.ts';
-import { emptyMixState, type Timeline, type MixState } from '../mix/timeline.ts';
+import type { Timeline, MixState } from '../mix/timeline.ts';
 import type { RenderFrame } from './frame.tsx';
-import { microseconds, toSeconds } from '../time.ts';
+import { toSeconds } from '../time.ts';
 
 export interface FrameRequest {
   project: ResolvedProject;
@@ -50,6 +51,7 @@ export function resolveFrame({
     height,
     durationSeconds: toSeconds(project.mix.duration),
     announcements: shown.announcements,
+    cues: [],
   });
 }
 
@@ -59,6 +61,7 @@ export function resolveLiveFrame({
   frame,
   performance,
   announcements = [],
+  cues = [],
 }: {
   project: ResolvedLiveProject;
   analyzer: AudioAnalyzer;
@@ -66,6 +69,8 @@ export function resolveLiveFrame({
   performance?: PerformanceState;
   /** The session's announcements, timed on the capture clock. */
   announcements?: readonly Announcement[];
+  /** The session's cues, timed on the capture clock, in capture order. */
+  cues?: readonly LiveCue[];
 }): RenderFrame {
   if (!Number.isSafeInteger(frame) || frame < 0) {
     throw new RangeError(
@@ -75,7 +80,7 @@ export function resolveLiveFrame({
   return assembleFrame({
     project,
     analyzer,
-    mix: emptyMixState(microseconds(frame / project.fps)),
+    mix: liveMixState(frame / project.fps, cues),
     frame,
     fps: project.fps,
     width: project.width,
@@ -83,6 +88,7 @@ export function resolveLiveFrame({
     durationSeconds: null,
     performance,
     announcements,
+    cues,
   });
 }
 
@@ -99,6 +105,7 @@ interface AssemblyRequest {
   /** Live levels; recorded frames evaluate the project's levels and automation instead. */
   performance?: PerformanceState;
   announcements: readonly Announcement[];
+  cues: readonly LiveCue[];
 }
 
 function assembleFrame(request: AssemblyRequest): RenderFrame {
@@ -128,6 +135,7 @@ function assembleFrame(request: AssemblyRequest): RenderFrame {
       durationSeconds: request.durationSeconds,
       project,
       announcements: request.announcements,
+      cues: request.cues,
       performance: changedPerformance(project, performance),
     },
     modulation,

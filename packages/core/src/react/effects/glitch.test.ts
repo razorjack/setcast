@@ -7,6 +7,8 @@ import { Timeline } from '../../mix/timeline.ts';
 import { ModRouteSchema } from '../../modulation.ts';
 import type { RenderFrame } from '../frame.tsx';
 import { burstAt } from './Glitch.tsx';
+import { routeAt } from './routes.ts';
+import { liveMixState } from '../../live/cues.ts';
 
 const FPS = 30;
 const mix = normalizeMix(
@@ -71,4 +73,29 @@ test('glitch bursts start at least 0.6 s apart, whether a drop, an entrance or a
   for (const [index, start] of starts.entries()) {
     if (index > 0) expect(start - starts[index - 1]!).toBeGreaterThanOrEqual(0.6 - 1e-6);
   }
+});
+
+test('a live drop cue starts a glitch burst, and an earlier-moment route sees cues in its lookback', () => {
+  const config = GlitchConfigSchema.parse({ name: 'glitch', seed: 0, amount: 1, on: ['drop'] });
+  const live = {
+    mix: null,
+    modulation: [ModRouteSchema.parse({ source: 'since:drop', target: 'fx-glitch', window: 1 })],
+    bpm: null,
+    beatOffset: 0,
+  };
+  const cues = [{ at: 2, kind: 'drop' as const }];
+  const liveFrame = (frame: number) =>
+    ({
+      frame,
+      fps: FPS,
+      timeSeconds: frame / FPS,
+      mix: liveMixState(frame / FPS, cues),
+      analyzer,
+      composition: { project: live, cues },
+    }) as unknown as RenderFrame;
+  expect(burstAt(liveFrame(59), config)).toBeNull();
+  expect(burstAt(liveFrame(60), config)?.force).toBe(1);
+  expect(burstAt(liveFrame(66), config)).toBeNull();
+  expect(routeAt(liveFrame(66), 'fx-glitch', 2.1)).toBeCloseTo(0.9);
+  expect(routeAt(liveFrame(66), 'fx-glitch', 1.9)).toBe(0);
 });

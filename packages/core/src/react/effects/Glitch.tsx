@@ -12,6 +12,7 @@ import {
   tornRows,
 } from '../../effect-random.ts';
 import type { GlitchConfig, GlitchTrigger } from '../../effects.ts';
+import { withoutTiedSections, type LiveCue } from '../../live/cues.ts';
 import type { MixDocument } from '../../mix/mix-schema.ts';
 import { microseconds, toSeconds } from '../../time.ts';
 import type { EffectFrame } from '../effects.tsx';
@@ -94,7 +95,7 @@ interface GlitchEvent {
  */
 export function burstAt(frame: RenderFrame, config: GlitchConfig): Burst | null {
   const { mix, timeSeconds } = frame;
-  const events = glitchEvents(frame.composition.project.mix, config.on);
+  const events = glitchEvents(frame.composition, config.on);
   const event = events.findLast((candidate) => candidate.from <= mix.time);
   if (event && mix.time < event.until) {
     const force = event.level * strengthAt(frame, config, event.at);
@@ -132,23 +133,39 @@ function triggerAt(frame: RenderFrame, time: number): number {
   return routeAt(frame, 'fx-glitch-trigger', time) ?? 0;
 }
 
-const eventLists = new WeakMap<MixDocument, Map<string, GlitchEvent[]>>();
+const eventLists = new WeakMap<MixDocument | readonly LiveCue[], Map<string, GlitchEvent[]>>();
 
-/** The spaced drop and entrance bursts of a mix, computed once per document and trigger list. */
-function glitchEvents(document: MixDocument | null, on: readonly GlitchTrigger[]): GlitchEvent[] {
-  if (!document) return [];
-  let byTriggers = eventLists.get(document);
+/**
+ * The spaced drop and entrance bursts of a mix, or of a live session's drop cues, computed once
+ * per document or cue list and trigger list. A live session knows no drop before its cue, so an
+ * onset burst just before a drop cue is not held back as it is in the replay.
+ */
+function glitchEvents(
+  { project, cues }: RenderFrame['composition'],
+  on: readonly GlitchTrigger[],
+): GlitchEvent[] {
+  const source = project.mix ?? cues;
+  let byTriggers = eventLists.get(source);
   if (!byTriggers) {
     byTriggers = new Map();
-    eventLists.set(document, byTriggers);
+    eventLists.set(source, byTriggers);
   }
   const key = on.join(' ');
   let events = byTriggers.get(key);
   if (!events) {
-    events = spacedEvents(collectEvents(document, on), BURST_SPACING_SECONDS);
+    const collected = project.mix ? collectEvents(project.mix, on) : cueEvents(cues, on);
+    events = spacedEvents(collected, BURST_SPACING_SECONDS);
     byTriggers.set(key, events);
   }
   return events;
+}
+
+/** A live session's drop cues, without those that the replay discards. */
+function cueEvents(cues: readonly LiveCue[], on: readonly GlitchTrigger[]): GlitchEvent[] {
+  if (!on.includes('drop')) return [];
+  return withoutTiedSections(cues)
+    .filter((cue) => cue.kind === 'drop')
+    .map((cue) => glitchEvent(microseconds(cue.at), DROP_BURST_SECONDS, 0xd0, 1));
 }
 
 /** Mix drops and play entrances, sorted by time, a drop first where both fall together. */

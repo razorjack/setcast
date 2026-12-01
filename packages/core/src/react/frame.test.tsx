@@ -54,7 +54,14 @@ function frameAt(timeSeconds: number, analyzer: AudioAnalyzer): RenderFrame {
     audio: { ...SILENCE, bass: 0.75 },
     analyzer,
     mix: timeline.at(timeSeconds),
-    composition: { width: 1920, height: 1080, durationSeconds: 30, project, announcements: [] },
+    composition: {
+      width: 1920,
+      height: 1080,
+      durationSeconds: 30,
+      project,
+      announcements: [],
+      cues: [],
+    },
     modulation: { glow: 0.4 },
   };
 }

@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { historyTimes, SILENCE, type AudioAnalyzer, type AudioFeatures } from '../audio/audio.ts';
 import type { Announcement } from '../branding.ts';
 import type { PerformanceState } from '../live/performance.ts';
+import type { LiveCue } from '../live/cues.ts';
 import type { SceneProject } from '../project.ts';
 import type { MixState } from '../mix/timeline.ts';
 
@@ -17,6 +18,8 @@ export interface CompositionState {
   performance?: PerformanceState;
   /** Timed lines for the message line: the recorded project's, or the live session's. */
   announcements: readonly Announcement[];
+  /** The live session's cues in capture order, from which its mix state derives; empty when recorded. */
+  cues: readonly LiveCue[];
 }
 
 /** The contract between a renderer and every Setcast component. Renderer-agnostic by design. */

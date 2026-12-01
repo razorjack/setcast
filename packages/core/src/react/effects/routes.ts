@@ -1,7 +1,7 @@
 import type { MixDocument } from '../../mix/mix-schema.ts';
-import { emptyMixState, Timeline } from '../../mix/timeline.ts';
+import { Timeline } from '../../mix/timeline.ts';
+import { liveMixState } from '../../live/cues.ts';
 import { modulationAt } from '../../modulation.ts';
-import { microseconds } from '../../time.ts';
 import type { RenderFrame } from '../frame.tsx';
 
 const timelines = new WeakMap<MixDocument, Timeline>();
@@ -18,15 +18,15 @@ export function timelineOf(document: MixDocument): Timeline {
 
 /**
  * The value of the last mix route on `target` at `time`, with the mix as it stood then; undefined
- * without a route. A live scene has no mix timeline, so its timeline sources rest. Controls are
- * the frame's own, because a live session keeps no history of them.
+ * without a route. A live scene derives that mix from the session's cues. Controls are the frame's
+ * own, because a live session keeps no history of them.
  */
 export function routeAt(frame: RenderFrame, target: string, time: number): number | undefined {
   const { project } = frame.composition;
   const moment = Math.max(0, time);
   const mix = project.mix
     ? timelineOf(project.mix).at(moment)
-    : emptyMixState(microseconds(moment));
+    : liveMixState(moment, frame.composition.cues);
   const context = {
     time: moment,
     fps: frame.fps,

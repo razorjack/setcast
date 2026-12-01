@@ -402,6 +402,25 @@ export {
 } from './live/journal.ts';
 
 export {
+  CUE_KINDS,
+  CUE_WINDOW_SECONDS,
+  MAX_CUE_KINDS,
+  MAX_CUES,
+  MAX_CUE_DATA_BYTES,
+  CueDataSchema,
+  cueKindSchema,
+  readCueKind,
+  withCue,
+  retainCues,
+  withoutTiedSections,
+  liveMixState,
+  type CueKind,
+  type CueData,
+  type CueRefusal,
+  type LiveCue,
+} from './live/cues.ts';
+
+export {
   PerformanceSchema,
   PerformanceRampSchema,
   PerformanceEventSchema,
