@@ -5,9 +5,33 @@ const level = (name: string, maximum: number) => {
   const error = `performance.${name} must be a number from 0 to ${maximum}.`;
   return z.number({ error }).min(0, { error }).max(maximum, { error });
 };
+/** Live controls 1 to 8, read by `control:<n>` route sources. */
+export const CONTROL_COUNT = 8;
+const controlError =
+  'Each performance.controls entry must be a number from 0 to 1, the level of one control. Write controls as a list such as [0.5, 0, 1], control 1 first.';
+const controlsError = `performance.controls must be a list of up to ${CONTROL_COUNT} numbers from 0 to 1, control 1 first, such as [0.5, 0, 1]. A control without an entry is 0.`;
+const ControlsSchema = z
+  .array(
+    z
+      .number({ error: controlError })
+      .min(0, { error: controlError })
+      .max(1, { error: controlError }),
+    {
+      error: controlsError,
+    },
+  )
+  .max(CONTROL_COUNT, {
+    error: `performance.controls has more than ${CONTROL_COUNT} entries. Controls run from 1 to ${CONTROL_COUNT}; remove the entries after the eighth.`,
+  });
 export const PerformanceSchema = z.strictObject(
-  { intensity: level('intensity', 2).default(1), brightness: level('brightness', 1).default(1) },
-  { error: 'performance accepts intensity (0 to 2) and brightness (0 to 1).' },
+  {
+    intensity: level('intensity', 2).default(1),
+    brightness: level('brightness', 1).default(1),
+    controls: ControlsSchema.optional(),
+  },
+  {
+    error: `performance accepts intensity (0 to 2), brightness (0 to 1) and controls (up to ${CONTROL_COUNT} levels from 0 to 1).`,
+  },
 );
 export type PerformanceState = z.infer<typeof PerformanceSchema>;
 export const DEFAULT_PERFORMANCE: PerformanceState = { intensity: 1, brightness: 1 };
@@ -43,10 +67,34 @@ export type PerformanceEvent = z.infer<typeof PerformanceEventSchema>;
 export function rampAt(event: PerformanceEvent, time: number): PerformanceState {
   const progress =
     event.duration === 0 ? 1 : Math.max(0, Math.min(1, (time - event.at) / event.duration));
-  return {
-    intensity: event.from.intensity + (event.to.intensity - event.from.intensity) * progress,
-    brightness: event.from.brightness + (event.to.brightness - event.from.brightness) * progress,
+  const between = (from: number, to: number) => from + (to - from) * progress;
+  const levels = {
+    intensity: between(event.from.intensity, event.to.intensity),
+    brightness: between(event.from.brightness, event.to.brightness),
   };
+  const { from, to } = event;
+  if (!from.controls && !to.controls) return levels;
+  const count = Math.max(from.controls?.length ?? 0, to.controls?.length ?? 0);
+  const controls = Array.from({ length: count }, (_, index) =>
+    between(controlLevel(from, index + 1), controlLevel(to, index + 1)),
+  );
+  return { ...levels, controls };
+}
+
+/** The level of control `control` (1 to 8); a control without an entry is 0. */
+export const controlLevel = (state: PerformanceState, control: number): number =>
+  state.controls?.[control - 1] ?? 0;
+
+/** `controls` with `control` (1 to 8) set to `level`, padding the controls before it with 0. */
+export function withControl(
+  controls: readonly number[] | undefined,
+  control: number,
+  level: number,
+): number[] {
+  const count = Math.max(controls?.length ?? 0, control);
+  return Array.from({ length: count }, (_, index) =>
+    index === control - 1 ? level : (controls?.[index] ?? 0),
+  );
 }
 
 export function performanceAt(

@@ -2,12 +2,16 @@ import { expect, test } from 'vite-plus/test';
 import {
   AutomationSchema,
   DEFAULT_PERFORMANCE,
+  PerformanceSchema,
+  controlLevel,
   nextBar,
+  rampAt,
+  withControl,
   performanceAnalyzer,
   performanceAt,
 } from './performance.ts';
 import { SILENCE } from '../audio/audio.ts';
-import { replayEvents, type SessionHeader } from './journal.ts';
+import { SessionEventSchema, replayEvents, type SessionHeader } from './journal.ts';
 
 const from = DEFAULT_PERFORMANCE;
 const to = { intensity: 2, brightness: 0 };
@@ -71,4 +75,79 @@ test('trimmed replay resumes the remaining part of a ramp', () => {
     intensity: 1.75,
     brightness: 0.25,
   });
+});
+
+test('controls are optional levels, control 1 first, validated with written errors', () => {
+  expect(PerformanceSchema.parse({})).toEqual({ intensity: 1, brightness: 1 });
+  expect(PerformanceSchema.parse({ controls: [0.5, 0, 1] }).controls).toEqual([0.5, 0, 1]);
+  const problem = (input: unknown) => {
+    const parsed = PerformanceSchema.safeParse(input);
+    if (parsed.success) throw new Error(`${JSON.stringify(input)} was accepted`);
+    return parsed.error.issues.map((issue) => issue.message).join('\n');
+  };
+  expect(problem({ controls: Array.from({ length: 9 }, () => 0) })).toBe(
+    'performance.controls has more than 8 entries. Controls run from 1 to 8; remove the entries after the eighth.',
+  );
+  for (const level of [1.5, -0.1, '0.5'])
+    expect(problem({ controls: [0, level] })).toMatch(
+      /^Each performance\.controls entry must be a number from 0 to 1, the level of one control\./,
+    );
+  expect(problem({ controls: 0.5 })).toMatch(
+    /^performance\.controls must be a list of up to 8 numbers from 0 to 1, control 1 first/,
+  );
+  expect(problem({ knob: 1 })).toMatch(/^performance accepts intensity .* and controls/);
+});
+
+test('ramps interpolate each control, a missing control counting as 0', () => {
+  const event = {
+    at: 0,
+    from: { ...from, controls: [1] },
+    to: { ...from, controls: [0, 0.5, 1] },
+    duration: 2,
+  };
+  expect(rampAt(event, 1)).toEqual({ ...from, controls: [0.5, 0.25, 0.5] });
+  expect(rampAt(event, 2).controls).toEqual([0, 0.5, 1]);
+  expect(rampAt({ ...event, to: from }, 1).controls).toEqual([0.5]);
+  expect(rampAt({ at: 0, from, to, duration: 2 }, 1)).toEqual({
+    intensity: 1.5,
+    brightness: 0.5,
+  });
+  expect(controlLevel(event.to, 3)).toBe(1);
+  expect(controlLevel(event.to, 8)).toBe(0);
+  expect(withControl(undefined, 3, 0.4)).toEqual([0, 0, 0.4]);
+  expect(withControl([0.1, 0.2, 0.3], 2, 1)).toEqual([0.1, 1, 0.3]);
+});
+
+test('journal performance events carry controls into replay and read as before without them', () => {
+  const header: SessionHeader = {
+    type: 'session',
+    version: 1,
+    sampleRate: 48000,
+    captureId: 'test',
+    originSample: 0,
+    startedAt: '2026-10-22T10:00:00Z',
+  };
+  const plain = SessionEventSchema.parse({ type: 'performance', sample: 0, from, to, duration: 0 });
+  expect(plain).toEqual({ type: 'performance', sample: 0, from, to, duration: 0 });
+  const knob = SessionEventSchema.parse({
+    type: 'performance',
+    sample: 96000,
+    from,
+    to: { ...from, controls: [0, 0.8] },
+    duration: 2,
+  });
+  expect(() => SessionEventSchema.parse({ ...knob, to: { ...from, controls: [2] } })).toThrow(
+    'Each performance.controls entry',
+  );
+  const replay = replayEvents(header, [plain, knob], -3, 10);
+  expect(replay.automation).toEqual([
+    {
+      at: 0,
+      from: { ...from, controls: [0, 0.4] },
+      to: { ...from, controls: [0, 0.8] },
+      duration: 1,
+    },
+  ]);
+  expect(AutomationSchema.parse(replay.automation)).toEqual(replay.automation);
+  expect(performanceAt(from, replay.automation, 5).controls).toEqual([0, 0.8]);
 });
