@@ -116,7 +116,7 @@ assert.equal(typeof ShaderCanvas, 'function');
 const profile = MidiProfileSchema.parse({ version: 1, mapping: { 'cc:1:7': 'brightness' } });
 const controls = new MidiControlBuffer();
 controls.push(midiMessage([0xb0, 7, 127]), profile.mapping);
-assert.deepEqual(controls.flush(profile.mapping), [{ action: 'brightness', value: 1 }]);
+assert.deepEqual(controls.flush(profile.mapping), [{ action: 'brightness', value: 1, kind: 'cc' }]);
 const projectDir = process.argv[2];
 const { project } = await loadProject(projectDir, {
   themes, probeDuration: (audio, root) => probeAudio({ audio }, root)
