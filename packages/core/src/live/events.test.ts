@@ -51,6 +51,16 @@ test('an invalid event names its field and says what to send', () => {
   );
 });
 
+test('deeply nested cue data is refused for its size before any recursive check', () => {
+  const depth = 8000;
+  const nested = JSON.parse(
+    `{"type":"cue","kind":"vj:x","data":${'['.repeat(depth)}${']'.repeat(depth)}}`,
+  );
+  expect(problem(nested)).toBe(
+    'data: Cue data is 16000 bytes of JSON; a cue carries at most 1024. Send a smaller value, such as an id that names a larger setting.',
+  );
+});
+
 test('the body limit holds the largest valid event written in JSON escapes', () => {
   const escaped = (length: number) => `"${'\\u00e9'.repeat(length)}"`;
   const credit = `{"type":"credit","title":${escaped(500)},"artist":${escaped(500)},"id":"${'x'.repeat(128)}"}`;

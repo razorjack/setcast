@@ -98,12 +98,25 @@ const anyJson = z.json();
  * would not keep.
  */
 export function cueDataProblem(data: unknown): string | null {
-  if (!anyJson.safeParse(data).success || hasProtoKey(data))
-    return `Cue data must be JSON with finite numbers and no __proto__ key; received ${describeValue(data)}. Send plain JSON values.`;
-  const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
+  const notJson = () =>
+    `Cue data must be JSON with finite numbers and no __proto__ key; received ${describeValue(data)}. Send plain JSON values.`;
+  const serialized = serializedData(data);
+  if (serialized === null) return notJson();
+  // The size comes first: the checks below recurse, and only small data is shallow enough for them.
+  const bytes = new TextEncoder().encode(serialized).length;
   if (bytes > MAX_CUE_DATA_BYTES)
     return `Cue data is ${bytes} bytes of JSON; a cue carries at most ${MAX_CUE_DATA_BYTES}. Send a smaller value, such as an id that names a larger setting.`;
+  if (!anyJson.safeParse(data).success || hasProtoKey(data)) return notJson();
   return null;
+}
+
+/** `data` as JSON text, or null when it has no JSON form (a BigInt, a cycle, a function). */
+function serializedData(data: unknown): string | null {
+  try {
+    return JSON.stringify(data) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function hasProtoKey(value: unknown): boolean {
