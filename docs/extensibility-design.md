@@ -842,6 +842,11 @@ timing of one. It gives such an adapter a place to send credits and cues.
   `{ "type": "cue", "kind": "drop" }`, `{ "type": "cue", "kind": "vj:strobe", "data": {…} }` or
   `{ "type": "credit", "title": "…", "artist": "…" }`, with an optional `id`, a string that
   identifies the event for retries.
+- A cue event's `kind` and `data` follow the rules phase 7 built (`cueProblem` in core, the
+  journal's rules): the five built-in kinds or a namespaced kind of at most 100 characters whose
+  namespace is not a built-in annotation kind, and `data` for namespaced kinds only, JSON of at
+  most 1024 bytes without an own `__proto__` key. An event that breaks them is a 400 whose message
+  names the field.
 - The header `X-Setcast-Token` must carry the token `setcast live` prints at startup. A request
   with an `Origin` header other than the player's is refused. The server listens on loopback only,
   as today.
@@ -857,24 +862,37 @@ timing of one. It gives such an adapter a place to send credits and cues.
 - The server forwards each event with a delivery number. The window applies it and reports the
   outcome through a same-origin write route. The server waits at most 2 seconds for that answer.
 - The window stamps the event with the capture sample of its arrival and handles it like the
-  operator's manual cue or credit (phase 7's cue state, the existing journal path).
-- A cue is accepted while capture runs and changes the stage at once. A credit's only destination
-  is the journal, so a credit is accepted only while a journal records.
+  operator's manual cue or credit (phase 7's cue state, the existing journal path). A cue goes
+  through `LiveCues.fire(kind, data?)`, the one entry point phase 7 built, so an event's cue
+  obeys every rule of a panel or MIDI cue: it is accepted during a scene transition, and it is
+  cleared with the others when capture restarts or a journal starts.
+- A cue is accepted while capture runs and changes the session's cue state at once. The stage
+  shows it on the first frame that reaches its sample, after the analysis lookahead and the
+  operator's visual delay, so the response can arrive before the cue is visible. A credit's only
+  destination is the journal, so a credit is accepted only while a journal records; a credit that
+  arrives while the journal is still opening is refused like one without a journal.
 - `journaled` means the journal confirmed the append. The journal recorder accepts an entry into a
-  bounded queue and writes it later, so it must report each entry's outcome; the window answers
-  after it knows that outcome. A cue whose append is refused or fails stays on the stage and is
-  answered with `journaled: false` and the reason. A credit whose append is refused or fails is
-  not accepted.
+  bounded queue and writes it later, and reports each entry's outcome (`JournalOutcome`, since
+  phase 7); the window answers after it knows that outcome. A cue fired while the journal opens
+  waits for it, so its answer can exceed the server's 2 seconds; the retry rules cover that case.
+  A cue whose append is refused or fails stays on the stage and is answered with
+  `journaled: false` and the reason. A credit whose append is refused or fails is not accepted.
+- Two samples describe an applied event. `sample` is the capture sample of its arrival, counted
+  from the start of capture; it exists with or without a journal and is what `LiveCues.fire`
+  returns. A journal line stores the sample relative to the journal's `originSample`, so a
+  journaled event's response also carries `journalSample`, the number in its journal line:
+  `sample` equals `journalSample` plus the journal header's `originSample`.
 
 #### Responses
 
 | Status | Body | Meaning |
 | --- | --- | --- |
-| 200 | `{ "accepted": true, "sample": n, "journaled": true \| false }` | the output window applied the event; `sample` is its capture sample |
+| 200 | `{ "accepted": true, "sample": n, "journaled": true, "journalSample": m }` | the output window applied the event and the journal confirmed its line; `sample` is its capture sample, `journalSample` the sample in the journal line |
+| 200 | `{ "accepted": true, "sample": n, "journaled": false }`, with `"reason"` when a journal refused or failed the append | the output window applied a cue that no journal recorded: none records, or the append was refused or failed (`queue-full`, `opening-full`, `capture-changed`, `failed`) |
 | 200 | `{ "accepted": true, "duplicate": true }` | an event with this `id` was already applied |
 | 400 | message | the event is invalid; the message names the field |
 | 403 | message | the token is missing or wrong, or the request has a foreign `Origin` |
-| 409 | `{ "reason": … }` | not applied: no output window is connected, capture is not running, a credit arrived while no journal records, the journal refused or failed a credit, or a cue limit of phase 7 was reached |
+| 409 | `{ "reason": …, "message": … }` | not applied: no output window is connected, capture is not running (`not-running`), a credit arrived while no journal records, the journal refused or failed a credit (the `JournalOutcome` reason), or a cue limit of phase 7 was reached (`kind-limit`, `cue-limit`). A reason that phase 7 already names keeps that name |
 | 409 | `{ "reason": "unknown-outcome" }` | a retry of an event whose first delivery went unanswered, after another output window took over |
 | 504 | message | the output window did not answer within 2 seconds or disconnected first; the event may have been applied |
 
@@ -897,8 +915,10 @@ timing of one. It gives such an adapter a place to send credits and cues.
 The browser owns the journal and the capture clock (`packages/renderer-browser/src/live/
 journal.tsx`), and the server has no channel to the page today. Add the event stream and the
 answer route beside the existing write routes (`packages/renderer-browser/src/writes.ts`), with
-their origin check. `JournalRecorder.event()` returns before the append; give it a per-entry
-completion result without changing its queue bound or ordering.
+their origin check. Phase 7 already gave `JournalRecorder.event()` and `cue()` a per-entry
+`JournalOutcome` promise without changing the queue bound or ordering, and `LiveCues.fire` returns
+`{ accepted, reason, message }` or `{ accepted, sample, journal }`; map those results onto the
+response table instead of adding a second path.
 
 ### Docs
 
@@ -912,8 +932,9 @@ Unit tests for the event schema and the server's `id` memory.
 
 A browser bench beside the existing live benches:
 
-- an event posted to the server appears in the journal with the capture sample the response
-  reports, including when the journal started after capture sample zero;
+- an event posted to the server appears in the journal at the `journalSample` the response
+  reports, and the response's `sample` equals it plus the journal header's `originSample`,
+  including when the journal started after capture sample zero;
 - with capture running and no journal, a cue is accepted with `journaled: false` and a credit
   returns 409;
 - a full journal queue and a failed append each produce the documented answer for a cue and for a
