@@ -32,6 +32,7 @@ test('schema CLI rejects unknown selections and extra arguments with usage statu
   }
 });
 
+/** Spawns six CLI processes in series, about 0.35 s each on a quiet machine. */
 test('schema --project reads the selected recorded configuration or live.yaml', async () => {
   const root = await mkdtemp(join(tmpdir(), 'setcast-schema-project-'));
   const schema = (...args: string[]) =>
@@ -58,4 +59,4 @@ test('schema --project reads the selected recorded configuration or live.yaml', 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 20_000);
