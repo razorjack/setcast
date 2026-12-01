@@ -230,7 +230,7 @@ setcast play my-set
 Open the printed URL in Chrome. The leak warms the lower left of the frame and brightens when
 hi-hats and cymbals come in. The effects menu in the player's dock (its button shows the active
 effects, and its tooltip reads "Switch effects on and off") lists the built-in effects followed by
-`leak`. Switching effects there changes the URL (`?effects=leak,grain`), never `setcast.yaml`. A
+`leak`. Switching effects there changes the URL (`?effects=grain,leak`, in the menu's order), never `setcast.yaml`. A
 project that does not list the package rejects `?effects=leak`.
 
 Re-route the swell to the bass, or silence it, from the project. Replace the `modulation: []` line
@@ -273,7 +273,9 @@ that leaves the project, such as `../house-plugins/leak`. To publish it on npm:
 3. Publish. Users install it in their project and list `setcast-fx-<name>` in `plugins:`.
 
 The finished, publishable package is
-[`examples/setcast-fx-leak`](../examples/setcast-fx-leak). Before you share it:
+[`examples/setcast-fx-leak`](../examples/setcast-fx-leak). Its `package.json` sets
+`"private": true` so the example cannot be published by accident; remove that line from your own
+copy before you publish. Before you share it:
 
 - [ ] The name is unique.
 - [ ] `setcast validate` passes in a recorded project, and `setcast validate --live` passes in a
