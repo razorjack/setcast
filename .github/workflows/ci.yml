@@ -63,6 +63,8 @@ jobs:
         run: node packages/renderer-browser/bench/midi.ts
       - name: Live cues on stage, journal start and replay
         run: node packages/renderer-browser/bench/cues.ts
+      - name: External events, delivery, retries and window takeover
+        run: node packages/renderer-browser/bench/events.ts
       - name: Decoded export qualification and timing failures
         run: node packages/renderer-browser/bench/export-verification.ts
 
