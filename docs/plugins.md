@@ -301,17 +301,18 @@ Setcast checks the rows before it prints or writes anything. A row with another 
 empty `title`, a negative or non-numeric `at`, or a result that is not a list fails with
 `Importer "<name>" from <package> returned an invalid row for <file>: row 2, field at: …`. A row
 of the wrong shape is a bug in the importer, so this is a `TypeError` with its stack, not a
-configuration error. The
-times are editorial listings: `setcast import` writes each row as a play with `at:` and an
+configuration error. The times are editorial listings: `setcast import` writes each row as a play with `at:` and an
 evidence source naming the file, as it does for the built-in importers.
 
 `setcast import <file> [dir]` reads `plugins:` from `dir`'s `setcast.yaml` when that file exists,
-and offers the packages' importers beside the built-ins. Only `plugins:` is read, so a project
-whose plays are still to be imported, or one without audio yet, works; a directory without
-`setcast.yaml` offers the built-ins alone. `--format <name>` selects an importer by name. Without
-`--format`, Setcast asks the package importers first, in `plugins:` order, then the built-ins, and
-uses the first whose `test` returns true. `--write` replaces the `plays:` list of that
-`setcast.yaml` as for the built-ins.
+and offers the packages' importers beside the built-ins. To print the draft, Setcast reads only
+`plugins:`, so a `setcast.yaml` whose plays are still to be imported, or one without audio yet,
+works; a directory without `setcast.yaml` offers the built-ins alone. `--format <name>` selects an
+importer by name. Without `--format`, Setcast asks the package importers first, in `plugins:`
+order, then the built-ins, and uses the first whose `test` returns true. `--write` replaces the
+`plays:` list of that `setcast.yaml` as for the built-ins. It loads the whole project to validate
+the new list against the audio, so it needs a project that loads: an `audio:` file that exists,
+and the rest of the configuration valid.
 
 An error that a package importer throws is reported as
 `Importer "<name>" from <package> failed on <file>: <message>`, with the original error as its
