@@ -46,7 +46,14 @@ test('importPlays names the importer, its package, the row and the field of an i
       ],
       'row 1, field at: at must be at least 0; received -1.',
     ],
-    [[{ at: Infinity, title: 'A' }], 'row 0, field at: at must be a finite number of seconds'],
+    [
+      [{ at: Infinity, title: 'A' }],
+      'row 0, field at: at must be a finite number of seconds; received Infinity.',
+    ],
+    [
+      [{ at: NaN, title: 'A' }],
+      'row 0, field at: at must be a finite number of seconds; received NaN.',
+    ],
     [
       [{ at: '0:00', title: 'A' }],
       'row 0, field at: at must be a finite number of seconds; received "0:00".',
@@ -177,4 +184,17 @@ test('an invalid result that JSON cannot show still names what it is', () => {
       source,
     ),
   ).toThrow('unknown key "extra" (received {"big":"2n"}).');
+});
+
+test('a package importer that throws a value without a string form keeps importer, file and cause', () => {
+  const thrown = Object.create(null);
+  const failing = importer(() => {
+    throw thrown;
+  });
+  expect(() => importPlays(failing, source)).toThrow(
+    expect.objectContaining({
+      message: 'Importer "history" from setcast-import-history failed on history.txt: {}',
+      cause: thrown,
+    }),
+  );
 });
