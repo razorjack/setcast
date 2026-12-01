@@ -24,8 +24,13 @@ export const PluginsSchema = z
     error:
       'plugins must be a list of installed package names or ./ and ../ paths to local package directories.',
   })
-  .refine((entries) => new Set(entries).size === entries.length, {
-    error: 'plugins contains a repeated entry. List each package once.',
+  .superRefine((entries, context) => {
+    const repeated = entries.find((entry, index) => entries.indexOf(entry) !== index);
+    if (repeated !== undefined)
+      context.addIssue({
+        code: 'custom',
+        message: `plugins lists ${JSON.stringify(repeated)} more than once. List each package once.`,
+      });
   });
 
 /** A visualizer as its package defines it. */

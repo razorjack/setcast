@@ -79,7 +79,7 @@ test('entries are installed package names or ./ and ../ paths with forward slash
     );
   }
   expect(PluginsSchema.safeParse(['./a', './a']).error?.issues[0]?.message).toBe(
-    'plugins contains a repeated entry. List each package once.',
+    'plugins lists "./a" more than once. List each package once.',
   );
 });
 
@@ -215,6 +215,12 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
     unknown: `import { effectSchema } from ${core};
       export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), colour: 'red' }] };`,
     themes: 'export default { apiVersion: 1, themes: [] };',
+    version: 'export default { apiVersion: 2, effects: [] };',
+    number: 'export default { apiVersion: 1, visualizers: [3] };',
+    fields: `import { effectSchema } from ${core};
+      export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), assets: [7] }] };`,
+    callable: `import { z } from ${zod};
+      export default { apiVersion: 1, visualizers: [{ name: 'call', schema: z.strictObject({ name: z.literal('call'), run: z.function() }) }] };`,
   };
   for (const [name, schema] of Object.entries(definitions))
     await localPackage(join(project, `plugins/${name}`), schema, { name });
@@ -232,6 +238,18 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
   );
   await expect(loadPlugins(project, ['./plugins/themes'])).rejects.toThrow(
     'Unknown key "themes". A definition takes: apiVersion, visualizers, effects.',
+  );
+  await expect(loadPlugins(project, ['./plugins/version'])).rejects.toThrow(
+    'apiVersion: apiVersion must be 1; received 2.',
+  );
+  await expect(loadPlugins(project, ['./plugins/number'])).rejects.toThrow(
+    'visualizers[0]: Each visualizer must be an object such as { name, schema }; received 3.',
+  );
+  await expect(loadPlugins(project, ['./plugins/fields'])).rejects.toThrow(
+    'assets lists top-level config field names, such as image; received 7.',
+  );
+  await expect(loadPlugins(project, ['./plugins/callable'])).rejects.toThrow(
+    'Plugin "callable" has a visualizer schema for "call" that JSON Schema cannot represent',
   );
 });
 

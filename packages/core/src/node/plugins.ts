@@ -211,7 +211,7 @@ function addEffect(
 }
 
 function requireVisualizerSchema({ name, schema }: VisualizerSpec, packageName: string) {
-  const input = z.toJSONSchema(schema, { io: 'input' });
+  const input = visualizerJsonSchema(packageName, name, schema);
   const literal = input.properties?.name;
   if (
     input.type !== 'object' ||
@@ -224,6 +224,18 @@ function requireVisualizerSchema({ name, schema }: VisualizerSpec, packageName: 
       `Plugin "${packageName}" has an invalid schema for "${name}".`,
       'Use a JSON-compatible object schema with name: z.literal(visualizerName).',
     );
+}
+
+function visualizerJsonSchema(packageName: string, name: string, schema: z.ZodType) {
+  try {
+    return z.toJSONSchema(schema, { io: 'input' });
+  } catch (cause) {
+    throw new SetcastError(
+      `Plugin "${packageName}" has a visualizer schema for "${name}" that JSON Schema cannot represent: ${(cause as Error).message}`,
+      'Use JSON-compatible Zod types (objects, numbers, strings, booleans, enums, arrays) without functions or transforms.',
+      { cause },
+    );
+  }
 }
 
 function requireAssetFields(
@@ -273,10 +285,16 @@ function requireOneVersion(installed: Map<string, ResolvedPlugin>, plugin: Resol
   const previous = installed.get(plugin.package);
   if (previous && previous.digest !== plugin.digest)
     throw new SetcastError(
-      `Plugin "${plugin.package}" has different contents in the project and one of its scenes (versions ${previous.version} and ${plugin.version}).`,
+      `Plugin "${plugin.package}" has different contents in the project and one of its scenes: ${listing(previous)} and ${listing(plugin)}.`,
       'Load one copy of the package wherever the project and its scenes list it: install one version, or list the same directory.',
     );
   installed.set(plugin.package, plugin);
+}
+
+/** Where a record's package was listed, for an error that must tell two listings apart. */
+function listing(plugin: ResolvedPlugin): string {
+  const where = plugin.resolveFrom === '.' ? 'the project' : plugin.resolveFrom;
+  return `${plugin.entry} in ${where}, version ${plugin.version}`;
 }
 
 function differentContents(previous: PluginPackage, next: PluginPackage) {

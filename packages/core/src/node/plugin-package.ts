@@ -308,9 +308,15 @@ const zodSchema = z.custom<z.ZodType>((schema) => schema instanceof z.ZodType, {
 const flag = (key: string) => z.boolean({ error: `${key} must be true or false.` }).optional();
 const assets = z
   .array(
-    z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, {
-      error: 'assets lists top-level config field names, such as image.',
-    }),
+    z
+      .string({
+        error: (issue) =>
+          `assets lists top-level config field names, such as image; received ${received(issue.input)}.`,
+      })
+      .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, {
+        error: (issue) =>
+          `assets lists top-level config field names, such as image; received ${received(issue.input)}.`,
+      }),
     { error: 'assets must be a list of config field names, such as ["image"].' },
   )
   .refine((fields) => !fields.includes('name') && new Set(fields).size === fields.length, {
@@ -320,12 +326,22 @@ const assets = z
 const css = z
   .string({ error: 'css must be a path relative to the package root, such as ./pulse.css.' })
   .optional();
-const keysError =
-  (keys: string[]) =>
-  (issue: { code?: string; keys?: string[] }): string | undefined => {
-    if (issue.code !== 'unrecognized_keys') return undefined;
-    return `Unknown key "${issue.keys?.[0]}". A plugin takes: ${keys.join(', ')}.`;
+const pluginError =
+  (kind: string, keys: string[]) =>
+  (issue: { code?: string; keys?: string[]; input?: unknown }): string | undefined => {
+    if (issue.code === 'unrecognized_keys')
+      return `Unknown key "${issue.keys?.[0]}". A plugin takes: ${keys.join(', ')}.`;
+    if (issue.code === 'invalid_type')
+      return `Each ${kind} must be an object such as { name, schema }; received ${received(issue.input)}.`;
+    return undefined;
   };
+
+/** A value as an error message shows it: JSON where it can, its type otherwise. */
+function received(value: unknown): string {
+  if (typeof value === 'function') return 'a function';
+  if (value === undefined) return 'undefined';
+  return JSON.stringify(value) ?? typeof value;
+}
 const VisualizerDefinitionSchema = z.strictObject(
   {
     name: pluginName,
@@ -335,7 +351,7 @@ const VisualizerDefinitionSchema = z.strictObject(
     assets,
     css,
   },
-  { error: keysError(['name', 'schema', 'wholeSet', 'audio', 'assets', 'css']) },
+  { error: pluginError('visualizer', ['name', 'schema', 'wholeSet', 'audio', 'assets', 'css']) },
 );
 const EffectDefinitionSchema = z.strictObject(
   {
@@ -347,11 +363,15 @@ const EffectDefinitionSchema = z.strictObject(
     assets,
     css,
   },
-  { error: keysError(['name', 'schema', 'routes', 'layers', 'travel', 'assets', 'css']) },
+  {
+    error: pluginError('effect', ['name', 'schema', 'routes', 'layers', 'travel', 'assets', 'css']),
+  },
 );
 const DefinitionSchema = z.strictObject(
   {
-    apiVersion: z.literal(1, { error: 'apiVersion must be 1.' }),
+    apiVersion: z.literal(1, {
+      error: (issue) => `apiVersion must be 1; received ${received(issue.input)}.`,
+    }),
     visualizers: z
       .array(VisualizerDefinitionSchema, { error: 'visualizers must be a list.' })
       .optional(),
