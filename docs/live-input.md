@@ -200,9 +200,11 @@ together. It does not contain audio.
 
 Each line after the header is one JSON event with a `type` and a `sample`, the capture sample
 counted from the journal's origin. A cue line has a `kind`: `drop`, `breakdown`, `buildup`,
-`rewind`, `section_end`, or a namespaced kind with two nonempty parts, such as `vj:strobe`, whose
-namespace is not a built-in annotation kind. A namespaced cue may carry `data`, any JSON of at
-most 1024 bytes; a built-in cue carries none:
+`rewind`, `section_end`, or a namespaced kind with two nonempty parts and at most 100 characters,
+such as `vj:strobe`, whose namespace is not a built-in annotation kind. A namespaced cue may carry
+`data`, any JSON of at most 1024 bytes without a `__proto__` key; a built-in cue carries none. The
+live session checks the same rules before a cue reaches the stage, so a cue the journal would
+reject is refused instead:
 
 ```json
 {"type":"cue","sample":96000,"kind":"drop"}

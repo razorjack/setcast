@@ -94,6 +94,9 @@ export const MidiActionSchema = z
     ],
     { error: (issue) => actionError(issue.input) },
   )
+  .refine((action) => !('problem' in readAction(action)), {
+    error: (issue) => actionError(issue.input),
+  })
   .transform((action) => action as MidiAction);
 
 /** Actions that set a level from a control change; the MIDI buffer coalesces their values. */

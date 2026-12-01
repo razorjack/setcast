@@ -112,7 +112,13 @@ test('journal cues accept the built-in kinds and namespaced kinds with optional 
     /kind: Journal cue kind must be text, such as drop or vj:strobe; received 3\./,
   );
   expect(problem({ type: 'cue', sample: 0, kind: 'vj:big', data: 'x'.repeat(1100) })).toMatch(
-    /data: Cue data must be JSON of at most 1024 bytes/,
+    /data: Cue data is 1102 bytes of JSON; a cue carries at most 1024\./,
+  );
+  expect(
+    problem({ type: 'cue', sample: 0, kind: 'vj:x', data: JSON.parse('{"a":{"__proto__":1}}') }),
+  ).toMatch(/data: Cue data must be JSON with finite numbers and no __proto__ key/);
+  expect(problem({ type: 'cue', sample: 0, kind: `vj:${'x'.repeat(120)}` })).toMatch(
+    /has 123 characters\. Keep a cue kind to 100 characters/,
   );
 });
 

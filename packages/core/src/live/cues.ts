@@ -23,6 +23,8 @@ export const MAX_CUE_KINDS = 256;
 export const MAX_CUES = 4096;
 /** The serialized size of a namespaced cue's data, which a session holds and journals. */
 export const MAX_CUE_DATA_BYTES = 1024;
+/** A cue kind's length, which keeps a journal line and a MIDI mapping small. */
+export const MAX_CUE_KIND_LENGTH = 100;
 
 /**
  * A namespaced kind whose namespace is not a built-in annotation kind: `drop:x` reads as a drop
@@ -36,6 +38,10 @@ const CUE_GRAMMAR = `Use ${CUE_KINDS.join(', ')}, or a namespaced kind with two 
 export function readCueKind(kind: string): { kind: CueKind } | { problem: string } {
   if ((CUE_KINDS as readonly string[]).includes(kind)) return { kind: kind as CueKind };
   if (kind === '') return { problem: `The cue has no kind. ${CUE_GRAMMAR}` };
+  if (kind.length > MAX_CUE_KIND_LENGTH)
+    return {
+      problem: `Cue kind "${kind.slice(0, 24)}…" has ${kind.length} characters. Keep a cue kind to ${MAX_CUE_KIND_LENGTH} characters, such as vj:strobe.`,
+    };
   const parts = kind.split(':');
   if (parts.length === 1) {
     if ((ANNOTATION_KINDS as readonly string[]).includes(kind))
@@ -68,6 +74,7 @@ function cueKindError(input: unknown, label: string): string {
  * A cue kind as written in a journal: a built-in kind or a namespaced kind. The union keeps the
  * JSON Schema an `anyOf` of the names and the pattern. A text input fails only the pattern branch,
  * whose own message names the problem; anything else fails both and reaches the union's message.
+ * The refinement adds what the pattern cannot say (the length).
  */
 export function cueKindSchema(label: string) {
   const error = (issue: { input: unknown }) => cueKindError(issue.input, label);
@@ -75,16 +82,54 @@ export function cueKindSchema(label: string) {
     .union([z.enum(CUE_KINDS), z.string().regex(new RegExp(`^${NAMESPACED_CUE}$`), { error })], {
       error,
     })
+    .refine((kind) => !('problem' in readCueKind(kind)), { error })
     .transform((kind) => kind as CueKind);
 }
 
-const dataError = `Cue data must be JSON of at most ${MAX_CUE_DATA_BYTES} bytes, with finite numbers. Send a smaller value, such as an id that names a larger setting.`;
+const anyJson = z.json();
+
+/**
+ * What is wrong with a namespaced cue's data, or null: it must be JSON with finite numbers, at most
+ * `MAX_CUE_DATA_BYTES` serialized, without a `__proto__` key, which JSON parsing in JavaScript
+ * would not keep.
+ */
+export function cueDataProblem(data: unknown): string | null {
+  if (!anyJson.safeParse(data).success || hasProtoKey(data))
+    return `Cue data must be JSON with finite numbers and no __proto__ key; received ${describeValue(data)}. Send plain JSON values.`;
+  const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
+  if (bytes > MAX_CUE_DATA_BYTES)
+    return `Cue data is ${bytes} bytes of JSON; a cue carries at most ${MAX_CUE_DATA_BYTES}. Send a smaller value, such as an id that names a larger setting.`;
+  return null;
+}
+
+function hasProtoKey(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return false;
+  if (Object.hasOwn(value, '__proto__')) return true;
+  return Object.values(value).some(hasProtoKey);
+}
+
+/** A namespaced cue's data as written in a journal; see `cueDataProblem`. */
 export const CueDataSchema = z
-  .json({ error: dataError })
-  .refine((data) => new TextEncoder().encode(JSON.stringify(data)).length <= MAX_CUE_DATA_BYTES, {
-    error: dataError,
-  });
-export type CueData = z.infer<typeof CueDataSchema>;
+  .unknown()
+  .superRefine((data, context) => {
+    const problem = cueDataProblem(data);
+    if (problem) context.addIssue({ code: 'custom', message: problem });
+  })
+  .transform((data) => data as CueData);
+export type CueData = z.infer<typeof anyJson>;
+
+/**
+ * What is wrong with a cue a caller is about to fire, or null: its kind, and its data, which only
+ * a namespaced kind may carry. The journal checks the same rules when it reads a line.
+ */
+export function cueProblem(kind: string, data: unknown): string | null {
+  const read = readCueKind(kind);
+  if ('problem' in read) return read.problem;
+  if (data === undefined) return null;
+  if ((CUE_KINDS as readonly string[]).includes(kind))
+    return `A ${kind} cue carries no data; only namespaced kinds such as vj:strobe do. Fire it without data.`;
+  return cueDataProblem(data);
+}
 
 /** One cue of a live session: `at` in seconds on the capture clock. */
 export interface LiveCue {

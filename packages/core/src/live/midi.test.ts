@@ -138,6 +138,7 @@ test('cue actions map like other actions, and each near miss says what to write'
   );
   expect(message('strobe')).toMatch(/^MIDI action "strobe" does not exist\. Choose .*cue:<kind>/);
   expect(message(7)).toMatch(/^MIDI action must be text; received 7\./);
+  expect(message(`cue:vj:${'x'.repeat(120)}`)).toMatch(/has 123 characters/);
 });
 
 test('cue actions are triggers: a note fires, a control change fires on its rising edge', () => {

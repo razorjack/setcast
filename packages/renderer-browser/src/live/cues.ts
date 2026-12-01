@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { withCue, type CueData, type CueKind, type CueRefusal, type LiveCue } from '@setcast/core';
+import {
+  cueProblem,
+  withCue,
+  type CueData,
+  type CueKind,
+  type CueRefusal,
+  type LiveCue,
+} from '@setcast/core';
 import type { LiveInput } from './input.ts';
 import type { JournalOutcome, JournalRecorder } from './journal.tsx';
 import type { Report } from '../player/report.ts';
@@ -9,7 +16,7 @@ import type { Report } from '../player/report.ts';
  * and `journal` settles when the journal has written it, or is null when no journal records.
  */
 export type CueResult =
-  | { accepted: false; reason: 'not-running' | CueRefusal; message: string }
+  | { accepted: false; reason: 'invalid' | 'not-running' | CueRefusal; message: string }
   | { accepted: true; sample: number; journal: Promise<JournalOutcome> | null };
 
 interface CueOptions {
@@ -35,6 +42,11 @@ export class LiveCues {
 
   fire = (kind: CueKind, data?: CueData): CueResult => {
     const { input, journal, report } = this.options;
+    const problem = cueProblem(kind, data);
+    if (problem) {
+      report(`Cue refused: ${problem}`);
+      return { accepted: false, reason: 'invalid', message: problem };
+    }
     const audio = input.capture.audio;
     if (!audio || input.capture.status.phase !== 'running') {
       const message = `Cue ${kind} was refused: capture is not running. Start input before firing cues.`;

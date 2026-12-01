@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test';
 import {
   CUE_WINDOW_SECONDS,
+  cueProblem,
   MAX_CUE_KINDS,
   MAX_CUES,
   liveMixState,
@@ -165,4 +166,15 @@ describe('cue retention and limits', () => {
     const later = withCue(burst, cue(1 + CUE_WINDOW_SECONDS + 1, 'vj:b'));
     expect('cues' in later && later.cues).toEqual([cue(1, 'vj:a'), cue(70, 'vj:b')]);
   });
+});
+
+test('cueProblem checks a kind and its data before a cue is fired', () => {
+  expect(cueProblem('vj:strobe', { hue: 0.4 })).toBeNull();
+  expect(cueProblem('drop', undefined)).toBeNull();
+  expect(cueProblem('drop', 1)).toBe(
+    'A drop cue carries no data; only namespaced kinds such as vj:strobe do. Fire it without data.',
+  );
+  expect(cueProblem('strobe', undefined)).toMatch(/^Cue kind "strobe" is not built in\./);
+  expect(cueProblem('vj:big', 'x'.repeat(2000))).toMatch(/^Cue data is 2002 bytes of JSON/);
+  expect(cueProblem('vj:nan', Number.NaN)).toMatch(/received NaN/);
 });

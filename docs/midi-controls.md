@@ -37,7 +37,8 @@ note-on toggles it, from 0 to 1 and from any other level to 0. The toggle compar
 control's current setting, the level its slider shows. The control actions have no default
 mapping. `cue:<kind>` fires a [cue](live-performance.md#cues) of that kind: `<kind>` is `drop`,
 `breakdown`, `buildup`, `rewind`, `section_end`, or a namespaced kind with two nonempty parts, such
-as `vj:strobe`, whose namespace is not a built-in annotation kind. A cue action has no default
+as `vj:strobe`, whose namespace is not a built-in annotation kind; a kind has at most 100
+characters. A cue action has no default
 mapping and never carries data. A misspelled action fails with a message that says what to write:
 `cue:` names no kind, `cue:strobe` needs a namespace (`cue:vj:strobe`), and `cue:drop:x` uses the
 built-in kind `drop` as a namespace. The other actions, cue actions included, are buttons. Scene numbers refer to the current bank order, so keep that order
