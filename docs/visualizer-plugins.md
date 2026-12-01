@@ -310,7 +310,7 @@ The compatibility installation also renders it with the optional Remotion export
 package under `scripts/fixtures/local-pair` provides a visualizer and an effect with one
 stylesheet; package smoke renders it with the installed CLI from a project directory that has no
 `node_modules`, in both exporters, and checks that a theme rule overrides the plugin's CSS. Package
-smoke renders the lower third example the same way over white and black art and checks that its
-measured plate darkens over the white. `node packages/renderer-browser/bench/measure.ts` checks
+smoke renders the lower third example the same way over white and grey art and checks that its
+plate shows over both and, measured, darkens over the white. `node packages/renderer-browser/bench/measure.ts` checks
 measured plugin elements across image art, no art, video art and transparent output in one
 export.

@@ -153,7 +153,7 @@ if (compatibility === 'true') {
   console.log('  installed plugin: optional Remotion export pixels pass');
 }
 console.log(
-  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak, local package without node_modules, lower third overlay over bright and dark art, derived package themes, theme-only package, package importer pass',
+  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak, local package without node_modules, lower third overlay over white and grey art, derived package themes, theme-only package, package importer pass',
 );
 
 function firstFrame(file) {
@@ -399,20 +399,17 @@ function assertLocalPair(file, renderer) {
 
 /**
  * The lower third example from a project without node_modules: the installed CLI validates it,
- * and its legibility plate, measured through data-sc-measure, is darker over white art than its
- * base opacity allows, in each exporter. The project's CSS widens the plate's padding so one pixel
- * of plate without text sits at a known place.
+ * and in each exporter its credit plate shows over grey art and, measured through
+ * data-sc-measure, darkens over white art beyond its base opacity. The project's CSS widens the
+ * plate's padding so one pixel of plate without text sits at a known place.
  */
 async function checkLowerThird() {
   const directory = await mkdtemp(join(tmpdir(), 'setcast-lower-third-'));
   try {
     await cp(lowerThird, join(directory, 'plugins/lower-third'), { recursive: true });
     await copyFile(join(projectDir, audio), join(directory, audio));
-    for (const [name, color] of [
-      ['white', '#fff'],
-      ['black', '#000'],
-    ])
-      await writeFile(join(directory, `${name}.svg`), square(color));
+    await writeFile(join(directory, 'white.svg'), square('#fff'));
+    await writeFile(join(directory, 'grey.svg'), square('#555'));
     await writeFile(
       join(directory, 'theme.css'),
       '.setcast { background: #777; } .lower-third .lower-third-credit { left: 40px; bottom: 40px; padding: 24px; }',
@@ -420,35 +417,38 @@ async function checkLowerThird() {
     const config = (art) =>
       `theme: ./theme.css\naudio: ${audio}\nbackground: ${art}.svg\nbackgroundFit: cover\npanel: false\nplays: [{at: 0, title: Overlay, label: Smoke Records, extensions: {lower-third:catalog: SMK001}}]\nannotations: [{kind: drop, at: 1}]\nplugins: [./plugins/lower-third]\nvisualizer: [{ name: lower-third }]\noutput: { width: 320, height: 180, fps: 30 }\n`;
     const renderers = compatibility === 'true' ? ['browser', 'remotion'] : ['browser'];
-    const plates = {};
-    for (const art of ['white', 'black']) {
+    for (const art of ['grey', 'white']) {
       await writeFile(join(directory, 'setcast.yaml'), config(art));
       assert.equal(JSON.parse(command('validate', directory, '--json')).valid, true);
       for (const renderer of renderers) {
         const out = join(directory, `${art}-${renderer}.png`);
         command('still', directory, '--at', '0.8', '--renderer', renderer, '--out', out);
-        plates[`${art}-${renderer}`] = platePixel(out);
+        assertPlate(out, `${renderer} over ${art} art`);
       }
-    }
-    for (const renderer of renderers) {
-      const [white, black] = [plates[`white-${renderer}`], plates[`black-${renderer}`]];
-      assert(white < 70, `${renderer}: the plate over white art was not darkened: ${white}`);
-      assert(black < 20, `${renderer}: the plate over black art is missing: ${black}`);
     }
     const video = join(directory, 'lower-third.mp4');
     command('render', directory, '--range', '0.7-0.9', '--out', video);
-    assert(platePixel(video) < 70, 'The rendered lower third lost its measured plate');
+    assertPlate(video, 'rendered video over white art');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
 
-/** The mean channel of the credit plate's padding, just inside its lower left corner. */
-function platePixel(file) {
+/**
+ * The plate is clearly darker than the art beside it, and over white art darker than its base
+ * opacity of 0.5 allows (about 131).
+ */
+function assertPlate(file, label) {
   const pixels = firstFrame(file);
-  const offset = ((180 - 44) * 320 + 46) * 3;
-  const [red, green, blue] = pixels.subarray(offset, offset + 3);
-  return (red + green + blue) / 3;
+  const mean = (x, y) => {
+    const offset = (y * 320 + x) * 3;
+    const [red, green, blue] = pixels.subarray(offset, offset + 3);
+    return (red + green + blue) / 3;
+  };
+  const [plate, art] = [mean(46, 180 - 44), mean(160, 70)];
+  assert(plate < art - 30, `${label}: no credit plate (plate ${plate}, art ${art})`);
+  if (art > 240)
+    assert(plate < 70, `${label}: the plate over white art was not darkened: ${plate}`);
 }
 
 function meanColor(file) {
