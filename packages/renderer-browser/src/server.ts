@@ -206,11 +206,12 @@ const READ_ROUTES: Record<string, ReadRoute> = {
     return sendJson(request, response, previewRevision(site.preview, url));
   },
   '/scenes.json': (site, _url, request, response) =>
-    sendScenes(() => savedScenes(site.root), request, response),
+    sendScenes(() => savedScenes(site.root, site.catalog.builtIns), request, response),
   '/scene.json': (site, url, request, response) =>
     sendScenes(
       async () => {
-        const scene = await savedScene(site.root, url.searchParams.get('preset') ?? '');
+        const preset = url.searchParams.get('preset') ?? '';
+        const scene = await savedScene(site.root, preset, site.catalog.builtIns);
         assertPluginSet(site.plugins, projectPlugins(scene));
         return scene;
       },

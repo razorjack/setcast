@@ -1,4 +1,4 @@
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vite-plus/test';
@@ -46,5 +46,20 @@ test('scene bank lists manual saves, rebases assets, and rejects root and escape
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test('a recalled scene may name a built-in theme from the host table', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'setcast-scene-themes-'));
+  try {
+    await writeFile(join(root, 'steel.css'), '.setcast.theme-steel {}');
+    await mkdir(join(root, 'saved-scene-a'));
+    await writeFile(join(root, 'saved-scene-a/live.yaml'), 'theme: steel\n');
+    const themes = { steel: { name: 'steel', cssFile: join(root, 'steel.css'), modulation: [] } };
+    await expect(savedScene(root, 'saved-scene-a')).rejects.toThrow('Unknown theme "steel"');
+    expect((await savedScene(root, 'saved-scene-a', themes)).theme).toBe('steel');
+    expect(await savedScenes(root, themes)).toEqual([{ preset: 'saved-scene-a', title: 'steel' }]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

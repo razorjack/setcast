@@ -60,7 +60,7 @@ async function saveSelectedScene(
 ) {
   const selected = SceneSelectionSchema.parse(await readJsonBody(request));
   const project: SceneProject = selected.preset
-    ? await savedScene(root, selected.preset)
+    ? await savedScene(root, selected.preset, catalog.builtIns)
     : JSON.parse((await catalog.load(selected.theme, selected.effects ?? null)).toString());
   return saveScene(root, project, selected, kind);
 }

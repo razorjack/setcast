@@ -50,6 +50,7 @@ export async function run(argv: string[]): Promise<void> {
       const next = await loadLiveProject(loaded.dir, { themes, theme: theme ?? values.theme });
       return next.project;
     },
+    builtIns: themes,
   };
   const server = await play(loaded.project, { projectDir: loaded.dir, port, themes: catalog });
   log.info(`Open ${server.url} in current Chrome, then choose and start your audio input.`);

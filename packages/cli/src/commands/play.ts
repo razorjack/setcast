@@ -3,6 +3,7 @@ import { readWholeSet, readsWholeSet, type LoadedProject } from '@setcast/core/n
 import { play, type ThemeCatalog } from '@setcast/renderer-browser';
 import { parseCommandArgs, parseNumber } from '../args.ts';
 import { load, themeChoices, withWholeSet } from '../project.ts';
+import { themes } from '@setcast/themes';
 import { intro, log } from '../ui.ts';
 
 export const help = `setcast play [dir] [--port N] [--theme name]
@@ -61,6 +62,7 @@ function themeCatalog(loaded: LoadedProject, own: string | undefined): ThemeCata
   return {
     choices: themeChoices(loaded.packageThemes),
     load: (theme, effects) => loadSelection(loaded.dir, theme ?? own, effects),
+    builtIns: themes,
   };
 }
 
