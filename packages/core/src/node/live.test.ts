@@ -101,9 +101,10 @@ test('cue, band and control routes react live; play routes, until: and namespace
     '{source: in:vj:strobe, target: hold}',
     '{source: bass, target: panel, scope: play}',
     '{source: until:drop, target: rise-again}',
+    '{source: since:note, target: written}',
   ];
   await writeFile(join(live, 'live.yaml'), `modulation: [${resting.join(', ')}]\n`);
   expect((await loadLiveProject(live, { themes })).warnings).toEqual([
-    'Live routes on until:drop, in:vj:strobe, bass (scope: play) stay at their resting values. A live session has no plays, so scope: play routes rest, and its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest. Drive live routes from audio, tempo, controls, since:<kind> or in:<section>.',
+    'Live routes on until:drop, in:vj:strobe, bass (scope: play), since:note stay at their resting values. A live session has no plays, so scope: play routes rest; its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest; and no cue has the kind note or technique. Drive live routes from audio, tempo, controls, since:<cue kind> (a built-in cue or a namespaced kind such as vj:strobe) or in:<section>.',
   ]);
 });

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
 import { parseSource, type ModRoute } from '../modulation.ts';
+import { CUE_KINDS } from '../live/cues.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
 import type { EffectPackages } from './plugins.ts';
@@ -152,7 +153,7 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
   if (resting.length) {
     const sources = [...new Set(resting.map(describeRoute))].join(', ');
     warnings.push(
-      `Live routes on ${sources} stay at their resting values. A live session has no plays, so scope: play routes rest, and its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest. Drive live routes from audio, tempo, controls, since:<kind> or in:<section>.`,
+      `Live routes on ${sources} stay at their resting values. A live session has no plays, so scope: play routes rest; its cues are moments without an end or a known next one, so until: sources and in:<namespace>:<name> spans rest; and no cue has the kind note or technique. Drive live routes from audio, tempo, controls, since:<cue kind> (a built-in cue or a namespaced kind such as vj:strobe) or in:<section>.`,
     );
   }
   if (
@@ -181,9 +182,13 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
 function reactsLive(route: ModRoute): boolean {
   if (route.scope === 'play') return false;
   const source = parseSource(route.source);
-  if (source.kind === 'timeline') return source.direction === 'since';
+  if (source.kind === 'timeline')
+    return source.direction === 'since' && (source.custom || isCueKind(source.annotation));
   return source.kind !== 'span';
 }
+
+/** Whether a built-in annotation kind is also a cue kind; note and technique are not. */
+const isCueKind = (kind: string) => (CUE_KINDS as readonly string[]).includes(kind);
 
 const describeRoute = (route: ModRoute) =>
   route.scope === 'play' ? `${route.source} (scope: play)` : route.source;

@@ -85,7 +85,8 @@ The stage's `--since-*` and `--until-*` variables cover only the built-in kinds.
 kind reaches CSS through a route's `--mod-<target>`.
 
 In `setcast live`, [cues](live-performance.md#cues) take the place of annotations, in mix scope.
-`since:<kind>` follows the latest cue of its kind, built-in or namespaced; section cues set the
+`since:<kind>` follows the latest cue of its kind, built-in or namespaced (no cue is a `note` or
+a `technique`, so those rest); section cues set the
 section that `in:<section>` and `when:` read. A live session does not know the next cue, so
 `until:` sources rest, and a cue is a moment without `until`, so `in:<namespace>:<name>` rests too.
 The replay of a journal turns each cue into an annotation, so it draws the same values.
@@ -187,9 +188,9 @@ Loading warns, and continues, when a route cannot move:
 
 In a project with recorded `scenes:`, each scene's routes are checked against the project's mix,
 and a warning several scenes share names them all once. A live scene warns about the routes in
-`live.yaml` that cannot move live and names their sources: `scope: play` routes, `until:` sources
-and `in:<namespace>:<name>`. The warning does not cover the defaults of a theme or an effect.
-Audio, tempo and control routes, `since:` on any kind and `in:<section>` react live, with or
+`live.yaml` that cannot move live and names their sources: `scope: play` routes, `until:` sources,
+`in:<namespace>:<name>`, and `since:note` and `since:technique`, because no cue has those kinds. The warning does not cover the defaults of a theme or an effect.
+Audio, tempo and control routes, `since:` on a cue kind and `in:<section>` react live, with or
 without `when:`. A route on a namespaced kind gets no warning even when nothing in `live.yaml` fires
 it, because the operator can fire the cue from the panel or from a MIDI mapping kept in the
 browser's profile. The `smooth` and `window` warnings are given for recorded
