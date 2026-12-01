@@ -125,8 +125,9 @@ it rejects.
 
 Errors a user can fix are `SetcastError`s with a `message`, a `hint` that says what to do and an
 `exitCode`: 2 for configuration and usage, 1 for runtime failures. `ConfigError` adds `file` and
-`issues`, one `{ path, message }` per problem, such as `output.fps`. The example prints message
-and hint and exits with that code. Other errors are programming errors; keep their stack.
+`issues`, one `{ path, message }` per problem, such as `output.fps`. The example prints the
+message, each issue and the hint, and exits with that code. Any other error is a programming
+error, so the example rethrows it and Node prints its stack.
 
 ## Variants of one project
 
@@ -143,8 +144,12 @@ for (const configFile of ['setcast.yaml', 'portrait.yaml']) {
 A variant's paths, `plugins:` entries and `scenes:` presets resolve from the project directory,
 exactly as in `setcast.yaml`, so the file must sit in that directory: a name with a directory part
 is rejected. Give each variant its own `output.file`; two variants with the same one overwrite
-each other's export. Resume checkpoints and cache entries are keyed by the resolved project, so
-variants never reuse each other's chunks.
+each other's export. Resume checkpoints and cache entries are keyed by the
+resolved project and the content of every input, so a variant that renders different frames
+never reuses another's chunks. Two variants that resolve to the same project, for example ones
+that differ only in `output.file`, render identical frames and share chunks, and the audio
+preparation is shared by every variant of one recording because it depends on the audio, not on
+the output settings.
 
 ## A configuration object
 
