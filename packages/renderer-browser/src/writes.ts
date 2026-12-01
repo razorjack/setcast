@@ -33,20 +33,30 @@ export const WRITE_ROUTES: Record<string, WriteRoute> = {
   '/journal/scene': (site, request) => saveSelectedScene(site, request, 'journal'),
 };
 
+/** The origin of the player page that this request's server serves. */
+export function playerOrigin(request: IncomingMessage) {
+  return `http://${request.headers.host}`;
+}
+
 /** Custom header and exact origin prevent unrelated sites from writing through localhost. */
+export function fromPlayer(request: IncomingMessage) {
+  return (
+    request.headers.origin === playerOrigin(request) && request.headers['x-setcast-player'] === '1'
+  );
+}
+
 export async function respondToWrite(
   site: WriteSite,
   route: WriteRoute,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const origin = `http://${request.headers.host}`;
-  if (request.headers.origin !== origin || request.headers['x-setcast-player'] !== '1') {
+  if (!fromPlayer(request)) {
     response.writeHead(403).end('Open the player on this localhost address to save.');
     return;
   }
   try {
-    const written = await route(site, request, new URL(request.url!, origin));
+    const written = await route(site, request, new URL(request.url!, playerOrigin(request)));
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(written));
   } catch (error) {
     response
@@ -70,7 +80,7 @@ async function saveSelectedScene(
 const JSON_BODY_LIMIT = 32 * 1024;
 
 /** The request's JSON object body, read up to `JSON_BODY_LIMIT` bytes. */
-async function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {

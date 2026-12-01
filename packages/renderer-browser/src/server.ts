@@ -17,6 +17,7 @@ import { savedScene, savedScenes } from './scenes.ts';
 import type { PreviewJobApi } from './preview/jobs-http.ts';
 import type { PreviewRevision } from './preview/server.ts';
 import { respondToWrite, WRITE_ROUTES } from './writes.ts';
+import { EventRelay } from './events.ts';
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Setcast Player</title><link rel="stylesheet" href="/player.css"></head><body><div id="player"></div><script type="module" src="/player.js"></script></body></html>`;
 
@@ -30,6 +31,11 @@ export interface PlayerOptions {
   port?: number;
   /** Themes the player offers besides the project's own. */
   themes?: ThemeCatalog;
+  /**
+   * Accept events from local processes at `POST /events` and relay them to the live output window
+   * (`setcast live`). The server's `eventToken` authorizes them.
+   */
+  events?: boolean;
 }
 
 export interface CaptureServerOptions {
@@ -44,6 +50,8 @@ export interface CaptureServerOptions {
 
 export interface PlayerServer {
   url: string;
+  /** The secret a poster sends in `X-Setcast-Token`, when the server accepts events. */
+  eventToken?: string;
   close: () => Promise<void>;
 }
 
@@ -62,7 +70,12 @@ export async function play(project: SceneProject, options: PlayerOptions): Promi
     await bundlePlayer('index.tsx', options.projectDir, projectPlugins(project)),
     options.themes,
   );
-  return listen({ ...site, configFile: options.configFile, writable: true }, port);
+  const events = options.events ? new EventRelay() : undefined;
+  const server = await listen(
+    { ...site, configFile: options.configFile, writable: true, events },
+    port,
+  );
+  return { ...server, eventToken: events?.token };
 }
 
 /** Serves capture pages; preview may explicitly attach its scoped export-job API. */
@@ -86,6 +99,7 @@ interface Site {
   writable: boolean;
   preview?: PreviewRevision;
   exports?: PreviewJobApi;
+  events?: EventRelay;
 }
 
 async function siteFor(
@@ -158,8 +172,9 @@ async function respond(site: Site, request: IncomingMessage, response: ServerRes
     return;
   }
   const path = decodeURIComponent(url.pathname);
-  if (site.exports && (path === '/exports' || path.startsWith('/exports/'))) {
-    await site.exports.respond(path, request, response);
+  const api = scopedApi(site, path);
+  if (api) {
+    await api.respond(path, request, response);
     return;
   }
   const write = WRITE_ROUTES[path];
@@ -174,6 +189,14 @@ async function respond(site: Site, request: IncomingMessage, response: ServerRes
   const read = READ_ROUTES[path];
   if (read) await read(site, url, request, response);
   else await sendFile(site, path, request, response);
+}
+
+/** The API that owns `path` on this server: preview exports or live events. */
+function scopedApi(site: Site, path: string): Pick<EventRelay, 'respond'> | undefined {
+  const within = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+  if (within('/exports')) return site.exports;
+  if (within('/events')) return site.events;
+  return undefined;
 }
 
 /** The request's URL, or null when its path is not valid percent-encoding. */

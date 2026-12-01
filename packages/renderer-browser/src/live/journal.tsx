@@ -283,6 +283,24 @@ export class JournalRecorder {
     if (data !== undefined) event.data = data;
     return this.event(event);
   };
+  /**
+   * Journals a credit at the capture sample that `audio` stamped, in the line shape of Log track
+   * now. Null when no journal records; a credit arriving while the journal opens is not held.
+   */
+  credit = (
+    sample: number,
+    { title, artist }: { title: string; artist: string },
+    audio: Capture,
+  ): Promise<JournalOutcome> | null => {
+    if (!this.active) return null;
+    if (audio !== this.audio)
+      return Promise.resolve({
+        journaled: false,
+        reason: 'capture-changed',
+        message: `Credit "${title}" came from a capture started after this journal, so the journal did not record it. Start a new journal for this capture, then send the credit again.`,
+      });
+    return this.event({ type: 'credit', sample: this.journalSample(sample), title, artist });
+  };
   private holdOpeningCue(cue: Omit<OpeningCue, 'settle'>) {
     if (this.openingCues.length >= OPENING_CUES)
       return Promise.resolve<JournalOutcome>({

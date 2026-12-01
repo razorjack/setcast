@@ -18,7 +18,10 @@ known duration is needed. Choose your interface and its exposed left/right chann
 the browser, then start input. Capture is silent; send mixer audio to OBS separately.
 H toggles clean output; F toggles fullscreen. Move the window to a projector or capture
 it in OBS. The browser may expose fewer channels than the interface has physical inputs.
-Ctrl+C stops the server. Hardware events, recording and direct streaming are not included.`;
+A local process can fire cues and log credits with POST /events, sending the token
+printed at startup in X-Setcast-Token; see docs/live-events.md. The token changes on
+each start. Ctrl+C stops the server. Hardware adapters, recording and direct streaming
+are not included.`;
 
 export async function run(argv: string[]): Promise<void> {
   const { values, positionals } = parseCommandArgs(
@@ -52,8 +55,15 @@ export async function run(argv: string[]): Promise<void> {
     },
     builtIns: themes,
   };
-  const server = await play(loaded.project, { projectDir: loaded.dir, port, themes: catalog });
+  const server = await play(loaded.project, {
+    projectDir: loaded.dir,
+    port,
+    themes: catalog,
+    events: true,
+  });
   log.info(`Open ${server.url} in current Chrome, then choose and start your audio input.`);
+  log.info(`Events: POST ${server.url}/events with this X-Setcast-Token (docs/live-events.md):`);
+  log.message(server.eventToken);
   try {
     await untilStopped();
   } finally {

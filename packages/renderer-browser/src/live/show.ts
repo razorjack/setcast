@@ -14,6 +14,7 @@ import type { SceneControl } from './scene-control.ts';
 import type { LiveInput } from './input.ts';
 import { useAnnouncements } from './announcements.ts';
 import { useLiveCues, type LiveCues } from './cues.ts';
+import { useExternalEvents } from './events.ts';
 import type { Report } from '../player/report.ts';
 
 /**
@@ -76,10 +77,15 @@ export function useLiveShow(
 
 export type LiveShow = ReturnType<typeof useLiveShow>;
 
-/** The journal and the session's cues, which leave the stage when the journal starts. */
+/**
+ * The journal and the session's cues, which leave the stage when the journal starts. External
+ * events reach both.
+ */
 function useJournalCues(options: Omit<JournalProps, 'started'>) {
+  const { input, report } = options;
   const journal = useSessionJournal({ ...options, started: () => cues.clear() });
-  const cues = useLiveCues({ input: options.input, journal, report: options.report });
+  const cues = useLiveCues({ input, journal, report });
+  useExternalEvents({ input, cues, journal, report });
   return { journal, cues };
 }
 
