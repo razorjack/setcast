@@ -72,6 +72,9 @@ function attributed<T>(listed: ListedImporter, source: ImportSource, run: () => 
 const importerLabel = ({ importer, package: from }: ListedImporter) =>
   from ? `Importer "${importer.name}" from ${from}` : `Importer "${importer.name}"`;
 
+/** The mix stores times as safe integer microseconds. */
+const MAX_SECONDS = Math.floor(Number.MAX_SAFE_INTEGER / 1_000_000);
+
 const optionalText = (key: string) =>
   z
     .string({ error: (issue) => `${key} must be text; received ${describeValue(issue.input)}.` })
@@ -86,6 +89,10 @@ const RowSchema = z.strictObject(
       })
       .min(0, {
         error: (issue) => `at must be at least 0; received ${describeValue(issue.input)}.`,
+      })
+      .max(MAX_SECONDS, {
+        error: (issue) =>
+          `at must be at most ${MAX_SECONDS} seconds; received ${describeValue(issue.input)}.`,
       }),
     title: z
       .string({

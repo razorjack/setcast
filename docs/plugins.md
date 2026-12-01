@@ -290,7 +290,7 @@ network. An importer-only package has no `./setcast/browser` entry.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `at` | yes | Seconds from the start of the mix, a finite number of at least 0 |
+| `at` | yes | Seconds from the start of the mix, a finite number from 0 to 9007199254 (the mix stores times as safe integer microseconds) |
 | `title` | yes | Nonempty text |
 | `artist` | no | Text |
 | `label` | no | Text: the label or version, shown as the play's label |
