@@ -1,5 +1,5 @@
-import { pluginEntries, projectPlugins, rebasePluginEntry } from './plugins.ts';
-import { isPackagePath, pluginAssets, type ResolvedPlugin } from '../plugins.ts';
+import { pluginEntries, rebasePluginEntry } from './plugins.ts';
+import { isPackagePath, pluginAssets } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory } from './copy-scenes.ts';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -33,7 +33,7 @@ export async function saveScene(
     await copyScenes(root, output, { config: selected, selection, project });
     await writeFile(join(output, `${project.theme}.css`), project.css);
     await writeFile(join(output, configName), stringify(selected));
-    await writeManifest(output, projectPlugins(project));
+    await writeManifest(output, project);
     return { directory: basename(output), config: configName };
   } catch (error) {
     await rm(output, { recursive: true, force: true });
@@ -41,9 +41,15 @@ export async function saveScene(
   }
 }
 
-/** Installed packages with their exact versions; local packages are referenced by path instead. */
-async function writeManifest(output: string, plugins: readonly ResolvedPlugin[]) {
-  const installed = plugins.filter((plugin) => !isPackagePath(plugin.entry));
+/**
+ * The installed packages that the project or any scene lists by name, with their exact versions.
+ * Local packages are referenced by path instead. A package listed both ways is still a dependency.
+ */
+async function writeManifest(output: string, project: SceneProject) {
+  const scenes = [project, ...(project.scenes ?? []).map(({ scene }) => scene)];
+  const installed = scenes
+    .flatMap((scene) => scene.plugins ?? [])
+    .filter((plugin) => !isPackagePath(plugin.entry));
   if (!installed.length) return;
   const dependencies = Object.fromEntries(
     installed.map((plugin) => [plugin.package, plugin.version]),

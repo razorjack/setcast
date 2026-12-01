@@ -265,6 +265,25 @@ test('path entries are rewritten when a scene is saved, and each package is writ
   ]);
 });
 
+test('a saved scene records an installed package that a scene also lists by path', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'node_modules/pair'), pair(), { version: '1.0.0' });
+  await localPackage(join(project, 'plugins/pair'), pair(), { version: '1.0.0' });
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml': 'theme: ./theme.css\nplugins: [../../plugins/pair]\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [pair]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
+  const saved = await saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
+  const written = JSON.parse(
+    await readFile(join(project, saved.directory, 'package.json'), 'utf8'),
+  );
+  expect(written.dependencies).toEqual({ pair: '1.0.0' });
+});
+
 test('a scene copied into a saved scene keeps naming its package directory', async () => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));
