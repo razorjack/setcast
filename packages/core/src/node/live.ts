@@ -1,5 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
 import { isAudioSource, parseSource, type ModRoute } from '../modulation.ts';
@@ -13,6 +13,7 @@ import {
   requirePluginAssets,
   composeCss,
   parseConfigYaml,
+  readConfigText,
   requireFile,
   resolveTheme,
   resolveEffects,
@@ -185,15 +186,8 @@ export async function readLiveConfig(dir: string): Promise<LiveConfig> {
 }
 
 async function readLiveFile(root: string): Promise<LiveConfig> {
-  let text: string;
-  try {
-    text = await readFile(join(root, LIVE_CONFIG), 'utf8');
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return LiveConfigSchema.parse({});
-    }
-    throw error;
-  }
+  const text = await readConfigText(root, LIVE_CONFIG);
+  if (text === null) return LiveConfigSchema.parse({});
   const parsed = LiveConfigSchema.safeParse(parseConfigYaml(text, LIVE_CONFIG) ?? {});
   if (!parsed.success) throw new ConfigError(LIVE_CONFIG, zodIssues(parsed.error));
   return parsed.data;

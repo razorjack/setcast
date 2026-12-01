@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vite-plus/test';
@@ -96,6 +96,35 @@ test('configFile loads the variant and names it in issues and hints', async () =
   await expect(loadImporters(root, { configFile: 'folder.yaml' })).rejects.toThrow(
     'is a directory, not a configuration file',
   );
+});
+
+test('a variant must resolve inside the project and be readable', async () => {
+  const outside = await mkdtemp(join(tmpdir(), 'setcast-outside-'));
+  try {
+    await writeFile(join(outside, 'elsewhere.yaml'), project(''));
+    await symlink(join(outside, 'elsewhere.yaml'), join(root, 'linked.yaml'));
+    await expect(loadProject(root, { probeDuration, configFile: 'linked.yaml' })).rejects.toThrow(
+      expect.objectContaining({
+        message: `linked.yaml in ${root} links to a file outside the project directory.`,
+        hint: expect.stringContaining('Move the configuration into the project directory'),
+      }),
+    );
+    await symlink(join(root, 'portrait.yaml'), join(root, 'alias.yaml'));
+    const aliased = await loadProject(root, { probeDuration, configFile: 'alias.yaml' });
+    expect(aliased.project.height).toBe(1920);
+
+    await write('private.yaml', project(''));
+    await chmod(join(root, 'private.yaml'), 0o000);
+    await expect(loadProject(root, { probeDuration, configFile: 'private.yaml' })).rejects.toThrow(
+      expect.objectContaining({
+        message: `Cannot read private.yaml in ${root}: permission denied.`,
+        cause: expect.objectContaining({ code: 'EACCES' }),
+      }),
+    );
+  } finally {
+    await chmod(join(root, 'private.yaml'), 0o644).catch(() => {});
+    await rm(outside, { recursive: true, force: true });
+  }
 });
 
 test('config takes an object in authoring form; paths resolve from the project directory', async () => {

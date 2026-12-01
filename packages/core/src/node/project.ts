@@ -647,17 +647,45 @@ async function requireConfigText(root: string, name: string): Promise<string> {
  * a configuration file goes through this, so a directory of that name is reported the same way.
  */
 export async function readConfigText(root: string, name: string): Promise<string | null> {
+  const file = join(root, name);
   try {
-    return await readFile(join(root, name), 'utf8');
+    if (name !== CONFIG_FILE && name !== 'live.yaml') await requireInsideProject(root, file, name);
+    return await readFile(file, 'utf8');
   } catch (cause) {
     if (isEnoent(cause)) return null;
-    if ((cause as NodeJS.ErrnoException).code !== 'EISDIR') throw cause;
-    throw new SetcastError(
+    throw unreadableConfig(cause, root, name);
+  }
+}
+
+/** A selected variant must sit in the project, so a link to a file elsewhere is not followed. */
+async function requireInsideProject(root: string, file: string, name: string): Promise<void> {
+  if (!escapesRoot(await realpath(root), await realpath(file))) return;
+  throw new SetcastError(
+    `${name} in ${root} links to a file outside the project directory.`,
+    `Move the configuration into the project directory and select it by name, because its paths are relative to that directory.`,
+  );
+}
+
+/** A read failure the user can fix, said in Setcast's terms; anything else passes through. */
+function unreadableConfig(cause: unknown, root: string, name: string): unknown {
+  const code = (cause as NodeJS.ErrnoException).code;
+  const hints: Record<string, [string, string]> = {
+    EISDIR: [
       `${name} in ${root} is a directory, not a configuration file.`,
       `Name a YAML file in the project directory, or rename the ${name} directory.`,
-      { cause },
-    );
-  }
+    ],
+    EACCES: [
+      `Cannot read ${name} in ${root}: permission denied.`,
+      `Give your user read access to ${name}, or select another configuration.`,
+    ],
+    ENAMETOOLONG: [
+      `${name} is too long for a file name on this system.`,
+      'Rename the configuration to a shorter name and select it by that name.',
+    ],
+  };
+  const known = hints[code === 'EPERM' ? 'EACCES' : (code ?? '')];
+  if (!known) return cause;
+  return new SetcastError(known[0], known[1], { cause });
 }
 
 /** The default file is missing in a directory that is not a project yet; a named one is a typo. */
