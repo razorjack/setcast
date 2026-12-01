@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { messageAt, type ResolvedLiveProject } from '@setcast/core';
+import { messageAt, type ResolvedLiveProject, type ResolvedPlugin } from '@setcast/core';
 import { announcementDependencies } from './cache-dependencies.ts';
 
 const project = {
@@ -56,7 +56,7 @@ test('dependencies cover every displayed frame, including fractional boundaries 
   }
 });
 
-test('unknown visualizers in either appearance disable local reuse, and snapshots stay stable', () => {
+test('plugin packages and unknown visualizers in either appearance disable local reuse, and snapshots stay stable', () => {
   expect(announcementDependencies({ ...project, announcements: [] })).toBeNull();
   expect(announcementDependencies({ ...project, visualizers: [{ name: 'plugin' }] })).toBeNull();
   expect(
@@ -65,6 +65,8 @@ test('unknown visualizers in either appearance disable local reuse, and snapshot
   expect(
     announcementDependencies({ ...project, effects: [{ name: 'grain', amount: 0.5 }] }),
   ).not.toBeNull();
+  const listed = { kind: 'effect', package: 'setcast-fx-leak', name: 'leak' } as ResolvedPlugin;
+  expect(announcementDependencies({ ...project, plugins: [listed] })).toBeNull();
   expect(
     announcementDependencies({
       ...project,

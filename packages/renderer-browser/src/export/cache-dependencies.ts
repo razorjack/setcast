@@ -1,7 +1,8 @@
 import type { ResolvedProject } from '@setcast/core';
 
-// Only Branding reads announcement text in the built-in export entry. A plugin visualizer or
-// effect can read arbitrary project fields and must not inherit this dependency contract.
+// Only Branding reads announcement text in the built-in export entry. A plugin package can read
+// arbitrary project fields, even while none of its contributions is configured, because the
+// bundle imports it, so it must not inherit this dependency contract.
 const auditedVisualizers = new Set([
   'spectrum',
   'radial',
@@ -21,7 +22,7 @@ const auditedEffects = new Set(['grain', 'grade', 'crt', 'haze', 'glitch', 'vhs'
 
 type AnnouncementProject = Pick<
   ResolvedProject,
-  'fps' | 'announcements' | 'visualizers' | 'effects' | 'scenes'
+  'fps' | 'announcements' | 'visualizers' | 'effects' | 'plugins' | 'scenes'
 >;
 
 /** Only text changes can be local; metadata, ordering and all other project inputs stay global. */
@@ -46,6 +47,7 @@ export function announcementDependencies(project: AnnouncementProject) {
 function readsUnauditedCode(project: AnnouncementProject) {
   return [project, ...(project.scenes ?? []).map(({ scene }) => scene)].some(
     (scene) =>
+      (scene.plugins?.length ?? 0) > 0 ||
       scene.visualizers.some(({ name }) => !auditedVisualizers.has(name)) ||
       scene.effects.some(({ name }) => !auditedEffects.has(name)),
   );
