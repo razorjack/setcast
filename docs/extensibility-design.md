@@ -452,9 +452,11 @@ export default {
 
 #### Printed appearance
 
-`setcast inspect [dir] --appearance [--theme name]` prints, as YAML on stdout, the four keys whose
-project value replaces the theme's default wholesale, as the project resolves them now:
-`visualizer`, `effects`, `tracklist` and `panel`. A disabled tracklist or panel prints as `false`.
+`setcast inspect [dir] --appearance [--theme name]` prints, as YAML on stdout, four appearance
+keys as the project resolves them now: `visualizer`, `effects`, `tracklist` and `panel`. A
+project's `visualizer` or `effects` replaces the theme's default wholesale. Its `tracklist` counts
+merge key by key over the theme's default, and the printed value holds both counts. `panel` has no
+theme default. A disabled tracklist or panel prints as `false`.
 The output can be pasted into `setcast.yaml` without changing what the project draws. A user who
 wants a theme's visualizers plus one more copies the printed list and appends to it, without
 reading Setcast's source.
