@@ -103,6 +103,11 @@ sources rest live:
 - Glitch holds back an onset burst that would start within 0.6 seconds before a drop. The replay
   knows the drop is coming and holds the burst back; the live stage cannot, so it may show a
   short onset burst there that the replay does not.
+- Glitch's entrance bursts follow plays, which a live session does not have. A credit logged in
+  the journal becomes a play in the replay, and its entrance burst holds back a drop burst that
+  follows within 0.6 seconds, although the live stage showed that drop burst. A burst's pattern is
+  seeded by its moment, which the replay counts from the master's start, so the replay shows a
+  different pattern of torn rows at the same moment.
 
 When two section cues land on the same capture sample, only the later one counts: the section is
 the later cue's, and the earlier cue does not restart its `since:` source. The replay writes only
@@ -161,7 +166,9 @@ setcast validate strobe --live
 setcast live strobe
 ```
 
-Click **Start input**, then press the pad mapped to note 40 on channel 1. `--mod-strobe` is 1 at
+Click **Start input**. Open **MIDI controls**, click **Connect MIDI**, allow MIDI access when the
+browser asks, and choose the controller under **MIDI input**. Then press the pad mapped to note 40
+on channel 1. `--mod-strobe` is 1 at
 the cue and falls to 0 a quarter of a second later, so the frame flashes to four times its
 brightness and settles. Without a controller, type `vj:strobe` in the **Cue kind** field and click
 **Fire cue**. The `midi:` block replaces the default mappings for this project, so it maps the two
