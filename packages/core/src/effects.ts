@@ -192,7 +192,7 @@ effects.add({
 });
 
 /** The names of the built-in effects, before any package effect is registered in a browser. */
-export const BUILT_IN_EFFECTS: readonly string[] = effects.names();
+const BUILT_IN_EFFECTS: readonly string[] = effects.names();
 
 const effectEntrySchema = (catalog: Registry<EffectSpec>) =>
   z

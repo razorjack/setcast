@@ -291,12 +291,10 @@ export {
   HazeConfigSchema,
   SignalConfigSchema,
   VhsConfigSchema,
-  BUILT_IN_EFFECTS,
   EffectScopeSchema,
   effectNames,
   effectRoutes,
   effectSchema,
-  effectTraits,
   effects,
   readsTravel,
   resolveEffectConfig,
@@ -456,7 +454,6 @@ export {
 
 export {
   PluginsSchema,
-  findPlugin,
   pluginAssets,
   type EffectDefinition,
   type EffectPlugin,
@@ -467,4 +464,3 @@ export {
   type SetcastPlugin,
   type VisualizerPlugin,
 } from './plugins.ts';
-export { effectNameConflict, effectPluginSpec } from './effect-plugins.ts';

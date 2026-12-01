@@ -49,5 +49,4 @@ export {
   pluginRegistration,
   assertPluginSet,
   sceneEffectCatalog,
-  type PluginCatalogs,
 } from './plugins.ts';
