@@ -54,8 +54,8 @@ export function parseConfigFlag(text: string | undefined): string | undefined {
 export function rejectLiveConfig(values: { config?: string; live?: boolean }, help: string) {
   if (values.config === undefined || !values.live) return;
   throw new SetcastError(
-    `--config ${values.config} selects a recorded configuration, but --live reads live.yaml.`,
-    `Drop --config to read live.yaml, or drop --live to read ${values.config}.\n\n${help}`,
+    `--config ${JSON.stringify(values.config)} selects a recorded configuration, but --live reads live.yaml.`,
+    `Drop --config to read live.yaml, or drop --live to read a recorded configuration.\n\n${help}`,
   );
 }
 

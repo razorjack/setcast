@@ -236,7 +236,7 @@ test(
       const live = run(missing, '--config', 'portrait.yaml', '--live', '--json');
       expect(live.status).toBe(2);
       expect(live.stdout).toBe('');
-      expect(live.stderr).toContain('--config portrait.yaml selects a recorded configuration');
+      expect(live.stderr).toContain('--config "portrait.yaml" selects a recorded configuration');
       const nested = run(root, '--config', 'variants/portrait.yaml');
       expect(nested.status).toBe(2);
       expect(nested.stderr).toContain('has a directory part');
