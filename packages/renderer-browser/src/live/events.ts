@@ -23,6 +23,8 @@ type CreditEvent = Extract<ExternalEvent, { type: 'credit' }>;
 type CueEvent = Extract<ExternalEvent, { type: 'cue' }>;
 
 const DUPLICATE: EventOutcome = { accepted: true, duplicate: true };
+const RECONNECT_MILLISECONDS = 1000;
+const MAX_RECONNECT_MILLISECONDS = 10_000;
 
 /**
  * The output window's side of external events: it subscribes to the server's event stream,
@@ -32,6 +34,7 @@ const DUPLICATE: EventOutcome = { accepted: true, duplicate: true };
 export class EventReceiver {
   targets: EventTargets;
   private window = 0;
+  private lost = false;
   private readonly abort = new AbortController();
   /**
    * The ids this window applied, remembered from the moment their outcome settled. The server
@@ -48,17 +51,47 @@ export class EventReceiver {
     this.targets = targets;
   }
 
+  /**
+   * Receives the event stream, and subscribes again after it ends unexpectedly, waiting longer
+   * after each failed attempt. The server counts each subscription as a new window.
+   */
   async listen() {
-    const stream = await fetch('/events/stream', {
-      method: 'POST',
-      headers: { 'X-Setcast-Player': '1' },
-      signal: this.abort.signal,
-    }).catch(() => null);
-    if (stream?.status === 409) this.targets.report(await stream.text());
-    // A player started without events (a library host) has no stream; nothing to receive.
-    if (!stream?.ok || !stream.body) return;
-    for await (const line of lines(stream.body, this.abort.signal))
-      this.message(JSON.parse(line) as StreamMessage);
+    let delay = RECONNECT_MILLISECONDS;
+    while (!this.abort.signal.aborted) {
+      const ended = await this.subscribe();
+      if (ended === 'closed' || this.abort.signal.aborted) return;
+      if (ended === 'received') delay = RECONNECT_MILLISECONDS;
+      this.lose();
+      await new Promise((wake) => setTimeout(wake, delay));
+      delay = Math.min(delay * 2, MAX_RECONNECT_MILLISECONDS);
+    }
+  }
+
+  /** One subscription: `closed` when this player takes no events, else how its stream ended. */
+  private async subscribe(): Promise<'closed' | 'received' | 'failed'> {
+    try {
+      const stream = await fetch('/events/stream', {
+        method: 'POST',
+        headers: { 'X-Setcast-Player': '1' },
+        signal: this.abort.signal,
+      });
+      if (stream.status === 409) this.targets.report(await stream.text());
+      // A player started without events (a library host) has no stream; nothing to receive.
+      if (!stream.ok || !stream.body) return 'closed';
+      for await (const line of lines(stream.body)) this.message(JSON.parse(line) as StreamMessage);
+      return 'received';
+    } catch (error) {
+      if (!connectionError(error)) throw error;
+      return 'failed';
+    }
+  }
+
+  private lose() {
+    if (this.lost) return;
+    this.lost = true;
+    this.targets.report(
+      'This output window lost its connection to setcast live and receives no external events. It reconnects on its own; check that setcast live still runs.',
+    );
   }
 
   stop() {
@@ -72,6 +105,9 @@ export class EventReceiver {
     }
     if ('window' in message) {
       this.window = message.window;
+      if (this.lost && message.role === 'receiving')
+        this.targets.report('This output window receives external events again.');
+      this.lost = false;
       if (message.role === 'standby')
         this.targets.report(
           'Another output window receives external events, so this one does not. It takes over when that window closes or reloads.',
@@ -170,22 +206,25 @@ function journaledOutcome(sample: number, outcome: JournalOutcome): EventOutcome
 }
 
 /** The stream's lines as they arrive. */
-async function* lines(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
+async function* lines(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffered = '';
-  try {
-    while (!signal.aborted) {
-      const { value, done } = await reader.read();
-      if (done) return;
-      buffered += decoder.decode(value, { stream: true });
-      const complete = buffered.split('\n');
-      buffered = complete.pop()!;
-      yield* complete;
-    }
-  } catch (error) {
-    if (!signal.aborted) throw error;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffered += decoder.decode(value, { stream: true });
+    const complete = buffered.split('\n');
+    buffered = complete.pop()!;
+    yield* complete;
   }
+}
+
+/** A failed or aborted request, as fetch and a stream read report it. */
+function connectionError(error: unknown) {
+  return (
+    error instanceof TypeError || (error instanceof DOMException && error.name === 'AbortError')
+  );
 }
 
 /** Receives external events in this window for as long as it is mounted. */
