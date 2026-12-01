@@ -144,12 +144,18 @@ for (const configFile of ['setcast.yaml', 'portrait.yaml']) {
 A variant's paths, `plugins:` entries and `scenes:` presets resolve from the project directory,
 exactly as in `setcast.yaml`, so the file must sit in that directory: a name with a directory part
 is rejected. Give each variant its own `output.file`; two variants with the same one overwrite
-each other's export. Resume checkpoints and cache entries are keyed by the
-resolved project and the content of every input, so a variant that renders different frames
-never reuses another's chunks. Two variants that resolve to the same project, for example ones
-that differ only in `output.file`, render identical frames and share chunks, and the audio
-preparation is shared by every variant of one recording because it depends on the audio, not on
-the output settings.
+each other's export. Chunk reuse follows what each export renders:
+
+- `render --cache` keys a video chunk by the resolved project, the encoding settings, the runtime
+  and the content of every input. A variant that renders different frames never reuses another's
+  chunks. Two variants that resolve to the same project, for example ones that differ only in
+  `output.file`, render identical frames and reuse each other's chunks from a shared cache.
+- `render --cache` keys the whole-set audio preparation by the recording's content and by which
+  summaries the project needs (the envelope, the travel or both). Variants of one recording that
+  need the same summaries share it whatever their output size.
+- `render --resume` keeps checkpoints beside each destination (`<output>.setcast-resume`) and
+  accepts them only for the same project identity, so variants with their own `output.file`
+  never see each other's checkpoints.
 
 ## A configuration object
 
