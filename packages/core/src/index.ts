@@ -424,6 +424,15 @@ export {
 } from './live/cues.ts';
 
 export {
+  ExternalEventSchema,
+  MAX_CREDIT_TEXT_LENGTH,
+  MAX_EVENT_BYTES,
+  MAX_EVENT_ID_LENGTH,
+  readExternalEvent,
+  type ExternalEvent,
+} from './live/events.ts';
+
+export {
   PerformanceSchema,
   PerformanceRampSchema,
   PerformanceEventSchema,
