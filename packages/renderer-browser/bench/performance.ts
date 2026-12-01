@@ -260,7 +260,10 @@ async function replayedKnob(file: string, journal: ReturnType<typeof readSession
     const frame = Math.round(time * project.fps);
     // The dock, and its scrubber, stay hidden until the pointer moves.
     await viewer.mouse.move(720, 980);
-    await viewer.getByLabel('Seek', { exact: true }).fill(String(frame / project.fps));
+    // Playwright requires the input to read back the exact string it filled, and the range input
+    // writes its own shortest form, so fill a short number: a quarter frame in, to 0.1 ms.
+    const seek = String(Number(((frame + 0.25) / project.fps).toFixed(4)));
+    await viewer.getByLabel('Seek', { exact: true }).fill(seek);
     await viewer.waitForFunction(
       (frame) => Number(document.querySelector('main')?.getAttribute('data-frame')) === frame,
       frame,
