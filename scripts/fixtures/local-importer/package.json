@@ -1,0 +1,7 @@
+{
+  "name": "local-importer",
+  "type": "module",
+  "exports": {
+    "./setcast": "./schema.js"
+  }
+}

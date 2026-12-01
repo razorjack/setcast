@@ -1,0 +1,10 @@
+.foundry-embers {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 1.2cqh;
+  pointer-events: none;
+  background: var(--accent, #ff8a1e);
+  box-shadow: 0 0 calc(var(--mod-heat, 0.5) * 5cqh) calc(var(--mod-heat, 0.5) * 1.2cqh)
+    var(--accent, #ff8a1e);
+}

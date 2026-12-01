@@ -1,0 +1,13 @@
+/* slate: foundry gone cold. A theme-only package; it extends a theme of another package. */
+
+.theme-slate {
+  --fg: #e4ecf4;
+  --fg-dim: #8e9caa;
+  --accent: #7fb2ff;
+  --accent-2: #cfe0ff;
+  --steel: #26303b;
+  --hud: rgb(150 190 255 / 0.3);
+  --panel-bg: rgb(10 14 20 / 0.5);
+  --panel-border: rgb(190 214 240 / 0.18);
+  background: #05070a;
+}

@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawn, execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
-import { loadProject, loadLiveProject, probeAudio, saveScene } from '@setcast/core/node';
+import {
+  loadProject,
+  loadLiveProject,
+  probeAudio,
+  readConfig,
+  saveScene,
+} from '@setcast/core/node';
 import { themes } from '@setcast/themes';
 import { render, still, withRenderSession } from '@setcast/renderer-browser/export';
 import { play } from '@setcast/renderer-browser';
@@ -131,6 +139,7 @@ try {
   assertEffect(join(projectDir, 'scene.mp4'));
   await checkLeak();
   await checkLocalPackage();
+  await checkThemePackages();
 } finally {
   await browser.close();
 }
@@ -143,7 +152,7 @@ if (compatibility === 'true') {
   console.log('  installed plugin: optional Remotion export pixels pass');
 }
 console.log(
-  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak, local package without node_modules pass',
+  '  installed plugins: visualizer and effect schema, validation, browser export, default and project routes, cache/resume, mixed session bundles, preview, recorded/live player and effect toggles, saved scenes, example leak, local package without node_modules, derived package themes, theme-only package, package importer pass',
 );
 
 function firstFrame(file) {
@@ -392,4 +401,148 @@ function meanColor(file) {
   const sums = [0, 0, 0];
   for (let index = 0; index < pixels.length; index++) sums[index % 3] += pixels[index];
   return sums.map((sum) => sum / (pixels.length / 3));
+}
+
+/**
+ * A project without node_modules lists a theme-only package whose theme (slate) extends a theme of
+ * a package listed after it (foundry, which extends sterile-tech and draws its own visualizer),
+ * and an importer package. The installed CLI validates, renders and lists both themes, a scene
+ * saved under slate loads and renders without the theme-only package, and import uses the
+ * package importer.
+ */
+async function checkThemePackages() {
+  const fixtures = dirname(localPair);
+  const directory = await mkdtemp(join(tmpdir(), 'setcast-theme-packages-'));
+  try {
+    for (const name of ['local-theme', 'local-theme-only', 'local-importer'])
+      await cp(join(fixtures, name), join(directory, 'plugins', name), { recursive: true });
+    await copyFile(join(projectDir, audio), join(directory, audio));
+    await writeFile(
+      join(directory, 'setcast.yaml'),
+      `theme: foundry\naudio: ${audio}\nplays: [{at: 0, title: Foundry}]\nplugins: [./plugins/local-theme-only, ./plugins/local-theme, ./plugins/local-importer]\noutput: { width: 320, height: 180, fps: 30 }\n`,
+    );
+    assert.equal(JSON.parse(command('validate', directory, '--json')).valid, true);
+    const renderers = compatibility === 'true' ? ['browser', 'remotion'] : ['browser'];
+    for (const renderer of renderers) {
+      const file = join(directory, `foundry-${renderer}.png`);
+      command('still', directory, '--at', '0', '--renderer', renderer, '--out', file);
+      assertEmbers(file, [255, 138, 30], `foundry (${renderer})`);
+    }
+    const slate = join(directory, 'slate.png');
+    command('still', directory, '--at', '0', '--theme', 'slate', '--out', slate);
+    assertEmbers(slate, [127, 178, 255], 'slate');
+    command('still', directory, '--at', '0', '--theme', 'all', '--out', join(directory, 'all.png'));
+    for (const theme of ['sterile-tech', 'foundry', 'slate'])
+      assert(existsSync(join(directory, `all-${theme}.png`)), `still --theme all skipped ${theme}`);
+    await checkPlayerThemes(directory);
+    await checkSavedDerivedScene(directory);
+    await checkPackageImporter(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+/** The hot rule foundry-embers draws along the top edge, in the theme's accent. */
+function assertEmbers(file, color, label) {
+  const pixels = firstFrame(file);
+  const rule = [...pixels.subarray((1 * 320 + 160) * 3, (1 * 320 + 160) * 3 + 3)];
+  assert(
+    near(rule, color),
+    `${label}: the embers rule is not ${color.join(',')}: ${rule.join(',')}`,
+  );
+}
+
+/** The installed `setcast play` lists both package themes and serves the project with each. */
+async function checkPlayerThemes(directory) {
+  const port = await freePort();
+  const player = spawn(process.execPath, [cli, 'play', directory, '--port', String(port)], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    const url = await new Promise((resolve, reject) => {
+      let output = '';
+      const read = (chunk) => {
+        output += chunk;
+        const match = /Open (http:\/\/\S+)/.exec(output);
+        if (match) resolve(match[1]);
+      };
+      player.stdout.on('data', read);
+      player.stderr.on('data', read);
+      player.once('exit', (code) =>
+        reject(new Error(`setcast play exited with ${code}:\n${output}`)),
+      );
+    });
+    const listings = await (await fetch(new URL('themes.json', url))).json();
+    for (const name of ['sterile-tech', 'foundry', 'slate'])
+      assert(
+        listings.some((listing) => listing.name === name),
+        `The player does not list ${name}`,
+      );
+    assert.equal(listings.find((listing) => listing.project).name, 'foundry');
+    const response = await fetch(new URL('project.json?theme=slate', url));
+    assert.equal(response.status, 200);
+    const project = await response.json();
+    assert.equal(project.theme, 'slate');
+    assert(project.css.includes('.theme-slate') && !/\.theme-foundry(?![\w-])/.test(project.css));
+  } finally {
+    player.kill('SIGINT');
+  }
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/**
+ * Save scene stores slate's composed CSS as ./slate.css and lists only the package that draws a
+ * visualizer; the saved scene loads and renders with the theme-only package moved away.
+ */
+async function checkSavedDerivedScene(directory) {
+  const options = { themes, probeDuration: (file, root) => probeAudio({ audio: file }, root) };
+  const { project } = await loadProject(directory, { ...options, theme: 'slate' });
+  const saved = await saveScene(directory, project, { theme: 'slate', art: 'project' });
+  const savedDir = join(directory, saved.directory);
+  const config = await readConfig(savedDir);
+  assert.equal(config.theme, './slate.css');
+  assert.deepEqual(config.plugins, ['../plugins/local-theme']);
+  await rename(join(directory, 'plugins/local-theme-only'), join(directory, 'set-aside'));
+  try {
+    const restored = (await loadProject(savedDir, options)).project;
+    assert.equal(restored.theme, 'slate');
+    assert(
+      !/\.theme-(foundry|sterile-tech)(?![\w-])/.test(restored.css),
+      'Saved CSS keeps a parent class',
+    );
+    const file = join(directory, 'saved-slate.png');
+    command('still', savedDir, '--at', '0', '--out', file);
+    assertEmbers(file, [127, 178, 255], 'saved slate scene');
+  } finally {
+    await rename(join(directory, 'set-aside'), join(directory, 'plugins/local-theme-only'));
+  }
+}
+
+/** `setcast import` recognizes the fixture history with the package importer, then writes it. */
+async function checkPackageImporter(directory) {
+  const history = join(directory, 'history.tsv');
+  await writeFile(history, '#setcast-history\n0\tNoisia\tStigma\n0.5\t\tUntitled\n');
+  const draft = execFileSync(process.execPath, [cli, 'import', history, directory], {
+    encoding: 'utf8',
+  });
+  assert(draft.includes('title: Stigma') && draft.includes('title: Untitled'), draft);
+  command('import', history, directory, '--write');
+  const config = await readConfig(directory);
+  assert.deepEqual(
+    config.plays.map((play) => [play.title, play.artist]),
+    [
+      ['Stigma', 'Noisia'],
+      ['Untitled', undefined],
+    ],
+  );
 }

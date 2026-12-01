@@ -1,0 +1,15 @@
+/* foundry: sterile-tech cast in iron and lit by sodium lamps. Everything else is inherited. */
+
+.theme-foundry {
+  --fg: #f4e8dc;
+  --fg-dim: #b49c88;
+  --accent: #ff8a1e;
+  --accent-2: #ffd27a;
+  --deck-a: var(--accent);
+  --deck-b: var(--accent-2);
+  --steel: #3b2c22;
+  --hud: rgb(255 168 92 / 0.34);
+  --panel-bg: rgb(26 15 8 / 0.5);
+  --panel-border: rgb(255 190 130 / 0.2);
+  background: #0b0705;
+}

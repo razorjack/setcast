@@ -1,0 +1,7 @@
+{
+  "name": "local-theme-only",
+  "type": "module",
+  "exports": {
+    "./setcast": "./schema.js"
+  }
+}
