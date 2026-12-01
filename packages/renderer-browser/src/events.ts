@@ -8,6 +8,7 @@ import {
 } from '@setcast/core';
 import {
   ANSWER_MILLISECONDS,
+  EVENT_MEMORY_LIMIT,
   EventMemory,
   type EventAnswer,
   type EventOutcome,
@@ -142,6 +143,14 @@ export class EventRelay {
     if (remembered?.state === 'applied') return Promise.resolve(DUPLICATE);
     if (remembered?.state === 'unknown' && remembered.window !== this.subscribers[0]?.window)
       return Promise.resolve(unknownOutcome(id));
+    if (remembered === undefined && this.memory.size + this.inFlight.size >= EVENT_MEMORY_LIMIT)
+      return Promise.resolve(
+        refused(
+          503,
+          'busy',
+          `${EVENT_MEMORY_LIMIT} event ids from the last ten minutes are still remembered for retries. Wait for older ids to expire, or send events without an id, then retry.`,
+        ),
+      );
     const reply = this.deliver(event).finally(() => this.inFlight.delete(id));
     this.inFlight.set(id, reply);
     return reply;

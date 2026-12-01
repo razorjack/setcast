@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ExternalEvent } from '@setcast/core';
-import { EventMemory, type EventOutcome, type StreamMessage } from '../event-protocol.ts';
+import {
+  EVENT_MEMORY_LIMIT,
+  EventMemory,
+  type EventOutcome,
+  type StreamMessage,
+} from '../event-protocol.ts';
 import { playerWrite } from '../player/save.tsx';
 import type { Report } from '../player/report.ts';
 import type { LiveCues } from './cues.ts';
@@ -28,8 +33,12 @@ export class EventReceiver {
   targets: EventTargets;
   private window = 0;
   private readonly abort = new AbortController();
-  /** The ids this window applied, remembered from the moment their outcome settled. */
-  private readonly applied = new EventMemory<true>();
+  /**
+   * The ids this window applied, remembered from the moment their outcome settled. The server
+   * forwards at most `EVENT_MEMORY_LIMIT` ids in ten minutes; twice that leaves room for the
+   * milliseconds by which this memory's entries outlive the server's.
+   */
+  private readonly applied = new EventMemory<true>({ limit: 2 * EVENT_MEMORY_LIMIT });
   /**
    * The ids still being applied. They wait at most for the journal, whose queue and opening hold
    * are bounded, so this map stays small and never forgets an id before its outcome is known.

@@ -18,6 +18,7 @@ vi.mock('./bundle.ts', () => ({
 vi.mock('./event-protocol.ts', async (actual) => ({
   ...(await actual<typeof import('./event-protocol.ts')>()),
   ANSWER_MILLISECONDS: 150,
+  EVENT_MEMORY_LIMIT: 24,
 }));
 const { play } = await import('./server.ts');
 const { MAX_DELIVERIES } = await import('./events.ts');
@@ -39,14 +40,20 @@ describe('EventMemory', () => {
     expect(memory.size).toBe(1);
   });
 
-  test('beyond its limit it forgets the oldest ids first', () => {
-    const memory = new EventMemory<number>({ limit: 3 });
-    for (const id of ['a', 'b', 'c']) memory.set(id, 1);
+  test('at its limit it refuses a new id and keeps every unexpired one', () => {
+    let now = 0;
+    const memory = new EventMemory<number>({ now: () => now, limit: 2 });
+    memory.set('a', 1);
+    memory.set('b', 1);
+    now = 1;
     memory.set('a', 2);
-    memory.set('d', 1);
-    expect(memory.size).toBe(3);
-    expect(memory.get('b')).toBeUndefined();
-    expect(['a', 'c', 'd'].map((id) => memory.get(id))).toEqual([2, 1, 1]);
+    expect(() => memory.set('c', 1)).toThrow(
+      'EventMemory.set("c") would hold more than 2 ids, and forgetting one early would break the ten-minute retry guarantee.',
+    );
+    expect([memory.get('a'), memory.get('b')]).toEqual([2, 1]);
+    now = EVENT_MEMORY_MILLISECONDS;
+    memory.set('c', 1);
+    expect([memory.get('a'), memory.get('b'), memory.get('c')]).toEqual([2, undefined, 1]);
   });
 });
 
@@ -423,6 +430,34 @@ test('deliveries waiting for an answer are bounded', async () => {
       Array(MAX_DELIVERIES).fill(200),
     );
     expect((await reply(post({ type: 'cue', kind: 'vj:after' }))).status).not.toBe(503);
+  } finally {
+    window.close();
+  }
+});
+
+test('new ids beyond the memory limit are refused, and every remembered id stays a duplicate', async () => {
+  const window = await FakeWindow.open(server.url);
+  try {
+    await window.receiving();
+    let refusal: Awaited<ReturnType<typeof reply>> | null = null;
+    for (let index = 0; !refusal; index++) {
+      const count = window.messages.length;
+      const pending = reply(post({ type: 'cue', kind: 'drop', id: `bulk-${index}` }));
+      const settled = await Promise.race([pending, window.message(count).then(() => null)]);
+      if (settled) {
+        refusal = settled;
+        break;
+      }
+      const delivered = (await window.message(count)) as { delivery: number };
+      await window.answer(server.url, delivered.delivery, applied);
+      expect((await pending).status).toBe(200);
+    }
+    expect(refusal).toMatchObject({ status: 503, body: { reason: 'busy' } });
+    expect(refusal.body.message).toMatch(/^24 event ids from the last ten minutes/);
+    expect((await reply(post({ type: 'cue', kind: 'drop', id: 'bulk-0' }))).body).toEqual({
+      accepted: true,
+      duplicate: true,
+    });
   } finally {
     window.close();
   }
