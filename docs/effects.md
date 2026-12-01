@@ -117,8 +117,11 @@ always give more bursts, because a burst starts only after two slots that did no
 Route a control to an effect's strength or to a reaction that scales an amount. Glitch's
 `fx-glitch-trigger` is a poor target for a control: a slot fires when the trigger beats a seeded
 threshold, and a burst starts only after two slots that did not fire. Glitch reads the control at
-the level of the frame being drawn for every slot it samples, so a control held at 1 fires every
-slot and starts no burst at all.
+the level of the frame being drawn for every slot it samples, so with glitch at full strength
+(`amount: 1` and `fx-glitch` at 1) a control held at 1 fires every slot and starts no burst at
+all. For the same reason, a control that changes the trigger or the strength reclassifies the
+slots glitch already passed: lowering the level can turn a slot that started a burst into a quiet
+one, so a new burst can start less than 0.6 s after the previous one.
 
 The `midi:` block maps both controls on channel 1. Open **MIDI controls**, choose **Connect MIDI**
 and select the controller. CC 21, a knob, sets control 1 and moves its slider. Note 48, a pad,

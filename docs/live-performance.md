@@ -52,7 +52,9 @@ example **Control 1 · glow**. A live scene has no panels or sections, so a `sco
 a route with `when:` never reads its control live and gets no slider. The slider shows the control's level from 0 to 100%. When no route
 reads a control, the panel shows one line saying how to add one. A slider follows the same path as
 the faders: while you drag, updates are coalesced to ten per second, and releasing the slider
-applies its value at once. Each change ramps over 150 ms and enters the journal.
+applies its value at once. While input runs, each change ramps over 150 ms; before input starts it
+applies at once. A change enters the journal while one is recording, and a journal that starts
+later records the levels at its start.
 
 `performance.controls` sets the starting levels, control 1 first. It takes at most eight numbers
 from 0 to 1, and a control without an entry is 0, so `controls: [0, 0.5]` starts control 2 at
