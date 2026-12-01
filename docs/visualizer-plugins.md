@@ -296,8 +296,8 @@ commit, such as an image inside it finishing loading, is measured on the next fr
 
 Each measured element adds one layout read per frame. On an M1 Pro, timing the stage's
 measurement over 180 frames of a 1080p sterile-tech slice, measuring the five built-in elements
-took 1.2 ms a frame, the lower third's two plates added 0.13 ms and sixteen further empty elements
-another 0.06 ms. Most of the 1.2 ms is the layout pass that the first read forces, which Chrome
+took 1.2 ms a frame, the lower third's two plates added about 0.1 ms and sixteen further empty
+elements about 0.05 ms more. Most of the 1.2 ms is the layout pass that the first read forces, which Chrome
 would otherwise run before painting.
 
 ## Verification
