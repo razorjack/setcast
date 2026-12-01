@@ -204,7 +204,7 @@ async function copyScenes(
     await copySceneDirectory(source, join(output, preset));
     await rewriteScene(root, selection, {
       resolved: project.scenes?.[index]?.scene,
-      from: entry.preset,
+      from: relative(root, source).split(sep).join('/'),
       to: posix.join(basename(output), preset),
     });
     scenes.push({ ...entry, preset });

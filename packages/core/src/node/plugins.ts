@@ -294,13 +294,32 @@ export function assertPluginSet(available: ResolvedPlugin[], requested: Resolved
 
 /**
  * A `plugins:` entry that names, from directory `to`, the package that `entry` names from
- * directory `from`. Both directories are relative to one root; package names never change.
+ * directory `from`. Both directories are relative to one root, and `to` lies inside it; package
+ * names never change. The result does not depend on the working directory.
  */
 export function rebasePluginEntry(entry: string, from: string, to: string): string {
   if (!isPackagePath(entry)) return entry;
-  const target = posix.relative(to, posix.join(from, entry));
-  if (target.startsWith('../')) return target;
-  return `./${target}`;
+  const target = segments(posix.join(from, entry));
+  const base = segments(to);
+  while (target.length && base.length && target[0] === base[0]) {
+    target.shift();
+    base.shift();
+  }
+  if (base.includes('..'))
+    throw new RangeError(
+      `rebasePluginEntry(): directory ${JSON.stringify(to)} leaves the root that ${JSON.stringify(from)} is relative to. Pass two directories relative to one root, the second inside it.`,
+    );
+  const path = [...base.map(() => '..'), ...target].join('/');
+  if (path.startsWith('../')) return path;
+  return `./${path}`;
+}
+
+/** A relative path's segments, normalized: leading `..` kept, `.` and empty segments dropped. */
+function segments(path: string): string[] {
+  return posix
+    .normalize(path)
+    .split('/')
+    .filter((segment) => segment && segment !== '.');
 }
 
 /** The `plugins:` list that names a scene's packages from directory `to`, each package once. */

@@ -1,10 +1,10 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, test } from 'vite-plus/test';
 import { parse } from 'yaml';
-import { loadPlugins, projectPlugins, rebasePluginEntry } from './plugins.ts';
+import { loadPlugins, pluginRegistration, projectPlugins, rebasePluginEntry } from './plugins.ts';
 import { stylesheetViolation } from './plugin-package.ts';
 import { loadLiveProject } from './live.ts';
 import { loadProject } from './project.ts';
@@ -305,6 +305,24 @@ test('one package reached through two spellings counts once', async () => {
   expect(projectPlugins(loaded)).toHaveLength(2);
 });
 
+test('a scene reached through a link resolves its packages from its real directory', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await writeFiles(project, {
+    'master.wav': '',
+    'scene/theme.css': '.setcast { color: red; }',
+    'scene/live.yaml': 'theme: ./theme.css\nplugins: [../plugins/pair]\n',
+    'nested/.keep': '',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: nested/link }]\n',
+  });
+  await symlink('../scene', join(project, 'nested/link'));
+  const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
+  expect(loaded.scenes![0]!.scene.plugins?.[0]?.resolveFrom).toBe('scene');
+  const { packageRoots } = await pluginRegistration(project, projectPlugins(loaded));
+  expect(packageRoots).toHaveLength(1);
+});
+
 test('rebasing an entry keeps naming the same directory; package names never change', () => {
   expect(rebasePluginEntry('./plugins/pair', '.', 'saved-scene-a')).toBe('../plugins/pair');
   expect(rebasePluginEntry('../../plugins/pair', 'scenes/a', 'saved/scenes/0')).toBe(
@@ -312,4 +330,11 @@ test('rebasing an entry keeps naming the same directory; package names never cha
   );
   expect(rebasePluginEntry('../../plugins/pair', 'scenes/0', '.')).toBe('./plugins/pair');
   expect(rebasePluginEntry('pair', 'scenes/0', '.')).toBe('pair');
+  expect(rebasePluginEntry('../house-plugins/leak', '.', 'saved-scene')).toBe(
+    '../../house-plugins/leak',
+  );
+  expect(rebasePluginEntry('../../../shared/leak', 'scenes/a', 'replay-1/scenes/0')).toBe(
+    '../../../../shared/leak',
+  );
+  expect(() => rebasePluginEntry('./leak', '.', '../outside')).toThrow(/leaves the root/);
 });

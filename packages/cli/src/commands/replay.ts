@@ -1,5 +1,5 @@
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, posix } from 'node:path';
+import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { readSession, replayEvents, sceneAppearance, SetcastError } from '@setcast/core';
 import {
@@ -75,6 +75,9 @@ async function copyScenes(
 ) {
   for (const [index, scene] of scenes.entries()) {
     const source = await sceneDirectory(root, scene.preset);
+    const location = relative(await realpath(root), source)
+      .split(sep)
+      .join('/');
     const config = parse(await readFile(join(source, 'live.yaml'), 'utf8'));
     const { project } = await loadLiveProject(source, { themes });
     if (project.live.input.gain !== 1 || project.live.input.delay !== 0)
@@ -90,7 +93,7 @@ async function copyScenes(
     const moved = posix.join(basename(output), target);
     if (Array.isArray(config.plugins))
       config.plugins = config.plugins.map((entry: string) =>
-        rebasePluginEntry(entry, scene.preset, moved),
+        rebasePluginEntry(entry, location, moved),
       );
     await copySceneDirectory(source, join(output, target));
     await writeFile(join(output, target, 'live.yaml'), stringify(config));
