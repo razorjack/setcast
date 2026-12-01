@@ -45,7 +45,7 @@ add their default routes between the two (see [effects](effects.md)).
 
 A band reads the 64 log-spaced spectrum bins that the spectrum visualizer draws, from 30 to
 16000 Hz. Its value is the mean of the bins over the band, each bin weighted by how much of its
-span, in log frequency, lies inside the band. A band narrower than one bin reads that bin. So a
+span, in log frequency, lies inside the band. A band wholly inside one bin reads that bin. So a
 band is calibrated like the spectrum's bars, works in recorded and live scenes, and scales with
 the live intensity fader like the other audio sources.
 

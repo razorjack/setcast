@@ -143,6 +143,8 @@ describe('bandLevel', () => {
   test('a band narrower than one bin reads that bin', () => {
     const inside = [edge(5) * 1.01, edge(6) * 0.99] as const;
     expect(bandLevel(ramp, ...inside)).toBeCloseTo(5 / BIN_COUNT, 12);
+    const full = new Array<number>(BIN_COUNT).fill(1);
+    expect(bandLevel(full, 1000, 1000.0000000000001)).toBe(1);
   });
 
   test('rejects a band outside the bins or written backwards', () => {

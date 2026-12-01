@@ -162,7 +162,7 @@ export function logBins(
 
 /**
  * The level of `bins` between `lowHz` and `highHz`: their mean, each bin weighted by the share of
- * its log-frequency span inside the band. A band narrower than a bin reads that bin.
+ * its log-frequency span inside the band. A band wholly inside one bin reads that bin.
  */
 export function bandLevel(bins: readonly number[], lowHz: number, highHz: number): number {
   if (!(BIN_LOW_HZ <= lowHz && lowHz < highHz && highHz <= BIN_HIGH_HZ)) {
@@ -181,7 +181,9 @@ export function bandLevel(bins: readonly number[], lowHz: number, highHz: number
     weightedSum += share * bins[bin]!;
     totalWeight += share;
   }
-  return totalWeight > 0 ? weightedSum / totalWeight : 0;
+  // Endpoints closer than float precision in log frequency cover no measurable span.
+  if (totalWeight === 0) return bins[Math.min(bins.length - 1, Math.floor(from))]!;
+  return weightedSum / totalWeight;
 }
 
 /**
