@@ -406,6 +406,32 @@ describe('namespaced annotation kinds', () => {
     expect(value(until, 31)).toBe(0);
   });
 
+  test('until: is 0 on the moment an annotation lands, also with another within the window', () => {
+    const close = new Timeline(
+      normalizeMix(
+        {
+          annotations: [
+            { at: 10, kind: 'vj:strobe', data: null },
+            { at: 11, kind: 'vj:strobe', data: null },
+            { at: 30, kind: 'drop' },
+            { at: 31, kind: 'drop' },
+          ],
+        },
+        60,
+      ),
+    );
+    const value = (source: string, time: number) =>
+      evaluateModulation([route({ source, window: 2 })], { ...at(time), mix: close.at(time) })[
+        'bg-zoom'
+      ];
+    expect(value('until:vj:strobe', 9.5)).toBe(0.75);
+    expect(value('until:vj:strobe', 10)).toBe(0);
+    expect(value('until:vj:strobe', 10.5)).toBe(0.75);
+    expect(value('until:vj:strobe', 11)).toBe(0);
+    expect(value('until:drop', 30)).toBe(0);
+    expect(value('until:drop', 30.5)).toBe(0.75);
+  });
+
   test('play routes read the annotations scoped to their play and reset with its run', () => {
     const since = { source: 'since:vj:strobe', scope: 'play', window: 60 };
     expect(value(since, 15, 'a')).toBe(0);

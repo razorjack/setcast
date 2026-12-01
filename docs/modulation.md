@@ -74,6 +74,10 @@ can be active at once, so `in:vj:wash` follows the spans as written. When spans 
 overlap, it follows the one that started first. A namespaced annotation without `until` is a
 moment and is never active, so read it with `since:` or `until:`.
 
+`until:` is 0 on the moment an annotation lands. When the next annotation of the kind follows
+within `window`, the route then climbs toward it at once, so two strobes a second apart with
+`window: 2` give 0 at each hit and 0.5 right after the first.
+
 `when:` is unchanged: it takes only the section kinds.
 
 The stage's `--since-*` and `--until-*` variables cover only the built-in kinds. A namespaced

@@ -313,12 +313,27 @@ function sourceValue(route: ModRoute, context: ModContext): number {
       if (!context.bpm) return 0;
       return 1 - beatPhase(context.time, context.bpm, context.beatOffset)[source.unit];
     case 'timeline':
-      return 1 - annotationDistance(source.direction, source.annotation, context) / route.window;
+      return timelineRamp(source.direction, source.annotation, route.window, context);
     case 'section':
       return sectionRamp(source.section, route.window, context);
     case 'span':
       return spanRamp(source.annotation, route.window, context);
   }
+}
+
+/**
+ * `since:` falls from 1 at the latest annotation; `until:` climbs to 1 before the next and is 0 on
+ * the moment one lands, even when another follows within `window`.
+ */
+function timelineRamp(
+  direction: 'since' | 'until',
+  kind: string,
+  window: number,
+  context: ModContext,
+): number {
+  const landing = annotationDistance('since', kind, context) === 0;
+  if (direction === 'until' && landing) return 0;
+  return 1 - annotationDistance(direction, kind, context) / window;
 }
 
 /** Seconds since the latest or until the next annotation of `kind`; Infinity without one. */
