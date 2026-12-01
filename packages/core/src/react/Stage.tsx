@@ -19,13 +19,14 @@ import { Tracklist } from './components/Tracklist.tsx';
 import { UpNext } from './components/UpNext.tsx';
 import { useFrame, type RenderFrame } from './frame.tsx';
 import { useFontsReady } from './renderer.tsx';
-import { resolveVisualizer } from './visualizers.ts';
+import { resolveVisualizer, visualizers as visualizerRegistry } from './visualizers.ts';
 import {
   artFilterVar,
   effectFilters,
   EffectFilterDefinitions,
   EffectLayersOf,
   filterChain,
+  effects as effectRegistry,
   useActiveEffects,
   type ActiveEffect,
   type EffectFilter,
@@ -75,7 +76,6 @@ function SceneStage({ effects, filters }: StageEffects) {
   const frame = useFrame();
   const { composition, mix } = frame;
   const { project, width, height } = composition;
-  useFontsReady(project.css);
   const background = project.transparent ? null : currentBackground(mix, project.background);
   const backgroundArt = useBackgroundArt(background);
   // Themes lay the stage out by the art (data-bg-calm, --bg-*). Chrome does not repaint text in a
@@ -109,7 +109,7 @@ function SceneStage({ effects, filters }: StageEffects) {
       data-brand-position={showsIdentity(project.branding) ? project.branding.position : undefined}
       style={style}
     >
-      <style>{project.css}</style>
+      <StageStyles project={project} />
       <StageBackground transparent={project.transparent} />
       {!project.transparent && <EffectLayersOf active={effects} place="Under" />}
       {visualizers.map(({ Component, config }, index) => (
@@ -142,6 +142,52 @@ function stageVariables(
     '--performance-intensity': performance?.intensity ?? 1,
     '--performance-brightness': performance?.brightness ?? 1,
   };
+}
+
+/**
+ * The stylesheets of the package plugins this scene draws, then the scene's own CSS. The frame
+ * waits for the fonts any of them declares.
+ */
+function StageStyles({
+  project,
+}: {
+  project: Pick<ResolvedProject, 'css' | 'visualizers' | 'effects'>;
+}) {
+  const pluginCss = useMemo(() => pluginStylesheets(project), [project]);
+  useFontsReady(pluginCss.join('\n') + project.css);
+  return (
+    <>
+      {pluginCss.map((css, index) => (
+        <style key={index}>{css}</style>
+      ))}
+      <style>{project.css}</style>
+    </>
+  );
+}
+
+/**
+ * The stylesheets of the package plugins this scene draws: those its visualizer blocks name, then
+ * those its effects name, each once. A package that is listed but not drawn adds none.
+ */
+function pluginStylesheets({
+  visualizers,
+  effects,
+}: Pick<ResolvedProject, 'visualizers' | 'effects'>): string[] {
+  const visualizerNames = new Set(visualizers.map((config) => config.name));
+  const effectNames = new Set(effects.map((config) => config.name));
+  const sheets = [
+    ...[...visualizerNames].map((name) => registeredCss(visualizerRegistry, name)),
+    ...[...effectNames].map((name) => registeredCss(effectRegistry, name)),
+  ];
+  return sheets.filter((css) => css !== undefined);
+}
+
+function registeredCss(
+  registry: { has(name: string): boolean; get(name: string): object },
+  name: string,
+): string | undefined {
+  if (!registry.has(name)) return undefined;
+  return (registry.get(name) as { css?: string }).css;
 }
 
 /** The configured effects, so a theme can adapt to one with `[data-effects~='vhs']`. */

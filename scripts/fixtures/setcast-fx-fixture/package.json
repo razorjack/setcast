@@ -8,7 +8,7 @@
     "./setcast/browser": "./browser.mjs"
   },
   "peerDependencies": {
-    "@setcast/core": "0.1.0",
+    "@setcast/core": ">=0.1.0",
     "react": ">=19",
     "zod": ">=4 <5"
   }

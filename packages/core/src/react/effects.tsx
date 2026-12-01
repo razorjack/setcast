@@ -2,8 +2,6 @@ import { useId, useMemo, type ComponentType, type CSSProperties, type ReactNode 
 import type { z } from 'zod';
 import { effects, strengthTarget, type EffectConfig, type EffectSpec } from '../effects.ts';
 import { SetcastError } from '../errors.ts';
-import { effectPluginSpec } from '../effect-plugins.ts';
-import type { EffectPlugin } from '../plugins.ts';
 import { clamp } from '../motion.ts';
 import type { RenderFrame } from './frame.tsx';
 import { Crt, crtFilter } from './effects/Crt.tsx';
@@ -46,6 +44,8 @@ export interface Effect<C = EffectConfig> extends EffectSpec {
   filter?: (effect: EffectFrame<C>) => ReactNode;
   Under?: EffectLayers<C>;
   Over?: EffectLayers<C>;
+  /** A package effect's stylesheet, already inside `@layer fallback`; applied while a scene draws it. */
+  css?: string;
 }
 
 const draws = (effect: Effect) => Boolean(effect.filter || effect.Under || effect.Over);
@@ -60,62 +60,8 @@ export function defineEffect<C>(effect: Effect<C>): Effect<C> {
   return effect;
 }
 
-/** What an effect package's /setcast/browser entry exports by default. */
+/** What a package's `/setcast/browser` export holds for one effect under `effects`. */
 export type EffectDrawing<C = EffectConfig> = Pick<Effect<C>, 'filter' | 'Under' | 'Over'>;
-
-/**
- * Registers an installed package's effect in the browser. The generated plugin entry calls it
- * before the host mounts its scene; packages never call it themselves.
- */
-export function definePluginEffect(
-  packageName: string,
-  plugin: EffectPlugin,
-  drawing: EffectDrawing | undefined,
-): Effect {
-  const spec = effectPluginSpec(packageName, plugin.effect);
-  const { filter, Under, Over } = requireDrawing(packageName, drawing);
-  if ((Under || Over) && !spec.layers)
-    throw new Error(
-      `Effect package "${packageName}": the drawing has ${Under ? 'Under' : 'Over'} layers, but effect.layers is not true in /setcast. Add layers: true so Node knows that a transparent output omits them.`,
-    );
-  return defineEffect({ ...spec, filter, Under, Over } as Effect);
-}
-
-function requireDrawing(packageName: string, drawing: unknown): EffectDrawing {
-  const prefix = `Effect package "${packageName}": the default export of /setcast/browser`;
-  if (typeof drawing !== 'object' || drawing === null || Array.isArray(drawing))
-    throw new Error(
-      `${prefix} is ${kindOf(drawing)}, not an object. Export an object with at least one of filter, Under and Over, such as { Over: Leak }.`,
-    );
-  const { filter, Under, Over } = drawing as Record<string, unknown>;
-  if (filter !== undefined && typeof filter !== 'function')
-    throw new Error(
-      `${prefix} has a filter that is ${typeof filter}, not a function. Export filter as a function, or leave it out.`,
-    );
-  for (const [member, layer] of Object.entries({ Under, Over })) {
-    if (layer !== undefined && !isComponent(layer))
-      throw new Error(
-        `${prefix} has an ${member} that is ${typeof layer}, not a React component. Export ${member} as a component, or leave it out.`,
-      );
-  }
-  if (!filter && !Under && !Over)
-    throw new Error(
-      `${prefix} has none of filter, Under and Over. Export an object with at least one of them, such as { Over: Leak }.`,
-    );
-  return drawing as EffectDrawing;
-}
-
-function kindOf(value: unknown): string {
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return 'an array';
-  return typeof value;
-}
-
-/** A function component, or what `memo`, `forwardRef` and `lazy` return. */
-function isComponent(layer: unknown): boolean {
-  if (typeof layer === 'function') return true;
-  return typeof layer === 'object' && layer !== null && '$$typeof' in layer;
-}
 
 /** One configured effect at this frame. */
 export interface ActiveEffect {

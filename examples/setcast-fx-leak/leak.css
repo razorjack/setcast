@@ -1,0 +1,5 @@
+/* Each glow covers the frame; its gradient and opacity change every frame and stay inline. */
+.sc-fx-leak-glow {
+  inset: 0;
+  mix-blend-mode: screen;
+}

@@ -1,0 +1,315 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, expect, test } from 'vite-plus/test';
+import { parse } from 'yaml';
+import { loadPlugins, projectPlugins, rebasePluginEntry } from './plugins.ts';
+import { stylesheetViolation } from './plugin-package.ts';
+import { loadLiveProject } from './live.ts';
+import { loadProject } from './project.ts';
+import { saveScene } from './save-scene.ts';
+import { PluginsSchema } from '../plugins.ts';
+
+const roots: string[] = [];
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
+
+const zod = JSON.stringify(import.meta.resolve('zod'));
+const core = JSON.stringify(import.meta.resolve('../index.ts'));
+
+/** One visualizer and one effect, as the design's worked package. */
+const pair = (css = '') => `
+  import { z } from ${zod};
+  import { effectSchema } from ${core};
+  export default { apiVersion: 1,
+    visualizers: [{ name: 'pair-pulse', audio: false, schema: z.strictObject({ name: z.literal('pair-pulse') }) ${css} }],
+    effects: [{ name: 'pair-tint', schema: effectSchema('pair-tint', 1, {}) }] };
+`;
+
+async function workspace() {
+  const root = await mkdtemp(join(tmpdir(), 'setcast-plugin-packages-'));
+  roots.push(root);
+  const project = join(root, 'project');
+  await mkdir(project);
+  await writeFile(join(project, 'theme.css'), '.setcast { color: white; }');
+  return { root, project };
+}
+
+async function writeFiles(directory: string, files: Record<string, string>) {
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(dirname(join(directory, name)), { recursive: true });
+    await writeFile(join(directory, name), text);
+  }
+}
+
+const manifest = (fields: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    name: 'pair',
+    type: 'module',
+    exports: { './setcast': './schema.js', './setcast/browser': './browser.js' },
+    ...fields,
+  });
+
+async function localPackage(directory: string, schema = pair(), fields = {}) {
+  await writeFiles(directory, {
+    'package.json': manifest(fields),
+    'schema.js': schema,
+    'browser.js': 'export default {};',
+  });
+}
+
+test('entries are installed package names or ./ and ../ paths with forward slashes', () => {
+  for (const entry of ['setcast-fx-leak', '@scope/pulse', './plugins/leak', '../house/leak'])
+    expect(PluginsSchema.safeParse([entry]).success).toBe(true);
+  const rejected = [
+    '/abs/leak',
+    '~/leak',
+    '.\\plugins\\leak',
+    'https://example.com/leak',
+    'leak@1.0.0',
+    'plugins/leak',
+    '..',
+  ];
+  for (const entry of rejected) {
+    const parsed = PluginsSchema.safeParse([entry]);
+    expect(parsed.error?.issues[0]?.message).toBe(
+      `plugins entry ${JSON.stringify(entry)} is neither an installed package name nor a local package path. Write a package name such as setcast-fx-leak, or a path to a local package directory that starts with ./ or ../ and uses forward slashes, such as ./plugins/leak. Absolute paths, ~, backslashes, URLs and name@version are not accepted.`,
+    );
+  }
+  expect(PluginsSchema.safeParse(['./a', './a']).error?.issues[0]?.message).toBe(
+    'plugins contains a repeated entry. List each package once.',
+  );
+});
+
+test('a local package resolves from the listing file, inside or outside the project', async () => {
+  const { root, project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await localPackage(join(root, 'house/shared'), pair(), { name: 'shared', version: '2.1.0' });
+  const inside = await loadPlugins(project, ['./plugins/pair']);
+  expect(inside.plugins).toEqual([
+    expect.objectContaining({ kind: 'visualizer', name: 'pair-pulse', package: 'pair' }),
+    expect.objectContaining({ kind: 'effect', name: 'pair-tint', package: 'pair' }),
+  ]);
+  expect(inside.plugins[0]).toMatchObject({ version: '0.0.0', entry: './plugins/pair' });
+  expect(inside.visualizers.has('pair-pulse') && inside.effects.has('pair-tint')).toBe(true);
+  const outside = await loadPlugins(project, ['../house/shared']);
+  expect(outside.plugins[0]).toMatchObject({ package: 'shared', version: '2.1.0' });
+});
+
+test('a path entry must name a package directory that does not contain the project', async () => {
+  const { root, project } = await workspace();
+  await writeFile(join(project, 'file.js'), '');
+  await mkdir(join(project, 'plugins/empty'), { recursive: true });
+  await expect(loadPlugins(project, ['./plugins/missing'])).rejects.toMatchObject({
+    message: expect.stringContaining('Plugin package ./plugins/missing does not exist'),
+    hint: expect.stringContaining('relative to the directory of the file that lists them'),
+  });
+  await expect(loadPlugins(project, ['./file.js'])).rejects.toThrow(
+    'Plugin package ./file.js is not a directory',
+  );
+  for (const entry of ['./', '../', '../project'])
+    await expect(loadPlugins(project, [entry])).rejects.toThrow(
+      `Plugin package ${entry} is the project directory or contains it`,
+    );
+  await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toMatchObject({
+    message: 'Plugin package ./plugins/empty has no package.json.',
+  });
+  await writeFiles(join(project, 'plugins/empty'), { 'package.json': '{"type":"module"}' });
+  await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toThrow(
+    'Plugin package ./plugins/empty has no name in its package.json.',
+  );
+  await writeFiles(join(project, 'plugins/empty'), { 'package.json': '{"name":"Bad Name"}' });
+  await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toThrow(
+    'Plugin package ./plugins/empty has an invalid name "Bad Name" in its package.json.',
+  );
+  await writeFiles(join(project, 'plugins/empty'), { 'package.json': '{"name":"empty"}' });
+  await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toMatchObject({
+    message: 'Plugin package ./plugins/empty ("empty") does not export ./setcast.',
+    hint: expect.stringContaining('"exports"'),
+  });
+  await localPackage(join(root, 'nobrowser'), pair(), {
+    name: 'nobrowser',
+    exports: { './setcast': './schema.js' },
+  });
+  await expect(loadPlugins(project, ['../nobrowser'])).rejects.toThrow(
+    'Plugin package ../nobrowser ("nobrowser") does not export ./setcast/browser.',
+  );
+});
+
+test('two entries of one list may not name the same package', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await localPackage(join(project, 'node_modules/pair'), pair(), { version: '1.0.0' });
+  await expect(loadPlugins(project, ['./plugins/pair', 'pair'])).rejects.toMatchObject({
+    message: 'plugins lists package "pair" twice: as ./plugins/pair and as pair.',
+  });
+});
+
+test('a definition lists plugins per kind; the single-plugin form shows its rewrite', async () => {
+  const { project } = await workspace();
+  const definitions = {
+    empty: 'export default { apiVersion: 1, visualizers: [], effects: [] };',
+    single: `import { effectSchema } from ${core};
+      export default { apiVersion: 1, assets: ['image'],
+        effect: { name: 'leak', schema: effectSchema('leak', 1, {}), layers: true } };`,
+    unknown: `import { effectSchema } from ${core};
+      export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), colour: 'red' }] };`,
+    themes: 'export default { apiVersion: 1, themes: [] };',
+  };
+  for (const [name, schema] of Object.entries(definitions))
+    await localPackage(join(project, `plugins/${name}`), schema, { name });
+  await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toMatchObject({
+    message:
+      'Plugin "empty" provides no plugins: its /setcast default export has no visualizers and no effects.',
+  });
+  await expect(loadPlugins(project, ['./plugins/single'])).rejects.toMatchObject({
+    message:
+      'Plugin "single" uses the single-plugin definition form (effect, assets at the top level), which Setcast no longer reads.',
+    hint: `List plugins per kind and move assets into the plugin:\nexport default {\n  apiVersion: 1,\n  effects: [{ name: "leak", schema, layers, assets: ["image"] }],\n};`,
+  });
+  await expect(loadPlugins(project, ['./plugins/unknown'])).rejects.toThrow(
+    'Plugin "unknown" has an invalid /setcast default export: effects[0]: Unknown key "colour". A plugin takes: name, schema, routes, layers, travel, assets, css.',
+  );
+  await expect(loadPlugins(project, ['./plugins/themes'])).rejects.toThrow(
+    'Unknown key "themes". A definition takes: apiVersion, visualizers, effects.',
+  );
+});
+
+test('a plugin stylesheet is a .css file inside the package without @import or !important', async () => {
+  const { project } = await workspace();
+  const cases: Record<string, [string, string]> = {
+    outside: ['../outside.css', 'which is outside the package'],
+    missing: ['./missing.css', 'which does not exist'],
+    text: ['./pulse.txt', 'which is not a .css file'],
+    imports: ['./pulse.css', 'which contains @import'],
+  };
+  for (const [name, [css, message]] of Object.entries(cases)) {
+    await localPackage(join(project, `plugins/${name}`), pair(`, css: '${css}'`), { name });
+    await writeFiles(join(project, `plugins/${name}`), {
+      'pulse.txt': '',
+      'pulse.css': "@import url('other.css');",
+    });
+    await expect(loadPlugins(project, [`./plugins/${name}`])).rejects.toThrow(
+      `Plugin "${name}" gives pair-pulse the stylesheet "${css}", ${message}`,
+    );
+  }
+  await localPackage(join(project, 'plugins/fine'), pair(", css: './pulse.css'"), {
+    name: 'fine',
+  });
+  await writeFiles(join(project, 'plugins/fine'), { 'pulse.css': '.pair-pulse { color: red; }' });
+  await expect(loadPlugins(project, ['./plugins/fine'])).resolves.toBeDefined();
+});
+
+test('!important is found in every spelling CSS accepts, even inside a string', () => {
+  for (const css of [
+    'a { color: red !important; }',
+    'a { color: red ! important; }',
+    'a { color: red !IMPORTANT; }',
+    'a { color: red !/* gap */important; }',
+    'a::after { content: "!important"; }',
+  ])
+    expect(stylesheetViolation(css)).toBe('!important');
+  expect(stylesheetViolation('@IMPORT "x.css";')).toBe('@import');
+  expect(stylesheetViolation('/* !important @import */ a { color: red; }')).toBeNull();
+});
+
+test('path entries are rewritten when a scene is saved, and each package is written once', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await writeFile(
+    join(project, 'live.yaml'),
+    'theme: ./theme.css\nplugins: [./plugins/pair]\nvisualizer: { name: pair-pulse }\neffects: [{ name: pair-tint }]\n',
+  );
+  const { project: live } = await loadLiveProject(project);
+  const saved = await saveScene(project, live, { theme: live.theme, art: 'project' }, 'journal');
+  const config = parse(await readFile(join(project, saved.directory, 'live.yaml'), 'utf8'));
+  expect(config.plugins).toEqual(['../plugins/pair']);
+  expect(existsSync(join(project, saved.directory, 'package.json'))).toBe(false);
+  const reloaded = await loadLiveProject(join(project, saved.directory));
+  expect(reloaded.project.plugins?.map((plugin) => plugin.name)).toEqual([
+    'pair-pulse',
+    'pair-tint',
+  ]);
+});
+
+test('a scene copied into a saved scene keeps naming its package directory', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml':
+      'theme: ./theme.css\nplugins: [../../plugins/pair]\neffects: [{ name: pair-tint }]\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [./plugins/pair]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  const options = { probeDuration: async () => 10 };
+  const { project: recorded } = await loadProject(project, options);
+  expect(projectPlugins(recorded).map((plugin) => plugin.name)).toEqual([
+    'pair-tint',
+    'pair-pulse',
+  ]);
+  const saved = await saveScene(project, recorded, { theme: recorded.theme, art: 'project' });
+  const scene = parse(await readFile(join(project, saved.directory, 'scenes/0/live.yaml'), 'utf8'));
+  expect(scene.plugins).toEqual(['../../../plugins/pair']);
+  const root = parse(await readFile(join(project, saved.directory, 'setcast.yaml'), 'utf8'));
+  expect(root.plugins).toEqual(['../plugins/pair']);
+  await expect(loadProject(join(project, saved.directory), options)).resolves.toBeDefined();
+});
+
+test('an effect selection adds only the effects of a root package to recorded scenes', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml': 'theme: ./theme.css\n',
+    'scenes/b/theme.css': '.setcast { color: red; }',
+    'scenes/b/live.yaml': 'theme: ./theme.css\nplugins: [pair]\n',
+    'node_modules/.keep': '',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [./plugins/pair]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  const options = { probeDuration: async () => 10, effects: ['pair-tint'] };
+  const { project: selected } = await loadProject(project, options);
+  expect(selected.scenes![0]!.scene.plugins).toEqual([
+    expect.objectContaining({ kind: 'effect', name: 'pair-tint', entry: '../../plugins/pair' }),
+  ]);
+  const saved = await saveScene(project, selected, {
+    theme: selected.theme,
+    art: 'project',
+    effects: ['pair-tint'],
+  });
+  const scene = parse(await readFile(join(project, saved.directory, 'scenes/0/live.yaml'), 'utf8'));
+  expect(scene.plugins).toEqual(['../../../plugins/pair']);
+});
+
+test('one package reached through two spellings counts once', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'plugins/pair'));
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml': 'theme: ./theme.css\nplugins: [../../plugins/pair]\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [./plugins/../plugins/pair]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  const options = { probeDuration: async () => 10, effects: ['pair-tint'] };
+  const { project: loaded } = await loadProject(project, options);
+  expect(loaded.scenes![0]!.scene.plugins?.map((plugin) => plugin.name)).toEqual([
+    'pair-pulse',
+    'pair-tint',
+  ]);
+  expect(projectPlugins(loaded)).toHaveLength(2);
+});
+
+test('rebasing an entry keeps naming the same directory; package names never change', () => {
+  expect(rebasePluginEntry('./plugins/pair', '.', 'saved-scene-a')).toBe('../plugins/pair');
+  expect(rebasePluginEntry('../../plugins/pair', 'scenes/a', 'saved/scenes/0')).toBe(
+    '../../../plugins/pair',
+  );
+  expect(rebasePluginEntry('../../plugins/pair', 'scenes/0', '.')).toBe('./plugins/pair');
+  expect(rebasePluginEntry('pair', 'scenes/0', '.')).toBe('pair');
+});

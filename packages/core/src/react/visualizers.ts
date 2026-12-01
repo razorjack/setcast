@@ -26,6 +26,8 @@ export { visualizers };
 export interface Visualizer<C = unknown> extends VisualizerSpec {
   schema: z.ZodType<C>;
   component: ComponentType<{ config: C }>;
+  /** A package visualizer's stylesheet, already inside `@layer fallback`; applied while a scene draws it. */
+  css?: string;
 }
 
 export function defineVisualizer<C>(visualizer: Visualizer<C>): Visualizer<C> {

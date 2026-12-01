@@ -18,19 +18,18 @@ const zod = JSON.stringify(
 );
 const project = (plugins: string) =>
   `theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\n${plugins}scenes: [{ at: 1, preset: saved-scene-a }]\n`;
-const listed = 'plugins: [setcast-fx-leak]\n';
+const listed = 'plugins: [./plugins/leak]\n';
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'setcast-effect-variant-'));
   roots.push(root);
-  const packageDir = join(root, 'node_modules/setcast-fx-leak');
+  const packageDir = join(root, 'plugins/leak');
   await mkdir(packageDir, { recursive: true });
   await mkdir(join(root, 'saved-scene-a'));
   await writeFile(
     join(packageDir, 'package.json'),
     JSON.stringify({
-      name: 'setcast-fx-leak',
-      version: '1.0.0',
+      name: 'leak',
       type: 'module',
       exports: { './setcast': './schema.mjs', './setcast/browser': './browser.mjs' },
     }),
@@ -39,11 +38,13 @@ async function fixture() {
     join(packageDir, 'schema.mjs'),
     `import { effectSchema } from ${core};
     import { z } from ${zod};
-    export default { apiVersion: 1, assets: ['image'], effect: { name: 'leak',
-      schema: effectSchema('leak', 0.5, { image: z.string().default('flare.svg') }),
-      routes: [{ source: 'highs', target: 'fx-leak-swell' }] } };`,
+    export default { apiVersion: 1,
+      visualizers: [{ name: 'leak-meter', schema: z.strictObject({ name: z.literal('leak-meter') }) }],
+      effects: [{ name: 'leak', assets: ['image'],
+        schema: effectSchema('leak', 0.5, { image: z.string().default('flare.svg') }),
+        routes: [{ source: 'highs', target: 'fx-leak-swell' }] }] };`,
   );
-  await writeFile(join(packageDir, 'browser.mjs'), 'export default { filter: () => null };');
+  await writeFile(join(packageDir, 'browser.mjs'), 'export default {};');
   await writeFile(join(root, 'theme.css'), '.setcast { color: white; }');
   await writeFile(join(root, 'master.wav'), '');
   await writeFile(join(root, 'saved-scene-a/theme.css'), '.setcast { color: red; }');
@@ -59,13 +60,20 @@ async function fixture() {
 const load = async (root: string, effects?: string[]) =>
   (await loadProject(root, { probeDuration: async () => 10, effects })).project;
 
-test('a package effect selection matches its revision although recorded scenes gain the package', async () => {
+test('a package effect selection matches its revision although recorded scenes gain its effects', async () => {
   const root = await fixture();
   await writeFile(join(root, 'setcast.yaml'), project(listed));
   const published = await load(root);
   const variant = await load(root, ['leak']);
-  expect(variant.scenes![0]!.scene.effects[0]!.image).toBe('saved-scene-a/flare.svg');
+  const scene = variant.scenes![0]!.scene;
+  expect(scene.effects[0]!.image).toBe('saved-scene-a/flare.svg');
+  expect(scene.plugins).toEqual([
+    expect.objectContaining({ kind: 'effect', name: 'leak', entry: '../plugins/leak' }),
+  ]);
   expect(requireRevision(variant, published)).toBe(variant);
+  expect(
+    requireRevision(await load(root, []), published).scenes![0]!.scene.plugins,
+  ).toBeUndefined();
 });
 
 test('an unpublished route that equals an effect default is a change', async () => {

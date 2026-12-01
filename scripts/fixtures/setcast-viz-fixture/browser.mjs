@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { Img, useFrame } from '@setcast/core/react';
 
-export default function Marker({ config }) {
+function Marker({ config }) {
   const { frame } = useFrame();
   return createElement(
     'div',
@@ -39,3 +39,5 @@ export default function Marker({ config }) {
     ),
   );
 }
+
+export default { visualizers: { 'fixture-marker': Marker } };

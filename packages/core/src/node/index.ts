@@ -49,4 +49,9 @@ export {
   pluginRegistration,
   assertPluginSet,
   sceneEffectCatalog,
+  rebasePluginEntry,
+  pluginEntries,
+  type PluginCatalogs,
+  type PluginLoadOptions,
 } from './plugins.ts';
+export { HOST_PEER } from './host-peers.ts';

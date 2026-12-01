@@ -1,4 +1,4 @@
-import { pluginCompositionEntry } from './plugin-entry.ts';
+import { pluginCompositionEntry, type PluginEntry } from './plugin-entry.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -83,15 +83,20 @@ class RenderSession {
   ): Promise<Resources> {
     await checkLocalServer();
     await browserAvailable(report);
-    let entryPoint = ENTRY;
+    let entry: PluginEntry = {
+      entryPoint: ENTRY,
+      webpackOverride: (config) => config,
+      configFile: null,
+    };
     const plugins = projectPlugins(project);
     if (plugins.length) {
       const directory = await mkdtemp(join(tmpdir(), 'setcast-plugins-'));
       this.bundles.add(directory);
-      entryPoint = await pluginCompositionEntry(options.projectDir, plugins, directory);
+      entry = await pluginCompositionEntry(options.projectDir, plugins, directory);
     }
     const serveUrl = await bundle({
-      entryPoint,
+      entryPoint: entry.entryPoint,
+      webpackOverride: entry.webpackOverride,
       rootDir: PACKAGE_ROOT,
       publicDir: options.projectDir,
       symlinkPublicDir: true,

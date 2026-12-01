@@ -128,12 +128,12 @@ function effectPluginRoutes(
     const issue = zodIssues(parsed.error)[0]!;
     const received = describe(valueAt(written, parsed.error.issues[0]!.path));
     throw new SetcastError(
-      `Plugin "${packageName}" has an invalid route at effect.routes${issue.path} (got ${received}): ${issue.message}`,
+      `Plugin "${packageName}" has an invalid route at ${name}.routes${issue.path} (got ${received}): ${issue.message}`,
       'Effect routes use the same keys as modulation: in setcast.yaml (source, target, range, curve, smooth, window, when).',
     );
   }
   for (const [index, route] of parsed.data.entries()) {
-    const at = `effect.routes[${index}]`;
+    const at = `${name}.routes[${index}]`;
     const strength = strengthTarget(name);
     const reaction = route.target.startsWith(`${strength}-`)
       ? route.target.slice(strength.length + 1)

@@ -1,7 +1,8 @@
-import { pluginRegistration } from '@setcast/core/node';
+import { HOST_PEER, pluginRegistration } from '@setcast/core/node';
 import type { ResolvedPlugin } from '@setcast/core';
+import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
+import { build, type Plugin } from 'vite';
 
 export async function bundlePlayer(
   entry = 'index.tsx',
@@ -9,18 +10,20 @@ export async function bundlePlayer(
   plugins: ResolvedPlugin[] = [],
 ): Promise<Map<string, Buffer>> {
   const original = fileURLToPath(new URL(`../entry/${entry}`, import.meta.url));
-  const source = plugins.length
-    ? `${await pluginRegistration(projectDir, plugins)}\nvoid import(${JSON.stringify(original)});`
+  const registration = plugins.length ? await pluginRegistration(projectDir, plugins) : null;
+  const source = registration
+    ? `${registration.source}\nvoid import(${JSON.stringify(original)});`
     : null;
   const id = fileURLToPath(new URL('../entry/plugins.generated.ts', import.meta.url));
   const built = await build({
-    plugins: source
+    plugins: registration
       ? [
           {
             name: 'setcast-plugins',
             resolveId: (name) => (name === id ? id : null),
             load: (name) => (name === id ? source : null),
           },
+          hostPeers(registration.packageRoots),
         ]
       : [],
     configFile: false,
@@ -47,4 +50,28 @@ export async function bundlePlayer(
     }
   }
   return files;
+}
+
+/**
+ * Resolves Setcast's peers, when a file inside a plugin package imports them, as the host's own
+ * modules resolve them, so a package needs no `node_modules` and shares the host's copies.
+ */
+function hostPeers(packageRoots: readonly string[]): Plugin {
+  const anchors = [
+    fileURLToPath(import.meta.url),
+    fileURLToPath(import.meta.resolve('@setcast/core')),
+  ];
+  const inPackage = (file: string) => packageRoots.some((root) => file.startsWith(root + sep));
+  return {
+    name: 'setcast-host-peers',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!HOST_PEER.test(source) || !importer || !inPackage(importer)) return null;
+      for (const anchor of anchors) {
+        const resolved = await this.resolve(source, anchor, { ...options, skipSelf: true });
+        if (resolved) return resolved;
+      }
+      return null;
+    },
+  };
 }

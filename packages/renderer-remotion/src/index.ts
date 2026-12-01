@@ -1,4 +1,4 @@
-import { pluginCompositionEntry } from './plugin-entry.ts';
+import { pluginCompositionEntry, type PluginEntry } from './plugin-entry.ts';
 import { projectPlugins, assertPluginSet } from '@setcast/core/node';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
@@ -252,8 +252,10 @@ export async function preview(project: ResolvedProject, options: PreviewOptions)
   }
 }
 
-function studioArgs(propsFile: string, options: PreviewOptions, entry = ENTRY): string[] {
-  const args = ['studio', entry, '--props', propsFile, '--public-dir', options.projectDir];
+function studioArgs(propsFile: string, options: PreviewOptions, entry?: PluginEntry): string[] {
+  const args = ['studio', entry?.entryPoint ?? ENTRY, '--props', propsFile];
+  args.push('--public-dir', options.projectDir);
+  if (entry?.configFile) args.push('--config', entry.configFile);
   args.push(...studioEncodingArgs(options));
   if (options.port) args.push('--port', String(options.port));
   const { gl } = graphicsOptions(options.gl);

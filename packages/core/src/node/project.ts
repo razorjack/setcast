@@ -168,17 +168,19 @@ export interface SceneDrawing {
 }
 
 /**
- * The root's effect packages among the names a viewer switched on. Recorded scenes load them beside
- * their own plugins, so a selection that applies to every scene can name a package effect.
+ * The entries of the root's packages that provide an effect a viewer switched on. Recorded scenes
+ * load their effects beside their own plugins, so a selection that applies to every scene can name
+ * a package effect.
  */
 function selectedEffectPackages(
   plugins: readonly ResolvedPlugin[],
   selected: readonly string[] | undefined,
 ): string[] {
   if (!selected) return [];
-  return plugins
-    .filter((plugin) => plugin.kind === 'effect' && selected.includes(plugin.name))
-    .map((plugin) => plugin.package);
+  const chosen = plugins.filter(
+    (plugin) => plugin.kind === 'effect' && selected.includes(plugin.name),
+  );
+  return [...new Set(chosen.map((plugin) => plugin.entry))];
 }
 
 /**

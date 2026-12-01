@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,6 +103,62 @@ test(
       const live = run(root, '--live', '--renderer', 'browser', '--json');
       expect(live.status).toBe(2);
       expect(live.stdout).toBe('');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  SPAWNING_TEST_TIMEOUT,
+);
+
+/** A definition that builds schemas with `zod` through `import` and through `require`. */
+const peerDefinition = (name: string) => `import { z } from 'zod';
+import { createRequire } from 'node:module';
+import { effectSchema } from '@setcast/core';
+const required = createRequire(import.meta.url)('zod');
+export default { apiVersion: 1, effects: [{ name: '${name}', schema: effectSchema('${name}', 1, {
+  level: z.number().optional(), label: required.z.string().optional() }) }] };
+`;
+
+async function peerPackage(directory: string, name: string, version?: string) {
+  const fakeZod = join(directory, 'node_modules/zod');
+  await mkdir(fakeZod, { recursive: true });
+  await writeFile(
+    join(fakeZod, 'package.json'),
+    JSON.stringify({
+      name: 'zod',
+      version: '0.0.1',
+      exports: { import: './z.mjs', require: './z.cjs' },
+    }),
+  );
+  await writeFile(join(fakeZod, 'z.mjs'), "export const z = 'not the host zod';");
+  await writeFile(join(fakeZod, 'z.cjs'), "exports.z = 'not the host zod';");
+  await writeFile(
+    join(directory, 'package.json'),
+    JSON.stringify({
+      name,
+      version,
+      type: 'module',
+      exports: { './setcast': './schema.js', './setcast/browser': './browser.js' },
+    }),
+  );
+  await writeFile(join(directory, 'schema.js'), peerDefinition(name));
+  await writeFile(join(directory, 'browser.js'), 'export default {};');
+}
+
+test(
+  'packages resolve Setcast, React and Zod to the host copies, without node_modules of their own',
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'setcast-validate-peers-'));
+    try {
+      await peerPackage(join(root, 'plugins/local-peers'), 'local-peers');
+      await peerPackage(join(root, 'node_modules/installed-peers'), 'installed-peers', '1.0.0');
+      await writeFile(
+        join(root, 'live.yaml'),
+        'plugins: [./plugins/local-peers, installed-peers]\neffects: [{ name: local-peers, level: 1 }, { name: installed-peers, label: x }]\n',
+      );
+      const result = run(root, '--live', '--json');
+      expect(result.stderr).toBe('');
+      expect(JSON.parse(result.stdout)).toMatchObject({ valid: true });
     } finally {
       await rm(root, { recursive: true, force: true });
     }

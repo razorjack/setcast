@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { themes } from '../../themes/src/index.ts';
 import { createFixture, fixtureProject } from '../../../scripts/export-acceptance/fixture.ts';
@@ -217,17 +216,11 @@ async function withEffects(
 }
 
 /**
- * Copies a plugin package directory into the fixture's node_modules, beside links to the
- * workspace's core and its React and Zod, and loads it like a project's `plugins:` entry.
+ * Copies a plugin package directory into the fixture and loads it as a local package, like a
+ * project's `./plugins/<name>` entry; its peers resolve to the workspace's copies.
  */
 async function installPlugin(directory: string) {
-  const { name } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
-  const modules = join(root, 'node_modules');
-  await cp(directory, join(modules, name), { recursive: true });
-  const core = dirname(fileURLToPath(import.meta.resolve('@setcast/core/package.json')));
-  await mkdir(join(modules, '@setcast'));
-  await symlink(core, join(modules, '@setcast/core'), 'dir');
-  for (const dependency of ['react', 'react-dom', 'zod'])
-    await symlink(join(core, 'node_modules', dependency), join(modules, dependency), 'dir');
-  return loadPlugins(root, [name]);
+  const entry = `./plugins/${basename(directory)}`;
+  await cp(directory, join(root, entry), { recursive: true });
+  return loadPlugins(root, [entry]);
 }

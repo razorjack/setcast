@@ -43,4 +43,4 @@ function washFilter() {
   ];
 }
 
-export default { Over: Wash, filter: washFilter };
+export default { effects: { 'fixture-wash': { Over: Wash, filter: washFilter } } };

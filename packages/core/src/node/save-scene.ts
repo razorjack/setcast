@@ -1,5 +1,5 @@
-import { projectPlugins } from './plugins.ts';
-import { pluginAssets } from '../plugins.ts';
+import { pluginEntries, projectPlugins, rebasePluginEntry } from './plugins.ts';
+import { isPackagePath, pluginAssets, type ResolvedPlugin } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory } from './copy-scenes.ts';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -27,27 +27,31 @@ export async function saveScene(
   const config = await sourceConfig(root, configName);
   const output = await mkdtemp(join(root, kind === 'journal' ? 'journal-scene-' : 'saved-scene-'));
   try {
-    const selected = selectedConfig(config, project, selection);
+    const selected = selectedConfig(config, project, selection, basename(output));
     await copyMedia(root, output, selected);
     await copyPluginMedia(root, output, selected, project);
     await copyScenes(root, output, { config: selected, selection, project });
     await writeFile(join(output, `${project.theme}.css`), project.css);
     await writeFile(join(output, configName), stringify(selected));
-    const plugins = projectPlugins(project);
-    if (plugins.length) {
-      const dependencies = Object.fromEntries(
-        plugins.map((plugin) => [plugin.package, plugin.version]),
-      );
-      await writeFile(
-        join(output, 'package.json'),
-        JSON.stringify({ private: true, dependencies }, null, 2) + '\n',
-      );
-    }
+    await writeManifest(output, projectPlugins(project));
     return { directory: basename(output), config: configName };
   } catch (error) {
     await rm(output, { recursive: true, force: true });
     throw error;
   }
+}
+
+/** Installed packages with their exact versions; local packages are referenced by path instead. */
+async function writeManifest(output: string, plugins: readonly ResolvedPlugin[]) {
+  const installed = plugins.filter((plugin) => !isPackagePath(plugin.entry));
+  if (!installed.length) return;
+  const dependencies = Object.fromEntries(
+    installed.map((plugin) => [plugin.package, plugin.version]),
+  );
+  await writeFile(
+    join(output, 'package.json'),
+    JSON.stringify({ private: true, dependencies }, null, 2) + '\n',
+  );
 }
 
 async function sourceConfig(root: string, name: string): Promise<YamlConfig> {
@@ -67,6 +71,7 @@ function selectedConfig(
   config: YamlConfig,
   project: SceneProject,
   selected: SceneSelection,
+  directory: string,
 ): YamlConfig {
   const kept = Object.fromEntries(
     Object.entries(config).filter(
@@ -75,7 +80,7 @@ function selectedConfig(
   );
   return {
     ...kept,
-    ...appearanceConfig(selectedAppearance(project, selected)),
+    ...appearanceConfig(selectedAppearance(project, selected), directory),
     performance: selected.performance ?? project.performance,
     output: {
       ...(config.output as object),
@@ -88,8 +93,12 @@ function selectedConfig(
   };
 }
 
-/** A scene appearance as `setcast.yaml` / `live.yaml` keys, with its CSS saved as `<theme>.css`. */
-export function appearanceConfig(appearance: SceneAppearance): YamlConfig {
+/**
+ * A scene appearance as `setcast.yaml` / `live.yaml` keys, with its CSS saved as `<theme>.css`.
+ * `directory` is where the YAML is written, relative to the directory the appearance's package
+ * paths are relative to, so path entries keep naming the same package directories.
+ */
+export function appearanceConfig(appearance: SceneAppearance, directory = '.'): YamlConfig {
   return {
     theme: `./${appearance.theme}.css`,
     title: appearance.title,
@@ -100,7 +109,7 @@ export function appearanceConfig(appearance: SceneAppearance): YamlConfig {
     beatOffset: appearance.beatOffset,
     visualizer: structuredClone(appearance.visualizers),
     effects: structuredClone(appearance.effects),
-    plugins: appearance.plugins?.map((plugin) => plugin.package),
+    plugins: appearance.plugins ? pluginEntries(appearance.plugins, directory) : undefined,
     modulation: appearance.modulation,
   };
 }
@@ -193,32 +202,41 @@ async function copyScenes(
     const source = await sceneDirectory(root, entry.preset);
     const preset = `scenes/${index}`;
     await copySceneDirectory(source, join(output, preset));
-    await rewriteScene(root, join(output, preset), selection, {
+    await rewriteScene(root, selection, {
       resolved: project.scenes?.[index]?.scene,
-      preset: entry.preset,
+      from: entry.preset,
+      to: posix.join(basename(output), preset),
     });
     scenes.push({ ...entry, preset });
   }
   config.scenes = scenes;
 }
 
-/** A copied scene with the art and the effects chosen in the player, which apply to every scene. */
+/**
+ * A copied scene whose package paths name the same directories from its new place, with the art
+ * and the effects chosen in the player, which apply to every scene. `from` and `to` are the
+ * scene's old and new directories relative to `root`.
+ */
 async function rewriteScene(
   root: string,
-  directory: string,
   selection: SceneSelection,
-  { resolved, preset }: { resolved: SceneProject | undefined; preset: string },
+  { resolved, from, to }: { resolved: SceneProject | undefined; from: string; to: string },
 ) {
-  if (selection.art === 'project' && !selection.effects) return;
+  const directory = join(root, to);
   const scene = await sourceConfig(directory, 'live.yaml');
+  const written = Array.isArray(scene.plugins) ? (scene.plugins as string[]) : [];
+  const unchanged = selection.art === 'project' && !selection.effects;
+  if (unchanged && !written.some(isPackagePath)) return;
+  const own = written.map((entry) => rebasePluginEntry(entry, from, to));
+  if (own.length) scene.plugins = own;
   if (selection.art !== 'project') {
     const art = { background: selection.art === 'file' ? selection.artwork : undefined };
     await copyMedia(root, directory, art);
     scene.background = art.background;
   }
   if (selection.effects) {
-    scene.effects = resolved ? sceneEffects(resolved, preset) : [];
-    const packages = sceneEffectPackages(scene.plugins, resolved);
+    scene.effects = resolved ? sceneEffects(resolved, from) : [];
+    const packages = [...own, ...selectedPackages(written, resolved, to)];
     if (packages.length) scene.plugins = packages;
   }
   await writeFile(join(directory, 'live.yaml'), stringify(scene));
@@ -234,11 +252,23 @@ function sceneEffects(scene: SceneProject, preset: string) {
   return effects;
 }
 
-/** The scene's own packages, plus the root's effect packages its selected effects came from. */
-function sceneEffectPackages(written: unknown, resolved: SceneProject | undefined): string[] {
-  const own = Array.isArray(written) ? (written as string[]) : [];
-  const loaded = (resolved?.plugins ?? []).map((plugin) => plugin.package);
-  return [...new Set([...own, ...loaded])];
+/**
+ * The root's effect packages that the scene loaded for the selected effects and does not list
+ * itself, named from the scene's new directory `to`.
+ */
+function selectedPackages(
+  written: readonly string[],
+  resolved: SceneProject | undefined,
+  to: string,
+): string[] {
+  const plugins = resolved?.plugins ?? [];
+  const own = new Set(
+    plugins.filter((plugin) => written.includes(plugin.entry)).map((plugin) => plugin.package),
+  );
+  return pluginEntries(
+    plugins.filter((plugin) => !own.has(plugin.package)),
+    to,
+  );
 }
 
 async function copyPluginMedia(

@@ -34,8 +34,9 @@ export interface LiveLoadOptions extends Pick<
   'themes' | 'theme' | 'effects' | 'dependencies'
 > {
   /**
-   * Effect packages to load beside live.yaml's `plugins:`, so `effects` can name them: a recorded
-   * project's packages when a viewer switches one of its effects on for every scene.
+   * Entries, relative to `dir`, of packages whose effects alone load beside live.yaml's `plugins:`,
+   * so `effects` can name them: a recorded project's packages when a viewer switches one of their
+   * effects on for every scene.
    */
   effectPackages?: readonly string[];
 }
@@ -48,8 +49,9 @@ export async function loadLiveProject(
   const root = resolve(dir);
   await requireDirectory(root);
   const config = await readLiveConfig(root);
-  const packages = [...new Set([...(config.plugins ?? []), ...(options.effectPackages ?? [])])];
-  const { plugins, ...catalogs } = await loadPlugins(root, packages, options.dependencies);
+  const { plugins, ...catalogs } = await loadPlugins(root, config.plugins, options.dependencies, {
+    effectPackages: options.effectPackages,
+  });
   for (const [index, scene] of (config.sequence?.scenes ?? []).entries())
     await requireFile(
       root,

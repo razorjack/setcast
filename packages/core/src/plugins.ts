@@ -4,22 +4,36 @@ import type { EffectConfig } from './effects.ts';
 import type { ModRouteInput } from './modulation.ts';
 
 const packageName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
-const packageError =
-  'plugins entries must be installed npm package names, such as setcast-viz-example. Remove paths, URLs and version suffixes.';
-export const PluginsSchema = z
-  .array(z.string({ error: packageError }).regex(packageName, { error: packageError }), {
-    error: 'plugins must be a list of installed npm package names.',
-  })
-  .refine((names) => new Set(names).size === names.length, {
-    error: 'plugins contains a repeated package. List each package once.',
+const packagePath = /^\.\.?\/[^\\]*$/;
+
+/** Whether a `plugins:` entry is a path to a local package directory rather than a package name. */
+export const isPackagePath = (entry: string): boolean =>
+  entry.startsWith('./') || entry.startsWith('../');
+
+const entryError = (input: unknown) =>
+  `plugins entry ${JSON.stringify(input) ?? String(input)} is neither an installed package name nor a local package path. Write a package name such as setcast-fx-leak, or a path to a local package directory that starts with ./ or ../ and uses forward slashes, such as ./plugins/leak. Absolute paths, ~, backslashes, URLs and name@version are not accepted.`;
+
+const PluginEntrySchema = z
+  .string({ error: (issue) => entryError(issue.input) })
+  .refine((entry) => packageName.test(entry) || packagePath.test(entry), {
+    error: (issue) => entryError(issue.input),
   });
 
-/** The default export of a visualizer package's isomorphic /setcast entry. */
-export interface VisualizerPlugin {
-  apiVersion: 1;
-  visualizer: VisualizerSpec;
+export const PluginsSchema = z
+  .array(PluginEntrySchema, {
+    error:
+      'plugins must be a list of installed package names or ./ and ../ paths to local package directories.',
+  })
+  .refine((entries) => new Set(entries).size === entries.length, {
+    error: 'plugins contains a repeated entry. List each package once.',
+  });
+
+/** A visualizer as its package defines it. */
+export interface VisualizerDefinition extends VisualizerSpec {
   /** Top-level config fields containing optional project-relative media paths. */
   assets?: string[];
+  /** A stylesheet relative to the package root, applied while a scene draws the visualizer. */
+  css?: string;
 }
 
 /** An effect as its package defines it; `effectPluginSpec` checks it and fills the defaults. */
@@ -33,24 +47,27 @@ export interface EffectDefinition {
   layers?: boolean;
   /** Reads `project.travel`, which recorded commands then read from the whole set first. */
   travel?: boolean;
-}
-
-/** The default export of an effect package's isomorphic /setcast entry. */
-export interface EffectPlugin {
-  apiVersion: 1;
-  effect: EffectDefinition;
   /** Top-level config fields containing optional project-relative media paths. */
   assets?: string[];
+  /** A stylesheet relative to the package root, applied while a scene draws the effect. */
+  css?: string;
 }
 
-export type SetcastPlugin = VisualizerPlugin | EffectPlugin;
+/** The default export of a plugin package's isomorphic `./setcast` entry. */
+export interface PackageDefinition {
+  apiVersion: 1;
+  visualizers?: VisualizerDefinition[];
+  effects?: EffectDefinition[];
+}
 
 interface ResolvedPackage {
   package: string;
   version: string;
   digest: string;
-  /** Directory from which to resolve the installed package, relative to the project. */
+  /** Directory of the configuration file that listed the package, relative to the project. */
   resolveFrom: string;
+  /** The `plugins:` entry as listed: a package name, or a path relative to `resolveFrom`. */
+  entry: string;
   name: string;
   assets: string[];
 }
@@ -67,6 +84,7 @@ export interface ResolvedEffectPlugin extends ResolvedPackage {
   travel: boolean;
 }
 
+/** One visualizer or effect of a package that a scene loaded; the browser bundle imports it. */
 export type ResolvedPlugin = ResolvedVisualizerPlugin | ResolvedEffectPlugin;
 
 type PluginKind = ResolvedPlugin['kind'];

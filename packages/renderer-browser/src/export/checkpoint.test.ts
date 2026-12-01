@@ -89,6 +89,7 @@ test('manifest validation and dependency collection reject untracked input', () 
     version: '1',
     digest: 'hash',
     resolveFrom: '.',
+    entry: 'setcast-viz-fixture',
     name: 'fixture',
     assets: ['image'],
     wholeSet: false,

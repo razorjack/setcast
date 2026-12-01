@@ -26,10 +26,7 @@ function Leak({ strength }) {
 
 function glowStyle(center, size, ink, opacity) {
   return {
-    position: 'absolute',
-    inset: 0,
     background: `radial-gradient(ellipse ${size} at ${center.x}px ${center.y}px, ${ink}, transparent 70%)`,
-    mixBlendMode: 'var(--fx-leak-blend, screen)',
     opacity: Math.min(1, opacity),
   };
 }
@@ -46,4 +43,4 @@ function leakFilter({ config, strength }) {
   return h('feColorMatrix', { type: 'matrix', values: values.flat().join(' ') });
 }
 
-export default { Over: Leak, filter: leakFilter };
+export default { effects: { leak: { Over: Leak, filter: leakFilter } } };

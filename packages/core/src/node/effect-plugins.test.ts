@@ -21,10 +21,10 @@ const core = JSON.stringify(import.meta.resolve('../index.ts'));
 const leak = `
   import { effectSchema, numberSetting, EffectScopeSchema } from ${core};
   import { z } from ${zod};
-  export default { apiVersion: 1, assets: ['image'], effect: { name: 'leak', layers: true, travel: true,
+  export default { apiVersion: 1, effects: [{ name: 'leak', layers: true, travel: true, assets: ['image'],
     schema: effectSchema('leak', 0.5, { warmth: numberSetting('warmth', 0, 1).default(0.6),
       scope: EffectScopeSchema, image: z.string().optional() }),
-    routes: [{ source: 'highs', target: 'fx-leak-swell', smooth: 0.4 }] } };
+    routes: [{ source: 'highs', target: 'fx-leak-swell', smooth: 0.4 }] }] };
 `;
 
 async function project() {
@@ -47,12 +47,12 @@ async function install(root: string, name: string, schema: string) {
     }),
   );
   await writeFile(join(packageDir, 'schema.mjs'), schema);
-  await writeFile(join(packageDir, 'browser.mjs'), 'export default { filter: () => null };');
+  await writeFile(join(packageDir, 'browser.mjs'), 'export default {};');
 }
 
 const effectSource = (name: string, extra = '') => `
   import { effectSchema } from ${core};
-  export default { apiVersion: 1, effect: { name: '${name}', schema: effectSchema('${name}', 1, {}) ${extra} } };
+  export default { apiVersion: 1, effects: [{ name: '${name}', schema: effectSchema('${name}', 1, {}) ${extra} }] };
 `;
 
 test('an effect package joins one project’s catalog with its routes and flags', async () => {
@@ -85,22 +85,32 @@ test('an effect package joins one project’s catalog with its routes and flags'
   });
 });
 
-test('a package exports exactly one visualizer or effect', async () => {
+test('a package may provide several effects, whose names follow the catalog rules', async () => {
   const root = await project();
   await install(
     root,
-    'setcast-both',
-    `import { z } from ${zod};
-    const schema = z.object({ name: z.literal('x') });
-    export default { apiVersion: 1, visualizer: { name: 'x', schema }, effect: { name: 'x', schema } };`,
+    'setcast-fx-pack',
+    `import { effectSchema } from ${core};
+    export default { apiVersion: 1, effects: [
+      { name: 'warm', schema: effectSchema('warm', 1, {}) },
+      { name: 'cool', schema: effectSchema('cool', 1, {}) }] };`,
   );
-  await install(root, 'setcast-neither', 'export default { apiVersion: 1 };');
-  await expect(loadPlugins(root, ['setcast-both'])).rejects.toMatchObject({
-    message: 'Plugin "setcast-both" exports both visualizer and effect from /setcast.',
-    hint: expect.stringContaining('exactly one visualizer or one effect'),
-  });
-  await expect(loadPlugins(root, ['setcast-neither'])).rejects.toThrow(
-    'Plugin "setcast-neither" exports neither visualizer nor effect',
+  await install(
+    root,
+    'setcast-fx-clash',
+    `import { effectSchema } from ${core};
+    export default { apiVersion: 1, effects: [
+      { name: 'warm', schema: effectSchema('warm', 1, {}) },
+      { name: 'warm-glow', schema: effectSchema('warm-glow', 1, {}) }] };`,
+  );
+  const { effects: catalog, plugins } = await loadPlugins(root, ['setcast-fx-pack']);
+  expect(catalog.has('warm') && catalog.has('cool')).toBe(true);
+  expect(plugins.map((plugin) => [plugin.package, plugin.name])).toEqual([
+    ['setcast-fx-pack', 'warm'],
+    ['setcast-fx-pack', 'cool'],
+  ]);
+  await expect(loadPlugins(root, ['setcast-fx-clash'])).rejects.toThrow(
+    'Plugin "setcast-fx-clash" provides effect "warm-glow", but "warm-glow" would own fx-warm-glow, a reaction target of "warm".',
   );
 });
 
@@ -132,7 +142,7 @@ test('a visualizer and an effect may share a name', async () => {
     root,
     'setcast-viz-leak',
     `import { z } from ${zod};
-    export default { apiVersion: 1, visualizer: { name: 'leak', schema: z.object({ name: z.literal('leak') }) } };`,
+    export default { apiVersion: 1, visualizers: [{ name: 'leak', schema: z.object({ name: z.literal('leak') }) }] };`,
   );
   await install(root, 'setcast-fx-leak', leak);
   const loaded = await loadPlugins(root, [
@@ -153,19 +163,20 @@ test('declared effect media must exist in the schema and in the project', async 
     root,
     'setcast-fx-unknown',
     `import { effectSchema } from ${core};
-    export default { apiVersion: 1, assets: ['image'],
-      effect: { name: 'unknown', schema: effectSchema('unknown', 1, {}) } };`,
+    export default { apiVersion: 1,
+      effects: [{ name: 'unknown', schema: effectSchema('unknown', 1, {}), assets: ['image'] }] };`,
   );
   await expect(loadPlugins(root, ['setcast-fx-unknown'])).rejects.toMatchObject({
-    message: 'Plugin "setcast-fx-unknown" declares unknown asset field "image".',
+    message:
+      'Plugin "setcast-fx-unknown" declares unknown asset field "image" for effect "unknown".',
     hint: expect.stringContaining('effect schema'),
   });
   await install(
     root,
     'setcast-fx-inherited',
     `import { effectSchema } from ${core};
-    export default { apiVersion: 1, assets: ['constructor'],
-      effect: { name: 'inherited', schema: effectSchema('inherited', 1, {}) } };`,
+    export default { apiVersion: 1,
+      effects: [{ name: 'inherited', schema: effectSchema('inherited', 1, {}), assets: ['constructor'] }] };`,
   );
   await expect(loadPlugins(root, ['setcast-fx-inherited'])).rejects.toThrow(
     'declares unknown asset field "constructor"',
@@ -248,6 +259,7 @@ test('the project and its scenes use one version of each package', () => {
     version,
     digest,
     resolveFrom: '.',
+    entry: 'setcast-fx-leak',
     name,
     assets: [],
     layers: false,

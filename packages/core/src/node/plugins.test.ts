@@ -33,15 +33,15 @@ async function fixture(definition?: string) {
     definition ??
       `
     import { z } from ${JSON.stringify(import.meta.resolve('zod'))};
-    export default { apiVersion: 1, visualizer: { name: 'external-meter', audio: false,
+    export default { apiVersion: 1, visualizers: [{ name: 'external-meter', audio: false, assets: ['image'],
       schema: z.strictObject({ name: z.literal('external-meter'),
         label: z.string({ error: 'label must be text. Use a quoted label.' }).default('external'),
-        image: z.string().optional() }) }, assets: ['image'] };
+        image: z.string().optional() }) }] };
   `,
   );
   await writeFile(
     join(packageDir, 'browser.mjs'),
-    'export default function Meter() { return null; }',
+    "export default { visualizers: { 'external-meter': () => null } };",
   );
   await writeFile(join(root, 'theme.css'), '.setcast { color: white; }');
   return { root, packageDir };
@@ -80,7 +80,7 @@ test('package errors identify installation, contract and restart requirements', 
     hint: expect.stringContaining('Install the package'),
   });
   await loadPlugins(root, ['setcast-viz-fixture']);
-  await writeFile(join(packageDir, 'browser.mjs'), 'export default () => 1;');
+  await writeFile(join(packageDir, 'browser.mjs'), 'export default {};');
   await expect(loadPlugins(root, ['setcast-viz-fixture'])).rejects.toMatchObject({
     hint: expect.stringContaining('Restart'),
   });
@@ -92,7 +92,7 @@ test('package errors identify installation, contract and restart requirements', 
 
 test('names cannot replace built-ins or be repeated in configuration', async () => {
   const { root } = await fixture(`import { z } from ${JSON.stringify(import.meta.resolve('zod'))};
-    export default { apiVersion: 1, visualizer: { name: 'spectrum', schema: z.object({ name: z.literal('spectrum') }) } };`);
+    export default { apiVersion: 1, visualizers: [{ name: 'spectrum', schema: z.object({ name: z.literal('spectrum') }) }] };`);
   await expect(loadPlugins(root, ['setcast-viz-fixture'])).rejects.toThrow(
     'provides visualizer "spectrum", which is already a visualizer',
   );
@@ -100,9 +100,9 @@ test('names cannot replace built-ins or be repeated in configuration', async () 
     false,
   );
   const invalidType = PluginsSchema.safeParse([42]);
-  expect(invalidType.error?.issues[0]?.message).toContain('installed npm package names');
-  for (const name of ['./plugin.js', 'https://example.com/plugin', 'package@1', '../outside'])
-    expect(PluginsSchema.safeParse([name]).success).toBe(false);
+  expect(invalidType.error?.issues[0]?.message).toContain(
+    'plugins entry 42 is neither an installed package name nor a local package path',
+  );
 });
 
 test('declared media is validated, copied in saved scenes and rebased', async () => {

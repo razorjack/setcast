@@ -86,20 +86,20 @@ test('routes are checked under the package name and stay on the effect’s own t
   expect(routes({ source: 'treble', target: 'fx-leak' })).toThrow(
     expect.objectContaining({
       message: expect.stringMatching(
-        /^Plugin "setcast-fx-leak" has an invalid route at effect\.routes\[1\]\.source \(got "treble"\): Unknown source "treble"/,
+        /^Plugin "setcast-fx-leak" has an invalid route at leak\.routes\[1\]\.source \(got "treble"\): Unknown source "treble"/,
       ),
     }),
   );
   expect(routes({ source: 'bass', target: 'glow' })).toThrow(
-    'routes effect.routes[1] to "glow", outside its own targets',
+    'routes leak.routes[1] to "glow", outside its own targets',
   );
   expect(routes({ source: 'bass', target: 'fx-leaky' })).toThrow('outside its own targets');
   expect(routes({ source: 'bass', target: 'fx-leak-' })).toThrow('outside its own targets');
   expect(routes({ source: 'bass', target: 'fx-leak', range: [0, 1n] })).toThrow(
-    'invalid route at effect.routes[1].range[1] (got 1n)',
+    'invalid route at leak.routes[1].range[1] (got 1n)',
   );
   expect(routes({ source: 'bass', target: 'Leak' })).toThrow(
-    'invalid route at effect.routes[1].target (got "Leak"): Target must be kebab-case',
+    'invalid route at leak.routes[1].target (got "Leak"): Target must be kebab-case',
   );
   expect(routes({ source: 'bass', target: 'fx-leak-glow', scope: 'play' })).toThrow(
     expect.objectContaining({

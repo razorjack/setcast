@@ -76,8 +76,13 @@ export {
   type Visualizer,
 } from './visualizers.ts';
 export {
-  defineEffect,
+  definePlugins,
   definePluginEffect,
+  definePluginVisualizer,
+  type PluginSelection,
+} from './plugins.ts';
+export {
+  defineEffect,
   effects,
   type Effect,
   type EffectDrawing,

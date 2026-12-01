@@ -107,9 +107,9 @@ test('live validation rejects a sequenced scene whose package the root does not 
   await write(
     'node_modules/setcast-fx-leak/schema.mjs',
     `import { effectSchema } from ${core};
-    export default { apiVersion: 1, effect: { name: 'leak', schema: effectSchema('leak', 1, {}) } };`,
+    export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}) }] };`,
   );
-  await write('node_modules/setcast-fx-leak/browser.mjs', 'export default { filter: () => null };');
+  await write('node_modules/setcast-fx-leak/browser.mjs', 'export default {};');
   await write('live.yaml', 'sequence: {scenes: [{preset: saved-scene-a}]}');
   await write('saved-scene-a/live.yaml', 'plugins: [setcast-fx-leak]\neffects: [{name: leak}]');
   const report = await validateProject(root, { kind: 'live', themes });

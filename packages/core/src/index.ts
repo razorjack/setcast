@@ -454,13 +454,13 @@ export {
 
 export {
   PluginsSchema,
+  isPackagePath,
   pluginAssets,
   type EffectDefinition,
-  type EffectPlugin,
+  type PackageDefinition,
   type PluginAsset,
   type ResolvedEffectPlugin,
   type ResolvedPlugin,
   type ResolvedVisualizerPlugin,
-  type SetcastPlugin,
-  type VisualizerPlugin,
+  type VisualizerDefinition,
 } from './plugins.ts';

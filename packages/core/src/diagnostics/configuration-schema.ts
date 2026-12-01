@@ -123,7 +123,7 @@ function descriptions(visualizer: z.ZodType, effect: z.ZodType) {
 const PROJECT_DESCRIPTIONS = {
   title: 'Session title shown by themes.',
   plugins:
-    'Explicit installed visualizer and effect packages. Loading executes their schema and browser code; Setcast does not install them.',
+    'Plugin packages: installed package names, or ./ and ../ paths to local package directories relative to this file. Loading executes their schema and browser code; Setcast does not install them.',
   audio: 'Recorded master audio file inside the project directory.',
   background: 'Image or looping video inside the project directory.',
   backgroundFit:

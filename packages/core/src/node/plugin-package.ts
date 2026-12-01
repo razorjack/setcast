@@ -1,0 +1,380 @@
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { z } from 'zod';
+import { SetcastError, zodIssues } from '../errors.ts';
+import { isPackagePath, type PackageDefinition } from '../plugins.ts';
+import { shareHostPeers } from './host-peers.ts';
+import { loadCss } from './css.ts';
+
+/** A plugin package as one `plugins:` entry located it, with its checked definition. */
+export interface PluginPackage {
+  name: string;
+  version: string;
+  digest: string;
+  /** The package directory, with links resolved. */
+  root: string;
+  /** The `plugins:` entry as listed. */
+  entry: string;
+  /** The resolved `./setcast` file. */
+  schema: string;
+  /** The resolved `./setcast/browser` file; packages without visualizers or effects have none. */
+  browser: string | null;
+  definition: PackageDefinition;
+}
+
+const loaded = new Map<string, { digest: string; definition: PackageDefinition }>();
+
+/** Reads the package that `entry` names from the directory `root` of the configuration file. */
+export async function readPluginPackage(
+  root: string,
+  entry: string,
+  dependencies?: Set<string>,
+): Promise<PluginPackage> {
+  const located = isPackagePath(entry)
+    ? await localPackage(root, entry)
+    : await installedPackage(root, entry);
+  const digest = await packageDigest(located.root, dependencies);
+  const cached = loaded.get(located.schema);
+  if (cached && cached.digest !== digest) throw pluginChanged(located.name);
+  shareHostPeers(located.root);
+  const definition = cached?.definition ?? (await importDefinition(located.schema, located.name));
+  loaded.set(located.schema, { digest, definition });
+  const plugins = [...(definition.visualizers ?? []), ...(definition.effects ?? [])];
+  for (const plugin of plugins) await pluginStylesheet(located, plugin);
+  const browser = plugins.length ? located.resolve(`${located.name}/setcast/browser`) : null;
+  return { ...located, entry, digest, definition, browser };
+}
+
+interface LocatedPackage {
+  name: string;
+  version: string;
+  root: string;
+  schema: string;
+  resolve: (specifier: string) => string;
+}
+
+async function installedPackage(root: string, name: string): Promise<LocatedPackage> {
+  const require = createRequire(join(resolve(root), 'package.json'));
+  const resolveExport = (specifier: string) =>
+    resolveOrExplain(
+      require,
+      specifier,
+      (cause) =>
+        new SetcastError(
+          `Cannot resolve plugin "${name}" from ${root}.`,
+          'Install the package in this project and expose its /setcast and /setcast/browser ESM entries.',
+          { cause },
+        ),
+    );
+  const schema = resolveExport(`${name}/setcast`);
+  const manifest = await installedManifest(schema, name);
+  return { name, version: manifest.version, root: manifest.root, schema, resolve: resolveExport };
+}
+
+async function installedManifest(entry: string, name: string) {
+  let root = dirname(await realpath(entry));
+  while (dirname(root) !== root) {
+    const manifest = await readManifest(root);
+    if (manifest?.name === name && typeof manifest.version === 'string')
+      return { root, version: manifest.version };
+    root = dirname(root);
+  }
+  throw new SetcastError(
+    `Plugin "${name}" has no matching package.json with a version.`,
+    'Use a packaged npm plugin whose package.json has a name and a version.',
+  );
+}
+
+const npmName = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
+
+async function localPackage(root: string, entry: string): Promise<LocatedPackage> {
+  const directory = await localDirectory(root, entry);
+  const manifest = await readManifest(directory);
+  if (!manifest)
+    throw new SetcastError(
+      `Plugin package ${entry} has no package.json.`,
+      'Add a package.json with "name", "type": "module" and "exports" for ./setcast and ./setcast/browser (see docs/plugins.md).',
+    );
+  const { name } = manifest;
+  if (typeof name !== 'string' || name.length > 214 || !npmName.test(name))
+    throw new SetcastError(
+      `Plugin package ${entry} has ${name === undefined ? 'no name' : `an invalid name ${JSON.stringify(name)}`} in its package.json.`,
+      'Give it an npm package name: lowercase letters, digits, hyphens, dots and underscores, optionally under a @scope/, such as "logo-pulse".',
+    );
+  const version = typeof manifest.version === 'string' ? manifest.version : '0.0.0';
+  const require = createRequire(join(directory, 'package.json'));
+  const resolveExport = (specifier: string) =>
+    resolveOrExplain(
+      require,
+      specifier,
+      (cause) =>
+        new SetcastError(
+          `Plugin package ${entry} ("${name}") does not export .${specifier.slice(name.length)}.`,
+          'Add "exports": { "./setcast": "./schema.js", "./setcast/browser": "./browser.js" } to its package.json, pointing each at an existing file.',
+          { cause },
+        ),
+    );
+  return {
+    name,
+    version,
+    root: directory,
+    schema: resolveExport(`${name}/setcast`),
+    resolve: resolveExport,
+  };
+}
+
+/** The directory a path entry names; it must be a directory that does not contain the project. */
+async function localDirectory(root: string, entry: string): Promise<string> {
+  const directory = resolve(root, entry);
+  const info = await stat(directory).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!info)
+    throw new SetcastError(
+      `Plugin package ${entry} does not exist (expected a directory at ${directory}).`,
+      'Paths in plugins: are relative to the directory of the file that lists them. Create the package directory or correct the path.',
+    );
+  if (!info.isDirectory())
+    throw new SetcastError(
+      `Plugin package ${entry} is not a directory (${directory}).`,
+      'List the package directory, the one that holds its package.json, not a file inside it.',
+    );
+  const real = await realpath(directory);
+  const project = await realpath(root);
+  if (project === real || project.startsWith(real + sep))
+    throw new SetcastError(
+      `Plugin package ${entry} is the project directory or contains it (${real}).`,
+      'Setcast hashes the whole package directory, so keep the package in its own directory, such as ./plugins/leak.',
+    );
+  return real;
+}
+
+async function readManifest(directory: string): Promise<Record<string, unknown> | null> {
+  try {
+    return JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    if (error instanceof SyntaxError)
+      throw new SetcastError(
+        `${join(directory, 'package.json')} is not valid JSON: ${error.message}`,
+        'Fix the package.json syntax.',
+        { cause: error },
+      );
+    throw error;
+  }
+}
+
+function resolveOrExplain(
+  require: NodeJS.Require,
+  specifier: string,
+  explain: (cause: unknown) => SetcastError,
+): string {
+  try {
+    return require.resolve(specifier);
+  } catch (cause) {
+    const code = (cause as NodeJS.ErrnoException).code ?? '';
+    if (!['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(code)) throw cause;
+    throw explain(cause);
+  }
+}
+
+async function packageDigest(root: string, dependencies?: Set<string>) {
+  const hash = createHash('sha256');
+  async function visit(directory: string) {
+    const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      const file = join(directory, entry.name);
+      if (entry.isDirectory()) await visit(file);
+      else if (entry.isFile()) {
+        dependencies?.add(file);
+        hash.update(relative(root, file).split(sep).join('/'));
+        hash.update('\0');
+        hash.update(await readFile(file));
+        hash.update('\0');
+      } else
+        throw new SetcastError(
+          `Plugin package contains a symbolic link or special file: ${file}.`,
+          'Ship regular files inside the plugin package.',
+        );
+    }
+  }
+  await visit(root);
+  return hash.digest('hex');
+}
+
+export function pluginChanged(name: string) {
+  return new SetcastError(
+    `Plugin "${name}" changed after it was loaded.`,
+    'Restart the command or preview to load the changed package and rebuild its browser code.',
+  );
+}
+
+async function importDefinition(schema: string, name: string): Promise<PackageDefinition> {
+  const module = await import(pathToFileURL(schema).href);
+  return checkDefinition(module.default, name);
+}
+
+const pluginName = z.string({ error: 'name must be text.' }).regex(/^[a-z][a-z0-9-]*$/, {
+  error: 'Names start with a lowercase letter and use only lowercase letters, digits and hyphens.',
+});
+const zodSchema = z.custom<z.ZodType>((schema) => schema instanceof z.ZodType, {
+  error: 'schema must be a Zod schema built with the zod peer that Setcast provides.',
+});
+const flag = (key: string) => z.boolean({ error: `${key} must be true or false.` }).optional();
+const assets = z
+  .array(
+    z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, {
+      error: 'assets lists top-level config field names, such as image.',
+    }),
+    { error: 'assets must be a list of config field names, such as ["image"].' },
+  )
+  .refine((fields) => !fields.includes('name') && new Set(fields).size === fields.length, {
+    error: 'assets lists each media field once and never name.',
+  })
+  .optional();
+const css = z
+  .string({ error: 'css must be a path relative to the package root, such as ./pulse.css.' })
+  .optional();
+const keysError =
+  (keys: string[]) =>
+  (issue: { code?: string; keys?: string[] }): string | undefined => {
+    if (issue.code !== 'unrecognized_keys') return undefined;
+    return `Unknown key "${issue.keys?.[0]}". A plugin takes: ${keys.join(', ')}.`;
+  };
+const VisualizerDefinitionSchema = z.strictObject(
+  {
+    name: pluginName,
+    schema: zodSchema,
+    wholeSet: flag('wholeSet'),
+    audio: flag('audio'),
+    assets,
+    css,
+  },
+  { error: keysError(['name', 'schema', 'wholeSet', 'audio', 'assets', 'css']) },
+);
+const EffectDefinitionSchema = z.strictObject(
+  {
+    name: pluginName,
+    schema: zodSchema,
+    routes: z.array(z.unknown(), { error: 'routes must be a list of routes.' }).optional(),
+    layers: flag('layers'),
+    travel: flag('travel'),
+    assets,
+    css,
+  },
+  { error: keysError(['name', 'schema', 'routes', 'layers', 'travel', 'assets', 'css']) },
+);
+const DefinitionSchema = z.strictObject(
+  {
+    apiVersion: z.literal(1, { error: 'apiVersion must be 1.' }),
+    visualizers: z
+      .array(VisualizerDefinitionSchema, { error: 'visualizers must be a list.' })
+      .optional(),
+    effects: z.array(EffectDefinitionSchema, { error: 'effects must be a list.' }).optional(),
+  },
+  {
+    error: (issue) => {
+      if (issue.code === 'unrecognized_keys')
+        return `Unknown key "${issue.keys[0]}". A definition takes: apiVersion, visualizers, effects.`;
+      if (issue.code === 'invalid_type') return 'The default export must be an object.';
+      return undefined;
+    },
+  },
+);
+
+function checkDefinition(definition: unknown, name: string): PackageDefinition {
+  requireListForm(definition, name);
+  const parsed = DefinitionSchema.safeParse(definition);
+  if (!parsed.success) {
+    const issue = zodIssues(parsed.error)[0]!;
+    const at = issue.path ? `${issue.path}: ` : '';
+    throw new SetcastError(
+      `Plugin "${name}" has an invalid /setcast default export: ${at}${issue.message}`,
+      'Export { apiVersion: 1, visualizers: [{ name, schema }], effects: [{ name, schema }] } with either list optional, building schemas with the zod peer (see docs/plugins.md#the-definition).',
+    );
+  }
+  const { visualizers = [], effects = [] } = parsed.data;
+  if (visualizers.length + effects.length === 0)
+    throw new SetcastError(
+      `Plugin "${name}" provides no plugins: its /setcast default export has no visualizers and no effects.`,
+      'List at least one plugin, such as effects: [{ name: "leak", schema }].',
+    );
+  return parsed.data as PackageDefinition;
+}
+
+/** The single-plugin form of earlier development builds, reported with its rewrite. */
+function requireListForm(definition: unknown, name: string) {
+  if (typeof definition !== 'object' || definition === null) return;
+  const { visualizer, effect, assets: fields } = definition as Record<string, unknown>;
+  if (visualizer === undefined && effect === undefined && fields === undefined) return;
+  const kind = effect === undefined ? 'visualizers' : 'effects';
+  const plugin = (effect ?? visualizer ?? {}) as Record<string, unknown>;
+  const keys = Object.keys(plugin).filter((key) => key !== 'name');
+  const members = [
+    `name: ${JSON.stringify(plugin.name ?? 'name')}`,
+    ...keys.map((key) => key),
+    ...(fields === undefined ? [] : [`assets: ${JSON.stringify(fields)}`]),
+  ];
+  throw new SetcastError(
+    `Plugin "${name}" uses the single-plugin definition form (${['visualizer', 'effect', 'assets'].filter((key) => key in definition).join(', ')} at the top level), which Setcast no longer reads.`,
+    `List plugins per kind and move assets into the plugin:\nexport default {\n  apiVersion: 1,\n  ${kind}: [{ ${members.join(', ')} }],\n};`,
+  );
+}
+
+/** Checks a plugin's `css`: a regular `.css` file inside the package, without @import or !important. */
+export async function pluginStylesheet(
+  located: Pick<LocatedPackage, 'name' | 'root'>,
+  plugin: { name: string; css?: string },
+): Promise<string | null> {
+  if (plugin.css === undefined) return null;
+  const label = `Plugin "${located.name}" gives ${plugin.name} the stylesheet ${JSON.stringify(plugin.css)}`;
+  const file = resolve(located.root, plugin.css);
+  const inside = relative(located.root, file);
+  if (!inside || isAbsolute(plugin.css) || inside === '..' || inside.startsWith(`..${sep}`))
+    throw new SetcastError(
+      `${label}, which is outside the package.`,
+      'Point css at a file inside the package, relative to its root, such as ./pulse.css.',
+    );
+  if (extname(file) !== '.css')
+    throw new SetcastError(`${label}, which is not a .css file.`, 'Name a .css stylesheet.');
+  const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT' || error.code === 'EISDIR') return null;
+    throw error;
+  });
+  if (text === null)
+    throw new SetcastError(
+      `${label}, which does not exist (expected a file at ${file}).`,
+      'Create the stylesheet or correct the css path.',
+    );
+  const forbidden = stylesheetViolation(text);
+  if (forbidden)
+    throw new SetcastError(`${label}, which contains ${forbidden}.`, forbiddenHints[forbidden]);
+  return file;
+}
+
+const forbiddenHints: Record<string, string> = {
+  '@import':
+    'Setcast wraps a plugin stylesheet in @layer fallback, where @import cannot work. Copy the imported rules into the stylesheet.',
+  '!important':
+    'An important declaration in a layer would beat the theme and project rules that must win over plugin CSS. Remove !important; raise specificity or set the property inline instead.',
+};
+
+/** `@import` or `!important` outside comments, in any spelling CSS accepts, or null. */
+export function stylesheetViolation(css: string): '@import' | '!important' | null {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  if (/@import\b/i.test(code)) return '@import';
+  if (/!\s*important\b/i.test(code)) return '!important';
+  return null;
+}
+
+/** A plugin stylesheet as the browser applies it: url()s inlined, inside `@layer fallback`. */
+export async function layeredStylesheet(file: string): Promise<string> {
+  return `@layer fallback {\n${await loadCss(file)}\n}`;
+}
