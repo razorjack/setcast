@@ -294,15 +294,24 @@ async function checkPersistedVenue(page: Page) {
   }
 }
 
-/** An element marked `data-sc-measure` in the projected scene's own document is measured too. */
+/**
+ * An element marked `data-sc-measure` in the projected scene's own document is measured too: the
+ * stage's observer measures it when it is added, before another frame can render.
+ */
 async function assertMeasuredInFrame(frame: FrameLocator) {
-  await frame.locator('.sc-stage').evaluate((stage) => {
+  const measured = await frame.locator('.sc-stage').evaluate(async (stage) => {
     const probe = stage.ownerDocument.createElement('div');
-    probe.className = 'measure-probe';
     probe.setAttribute('data-sc-measure', '');
     probe.style.cssText = 'position: absolute; left: 40px; top: 200px; width: 200px; height: 100px';
     stage.append(probe);
+    await Promise.resolve();
+    const style = getComputedStyle(probe);
+    const values = ['--bg-luma-behind', '--bg-detail-behind'].map((name) =>
+      style.getPropertyValue(name).trim(),
+    );
+    probe.remove();
+    return values;
   });
-  await frame.locator('.measure-probe[style*="--bg-luma-behind"]').waitFor({ timeout: 5000 });
-  await frame.locator('.measure-probe').evaluate((probe) => probe.remove());
+  for (const value of measured)
+    assert.match(value, /^\d\.\d{3}$/, 'Projected scene did not measure an added element');
 }
