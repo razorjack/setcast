@@ -202,9 +202,12 @@ function StageBackground({ transparent }: { transparent?: boolean }) {
 const TRANSPARENT_STAGE_CSS = `.sc-stage[data-transparent] { background: transparent !important; }
 .sc-stage[data-transparent]::before, .sc-stage[data-transparent]::after { display: none !important; }`;
 
-/** The elements whose text a theme may need to keep legible over bright or busy parts of the art. */
+/**
+ * The elements whose text a theme may need to keep legible over bright or busy parts of the art:
+ * the built-in ones, and any element a plugin marks with `data-sc-measure`.
+ */
 const MEASURED_ELEMENTS =
-  '.sc-header, .sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist, .sc-brand-identity, .sc-brand-message';
+  '.sc-header, .sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist, .sc-brand-identity, .sc-brand-message, [data-sc-measure]';
 const LUMA_BEHIND = '--bg-luma-behind';
 const DETAIL_BEHIND = '--bg-detail-behind';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { type Page } from 'playwright';
+import { type FrameLocator, type Page } from 'playwright';
 import { loadLiveProject } from '@setcast/core/node';
 import { VenueSchema } from '@setcast/core';
 import { play } from '../src/index.ts';
@@ -71,6 +71,7 @@ try {
   );
   releaseFont();
   await frame.locator('.sc-live-scene[data-ready=true] .sc-stage').waitFor();
+  await assertMeasuredInFrame(frame);
   const gpu = frame.locator('canvas.sc-field');
   const gpuBefore = await gpu.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
   const start = Number(await page.locator('main').getAttribute('data-frame'));
@@ -190,7 +191,7 @@ try {
   await page.screenshot({ path: join(out, 'scene.png') });
   assert.deepEqual(errors, []);
   process.stdout.write(
-    'Projection: PASS (geometry, artwork alignment, crop, masks, calibration, blackout, profiles, snapshots)\n',
+    'Projection: PASS (geometry, measured elements in the scene document, artwork alignment, crop, masks, calibration, blackout, profiles, snapshots)\n',
   );
 } finally {
   releaseFont();
@@ -291,4 +292,17 @@ async function checkPersistedVenue(page: Page) {
   } finally {
     await fresh.close();
   }
+}
+
+/** An element marked `data-sc-measure` in the projected scene's own document is measured too. */
+async function assertMeasuredInFrame(frame: FrameLocator) {
+  await frame.locator('.sc-stage').evaluate((stage) => {
+    const probe = stage.ownerDocument.createElement('div');
+    probe.className = 'measure-probe';
+    probe.setAttribute('data-sc-measure', '');
+    probe.style.cssText = 'position: absolute; left: 40px; top: 200px; width: 200px; height: 100px';
+    stage.append(probe);
+  });
+  await frame.locator('.measure-probe[style*="--bg-luma-behind"]').waitFor({ timeout: 5000 });
+  await frame.locator('.measure-probe').evaluate((probe) => probe.remove());
 }
