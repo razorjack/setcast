@@ -186,7 +186,7 @@ test('a local package travels through a journal snapshot and replay to the repla
       'theme: ./own.css\nplugins: [./plugins/pair]\nvisualizer: {name: pair-pulse}\neffects: [{name: pair-tint}]\n',
     );
     const { project: live } = await loadLiveProject(root);
-    const saved = await saveScene(root, live, { theme: 'own', art: 'none' }, 'journal');
+    const saved = await saveScene(root, live, { theme: 'own', art: 'none' }, { kind: 'journal' });
     await convert(root, [
       { type: 'scene', sample: 0, preset: saved.directory },
       { type: 'end', sample: 48000 },

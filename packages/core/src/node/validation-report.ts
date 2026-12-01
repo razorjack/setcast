@@ -7,7 +7,7 @@ export function validationFailure(
   file: string,
 ): { exitCode: 1 | 2; diagnostics: ValidationDiagnostic[] } {
   if (error instanceof ConfigError) {
-    const physical = error.file.endsWith('.yaml');
+    const physical = /\.ya?ml$/.test(error.file);
     const source = physical ? join(dirname(file), error.file).split(sep).join('/') : file;
     return {
       exitCode: 2,

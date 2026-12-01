@@ -3,6 +3,7 @@ import { join, resolve, sep } from 'node:path';
 import type { ResolvedLiveProject, ResolvedProject } from '../project.ts';
 import type { ResolvedPlugin } from '../plugins.ts';
 import { loadProject, type LoadOptions } from './project.ts';
+import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 import { loadLiveProject } from './live.ts';
 import { probeAudio } from './media.ts';
 import { sceneDirectory } from './copy-scenes.ts';
@@ -53,7 +54,7 @@ export interface ValidationReport {
   documents: ValidationDocument[];
   diagnostics: ValidationDiagnostic[];
 }
-export interface ValidationOptions extends Pick<LoadOptions, 'themes'> {
+export interface ValidationOptions extends Pick<LoadOptions, 'themes' | 'configFile'> {
   /** Defaults to the shared Mediabunny probe. */
   probeDuration?: LoadOptions['probeDuration'];
   kind?: ValidationKind;
@@ -78,6 +79,12 @@ export async function validateProject(
       'Renderer overrides require a recorded project and capability resolver.',
       'Use rendererCapabilities with a recorded project; live output has no offline renderer selection.',
     );
+  if (options.configFile !== undefined && kind === 'live')
+    throw new SetcastError(
+      'configFile selects a recorded configuration, but this validation reads live.yaml.',
+      'Validate live.yaml without configFile, or validate the recorded configuration without kind live.',
+    );
+  if (options.configFile !== undefined) requireConfigName(options.configFile);
   const report: ValidationReport = {
     version: 1,
     root,
@@ -115,7 +122,7 @@ class ValidationSession {
   }
 
   async check(directory: string, kind: ValidationKind, prefix = ''): Promise<string[]> {
-    const filename = kind === 'live' ? 'live.yaml' : 'setcast.yaml';
+    const filename = kind === 'live' ? 'live.yaml' : (this.options.configFile ?? CONFIG_FILE);
     const file = portable(join(prefix, filename));
     const document: ValidationDocument = {
       file,

@@ -16,6 +16,11 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 
 export interface PlayerOptions {
   projectDir: string;
+  /**
+   * The recorded project's configuration file in `projectDir` (default `setcast.yaml`), which Save
+   * scene reads as its source.
+   */
+  configFile?: string;
   port?: number;
   /** Themes the player offers besides the project's own. */
   themes?: ThemeCatalog;
@@ -51,7 +56,7 @@ export async function play(project: SceneProject, options: PlayerOptions): Promi
     await bundlePlayer('index.tsx', options.projectDir, projectPlugins(project)),
     options.themes,
   );
-  return listen({ ...site, writable: true }, port);
+  return listen({ ...site, configFile: options.configFile, writable: true }, port);
 }
 
 /** Serves capture pages; preview may explicitly attach its scoped export-job API. */
@@ -69,6 +74,7 @@ export async function serveCapture(
 interface Site {
   plugins: ResolvedPlugin[];
   root: string;
+  configFile?: string;
   files: Map<string, Buffer>;
   catalog: ProjectCatalog;
   writable: boolean;

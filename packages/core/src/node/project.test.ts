@@ -393,7 +393,7 @@ effects: [{ name: grain }]
     expect(list).toBeInstanceOf(ConfigError);
     expect((list as ConfigError).issues).toContainEqual({
       path: '',
-      message: 'setcast.yaml must be a YAML mapping of keys and values, not a list.',
+      message: 'The configuration must be a mapping of keys and values, not a list.',
     });
   });
 

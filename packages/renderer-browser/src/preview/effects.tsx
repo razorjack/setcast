@@ -74,7 +74,7 @@ export function PreviewEffects({
         ))}
       </div>
       {effects.selection === null ? (
-        <p>The project's own effects. setcast.yaml stays unchanged.</p>
+        <p>The project's own effects. The configuration file stays unchanged.</p>
       ) : (
         <button onClick={() => effects.select(null)}>Use the project's effects</button>
       )}

@@ -409,7 +409,14 @@ test('path entries are rewritten when a scene is saved, and each package is writ
     'theme: ./theme.css\nplugins: [./plugins/pair]\nvisualizer: { name: pair-pulse }\neffects: [{ name: pair-tint }]\n',
   );
   const { project: live } = await loadLiveProject(project);
-  const saved = await saveScene(project, live, { theme: live.theme, art: 'project' }, 'journal');
+  const saved = await saveScene(
+    project,
+    live,
+    { theme: live.theme, art: 'project' },
+    {
+      kind: 'journal',
+    },
+  );
   const config = parse(await readFile(join(project, saved.directory, 'live.yaml'), 'utf8'));
   expect(config.plugins).toEqual(['../plugins/pair']);
   expect(existsSync(join(project, saved.directory, 'package.json'))).toBe(false);

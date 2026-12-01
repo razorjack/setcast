@@ -17,21 +17,33 @@ import { sceneAppearance, type SceneAppearance, type SceneProject } from '../pro
 import { PANEL_DEFAULTS } from '../config.ts';
 import { TRACKLIST_DEFAULTS } from '../mix/tracklist.ts';
 import { SetcastError } from '../errors.ts';
-import { parseConfigYaml } from './project.ts';
+import { missingConfig, parseConfigYaml } from './project.ts';
+import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 
 type YamlConfig = Record<string, unknown>;
+
+export interface SaveSceneOptions {
+  kind?: 'scene' | 'journal';
+  /**
+   * The recorded project's configuration file in `root`, which the saved scene starts from
+   * (default `setcast.yaml`). The saved scene's own configuration is always `setcast.yaml`, or
+   * `live.yaml` for a live project, so its directory loads without one.
+   */
+  configFile?: string;
+}
 
 /** Saves a self-contained copy; source YAML and media are never changed. */
 export async function saveScene(
   root: string,
   project: SceneProject,
   selection: SceneSelection,
-  kind: 'scene' | 'journal' = 'scene',
+  { kind = 'scene', configFile = CONFIG_FILE }: SaveSceneOptions = {},
 ) {
   root = await realpath(root);
   SceneSelectionSchema.parse(selection);
-  const configName = project.mix ? 'setcast.yaml' : 'live.yaml';
-  const config = await sourceConfig(root, configName);
+  const configName = project.mix ? CONFIG_FILE : 'live.yaml';
+  const sourceName = project.mix ? requireConfigName(configFile) : configName;
+  const config = await sourceConfig(root, sourceName);
   const output = await mkdtemp(join(root, kind === 'journal' ? 'journal-scene-' : 'saved-scene-'));
   try {
     const selected = selectedConfig(config, project, selection, basename(output));
@@ -111,8 +123,9 @@ async function sourceConfig(root: string, name: string): Promise<YamlConfig> {
   try {
     return (parseConfigYaml(await readFile(join(root, name), 'utf8'), name) ?? {}) as YamlConfig;
   } catch (error) {
-    if (name === 'live.yaml' && (error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if (name === 'live.yaml') return {};
+    throw missingConfig(root, name, error);
   }
 }
 

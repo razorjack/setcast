@@ -350,7 +350,7 @@ export const ProjectConfigSchema = z
         )
         .optional(),
     },
-    { error: 'setcast.yaml must be a YAML mapping of keys and values, not a list.' },
+    { error: 'The configuration must be a mapping of keys and values, not a list.' },
   )
   .strict();
 

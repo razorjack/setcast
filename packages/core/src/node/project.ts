@@ -16,6 +16,7 @@ import { backgroundWarnings } from '../background.ts';
 import { isVideoFile } from '../export/file-types.ts';
 import { logoEnlargement, type Announcement, type Branding } from '../branding.ts';
 import { ConfigError, SetcastError, describeValue, zodIssues } from '../errors.ts';
+import { CONFIG_FILE, requireConfigName } from '../config-file.ts';
 import { compileMix, mixWarnings } from '../mix/mix.ts';
 import { Timeline } from '../mix/timeline.ts';
 import type { Annotation } from '../mix/mix-schema.ts';
@@ -50,11 +51,15 @@ import { readImageSize } from './image-size.ts';
 import { loadScenes } from './scenes.ts';
 import { toSeconds } from '../time.ts';
 
-export const CONFIG_FILE = 'setcast.yaml';
+export { CONFIG_FILE } from '../config-file.ts';
+/** The label under which issues of a configuration passed as an object are reported. */
+export const CONFIG_OBJECT = 'config';
 const BASE_CSS = fileURLToPath(new URL('../../css/base.css', import.meta.url));
 
 export interface LoadedProject {
   dir: string;
+  /** The configuration file read, by name in `dir`, or null for a project loaded from `config`. */
+  configFile: string | null;
   config: ProjectConfig;
   project: ResolvedProject;
   /** The themes of the project's plugin packages, which it can name beside the built-ins. */
@@ -87,10 +92,55 @@ export interface LoadOptions {
    * configures keep their parameters (`selectEffects`).
    */
   effects?: readonly string[];
+  /**
+   * The configuration file to read instead of `setcast.yaml`: the name of a `.yaml` or `.yml` file
+   * in the project directory, without a directory part. Excludes `config`.
+   */
+  configFile?: string;
+  /**
+   * A configuration in authoring form to use instead of a file, validated by the same schema and
+   * reported under the label `config`. Its paths and plugin entries resolve from the project
+   * directory. Excludes `configFile`.
+   */
+  config?: unknown;
 }
 
-export async function loadProject(
-  dir: string,
+export async function loadProject(dir: string, options: LoadOptions): Promise<LoadedProject> {
+  const root = resolve(dir);
+  const source = configSource(options);
+  try {
+    return await loadFrom(root, source, options);
+  } catch (error) {
+    throw reportedAgainst(error, source.label);
+  }
+}
+
+/** Where a project's configuration comes from: a file in the project directory, or an object. */
+type ConfigSource = { label: string; file: string | null; config?: unknown };
+
+function configSource({ configFile, config }: LoadOptions): ConfigSource {
+  if (configFile !== undefined && config !== undefined)
+    throw new TypeError(
+      'loadProject() received both configFile and config. Pass configFile to read a file in the project directory, or config to use an object, not both.',
+    );
+  if (config !== undefined) return { label: CONFIG_OBJECT, file: null, config };
+  const file = configFile === undefined ? CONFIG_FILE : requireConfigName(configFile);
+  return { label: file, file };
+}
+
+/**
+ * Pure resolution (visualizer and effect blocks, the mix) reports its issues against
+ * `setcast.yaml`; the user reads them against the configuration actually loaded.
+ */
+export function reportedAgainst(error: unknown, label: string): unknown {
+  if (!(error instanceof ConfigError) || error.file !== CONFIG_FILE || label === CONFIG_FILE)
+    return error;
+  return new ConfigError(label, error.issues);
+}
+
+async function loadFrom(
+  root: string,
+  source: ConfigSource,
   {
     themes = {},
     theme: themeOverride,
@@ -99,19 +149,18 @@ export async function loadProject(
     dependencies = new Set<string>(),
   }: LoadOptions,
 ): Promise<LoadedProject> {
-  const root = resolve(dir);
-  dependencies.add(join(root, CONFIG_FILE));
-  const { config, input } = await readProjectConfig(root);
+  if (source.file) dependencies.add(join(root, source.file));
+  const { config, input } = await readProjectConfig(root, source);
   const packages = await loadConfigPlugins(root, config.plugins, themes, { dependencies });
   const { plugins, catalogs, packageThemes } = packages;
   const themeName = themeOverride ?? config.theme;
   trackDependencies(root, config, themeName, dependencies);
-  const theme = await resolveTheme(themeName, root, packages.themes);
+  const theme = await resolveTheme(themeName, root, packages.themes, source.label);
 
-  await requireAssets(root, config);
+  await requireAssets(root, config, source.label);
   const mix = compileMix(config, await probeDuration(config.audio, root));
   requireAnnouncements(config.announcements, toSeconds(mix.duration));
-  const userCssFile = config.css ? await requireFile(root, config.css, 'css') : null;
+  const userCssFile = config.css ? await requireFile(root, config.css, 'css', source.label) : null;
 
   const project = resolveProject(config, theme, mix, {
     css: await composeCss(theme, userCssFile, dependencies),
@@ -119,7 +168,7 @@ export async function loadProject(
     effects: effectsOverride,
   });
   if (plugins.length) project.plugins = plugins;
-  await requirePluginAssets(root, project, dependencies);
+  await requirePluginAssets(root, project, dependencies, source.label);
   if (config.scenes && themeOverride === undefined)
     project.scenes = await loadScenes(root, config, toSeconds(mix.duration), {
       themes,
@@ -130,16 +179,25 @@ export async function loadProject(
   projectPlugins(project);
   return {
     dir: root,
+    configFile: source.file,
     config,
     project,
     packageThemes,
-    warnings: [
-      ...projectWarnings(project, input),
-      ...mixWarnings(mix),
-      ...(await artWarnings(root, config)),
-      ...(await brandingWarnings(root, config.branding, config.output)),
-    ],
+    warnings: await loadWarnings(root, project, { config, input, label: source.label }),
   };
+}
+
+async function loadWarnings(
+  root: string,
+  project: ResolvedProject,
+  { config, input, label }: { config: ProjectConfig; input: ProjectConfigInput; label: string },
+): Promise<string[]> {
+  return [
+    ...projectWarnings(project, input),
+    ...mixWarnings(project.mix),
+    ...(await artWarnings(root, config)),
+    ...(await brandingWarnings(root, config.branding, config.output, label)),
+  ];
 }
 
 /**
@@ -477,13 +535,14 @@ function sceneModulationWarnings(project: ResolvedProject, projectWarnings: stri
 }
 
 /** Every media path a project names has to exist and stay inside the project directory. */
-async function requireAssets(root: string, config: ProjectConfig): Promise<void> {
-  await requireFile(root, config.audio, 'audio');
-  if (config.background) await requireFile(root, config.background, 'background');
+async function requireAssets(root: string, config: ProjectConfig, source: string): Promise<void> {
+  await requireFile(root, config.audio, 'audio', source);
+  if (config.background) await requireFile(root, config.background, 'background', source);
   for (const [index, play] of config.plays.entries()) {
-    if (play.background) await requireFile(root, play.background, `plays[${index}].background`);
+    if (play.background)
+      await requireFile(root, play.background, `plays[${index}].background`, source);
   }
-  if (config.branding?.logo) await requireFile(root, config.branding.logo, 'branding.logo');
+  if (config.branding?.logo) await requireFile(root, config.branding.logo, 'branding.logo', source);
 }
 
 /** An announcement after the recording ends would never show. */
@@ -560,31 +619,45 @@ export async function composeCss(
   return [base, themeCss, userCss].join('\n');
 }
 
-export async function readConfig(root: string): Promise<ProjectConfig> {
-  const { config } = await readProjectConfig(root);
+/** The configuration file `configFile` (default `setcast.yaml`) in `root`, validated. */
+export async function readConfig(root: string, configFile = CONFIG_FILE): Promise<ProjectConfig> {
+  const file = requireConfigName(configFile);
+  const { config } = await readProjectConfig(root, { label: file, file });
   return config;
 }
 
-async function readProjectConfig(root: string) {
-  const text = await readConfigFile(join(root, CONFIG_FILE), root);
-  const raw = parseConfigYaml(text);
+async function readProjectConfig(root: string, source: ConfigSource) {
+  const raw = source.file
+    ? parseConfigYaml(await readConfigFile(root, source.file), source.file)
+    : source.config;
 
   const parsed = ProjectConfigSchema.safeParse(raw ?? {});
-  if (!parsed.success) throw new ConfigError(CONFIG_FILE, zodIssues(parsed.error));
+  if (!parsed.success) throw new ConfigError(source.label, zodIssues(parsed.error));
   return { config: parsed.data, input: raw as ProjectConfigInput };
 }
 
-async function readConfigFile(file: string, root: string): Promise<string> {
+async function readConfigFile(root: string, name: string): Promise<string> {
   try {
-    return await readFile(file, 'utf8');
+    return await readFile(join(root, name), 'utf8');
   } catch (cause) {
     if (!isEnoent(cause)) throw cause;
-    throw new SetcastError(
+    throw missingConfig(root, name, cause);
+  }
+}
+
+/** The default file is missing in a directory that is not a project yet; a named one is a typo. */
+export function missingConfig(root: string, name: string, cause?: unknown): SetcastError {
+  if (name === CONFIG_FILE)
+    return new SetcastError(
       `No ${CONFIG_FILE} found in ${root}`,
       'Run `setcast init` here to scaffold a project, or cd into a project directory.',
       { cause },
     );
-  }
+  return new SetcastError(
+    `No ${name} found in ${root}`,
+    `A configuration is read from the project directory. Check the name, or create ${name} there (a copy of setcast.yaml is a good start).`,
+    { cause },
+  );
 }
 
 export function parseConfigYaml(text: string, file = CONFIG_FILE): unknown {

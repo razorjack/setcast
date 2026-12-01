@@ -22,7 +22,7 @@ test('scene bank lists manual saves, rebases assets, and rejects root and escape
       performance: { intensity: 0.5, brightness: 0.6 },
     };
     const saved = await saveScene(root, project, selection);
-    await saveScene(root, project, selection, 'journal');
+    await saveScene(root, project, selection, { kind: 'journal' });
     expect(await savedScenes(root)).toEqual([{ preset: saved.directory, title: 'Booth' }]);
     const recalled = await savedScene(root, saved.directory);
     expect(recalled.background).toBe(`${saved.directory}/assets/0.svg`);

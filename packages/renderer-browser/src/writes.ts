@@ -16,6 +16,8 @@ import { startJournal, appendJournal } from './journal.ts';
 
 export interface WriteSite {
   root: string;
+  /** The recorded project's configuration file, which Save scene starts from. */
+  configFile?: string;
   catalog: ProjectCatalog;
 }
 
@@ -54,7 +56,7 @@ export async function respondToWrite(
 }
 
 async function saveSelectedScene(
-  { root, catalog }: WriteSite,
+  { root, configFile, catalog }: WriteSite,
   request: IncomingMessage,
   kind: 'scene' | 'journal',
 ) {
@@ -62,7 +64,7 @@ async function saveSelectedScene(
   const project: SceneProject = selected.preset
     ? await savedScene(root, selected.preset, catalog.builtIns)
     : JSON.parse((await catalog.load(selected.theme, selected.effects ?? null)).toString());
-  return saveScene(root, project, selected, kind);
+  return saveScene(root, project, selected, { kind, configFile });
 }
 
 const JSON_BODY_LIMIT = 32 * 1024;

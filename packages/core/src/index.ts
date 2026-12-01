@@ -60,6 +60,7 @@ export {
   type VideoBitrate,
   type X264Preset,
 } from './config.ts';
+export { requireConfigName } from './config-file.ts';
 export { TimeSchema } from './time-schema.ts';
 export { GpuCanvasConfigSchema, type GpuCanvasConfig } from './gpu.ts';
 export {
