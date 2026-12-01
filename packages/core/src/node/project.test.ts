@@ -544,10 +544,12 @@ theme: test
 performance: { controls: [0.5] }
 automation:
   - { at: 2, from: {}, to: { controls: [0, 0, 1] }, duration: 1 }
+  - { at: 4, from: { controls: [0, 0, 0, 0, 1] }, to: {}, duration: 0 }
 modulation:
   - { source: control:1, target: one }
   - { source: control:3, target: three, scope: play }
   - { source: control:4, target: four, range: [1, 2], window: 3 }
+  - { source: control:5, target: five }
 `,
       'controls',
     );
@@ -558,6 +560,7 @@ modulation:
     expect(warnings).toContain(
       'modulation route "four" sets window, but window only applies to timeline sources.',
     );
+    expect(warnings.join('\n')).toMatch(/"five" reads control:5, but neither/);
     const routeWarnings = warnings.filter((warning) => warning.startsWith('modulation route'));
     expect(routeWarnings.join('\n')).not.toMatch(/"one"|"three"/);
   });

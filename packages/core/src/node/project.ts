@@ -348,16 +348,21 @@ function uncreditedWarnings({ tracklist, mix }: ResolvedProject): string[] {
 interface RouteFacts {
   annotations: readonly Annotation[];
   bpm: number | null;
-  /** The controls that `performance.controls` or an `automation:` entry gives a level. */
+  /** The controls that `performance.controls` or a shown `automation:` state gives a level. */
   controls: ReadonlySet<number>;
   hasDrop: boolean;
 }
 
-/** Every control that has an entry in `performance.controls` or an `automation:` state. */
+/**
+ * Every control that `performance.controls` or a shown `automation:` state gives an entry. A ramp
+ * without duration jumps to `to` at once, so its `from` is never shown.
+ */
 function setControls({ performance, automation = [] }: ResolvedProject): Set<number> {
   let count = performance?.controls?.length ?? 0;
-  for (const event of automation)
-    count = Math.max(count, event.from.controls?.length ?? 0, event.to.controls?.length ?? 0);
+  for (const { from, to, duration } of automation) {
+    const shownFrom = duration > 0 ? (from.controls?.length ?? 0) : 0;
+    count = Math.max(count, shownFrom, to.controls?.length ?? 0);
+  }
   return new Set(Array.from({ length: count }, (_, index) => index + 1));
 }
 
