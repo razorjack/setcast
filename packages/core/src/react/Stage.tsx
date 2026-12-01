@@ -213,14 +213,28 @@ const DETAIL_BEHIND = '--bg-detail-behind';
 
 /**
  * Sets `--bg-luma-behind` and `--bg-detail-behind` on each measured element to the art under its
- * box, every frame, since panels move.
+ * box, every frame, since panels move. A component that adds or marks a measured element after its
+ * own state changes, such as when a readiness hold resolves, commits without the stage; the
+ * observer measures again for it before the frame is captured.
  */
 function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid | null): void {
+  const gridRef = useRef(grid);
   const measured = useRef<HTMLElement[]>([]);
   useLayoutEffect(() => {
+    gridRef.current = grid;
     const stage = stageRef.current;
     if (stage) measured.current = measureArtBehind(stage, grid, measured.current);
   });
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const observer = new MutationObserver((records) => {
+      if (!records.some(changesMeasuredElements)) return;
+      measured.current = measureArtBehind(stage, gridRef.current, measured.current);
+    });
+    observer.observe(stage, { subtree: true, childList: true, attributeFilter: [MEASURE_MARK] });
+    return () => observer.disconnect();
+  }, [stageRef]);
 }
 
 /**
@@ -250,6 +264,19 @@ function measureArtBehind(
     element.style.setProperty(DETAIL_BEHIND, behind?.detail.toFixed(3) ?? 'initial');
   }
   return elements;
+}
+
+/** A marker was added or removed, or a commit added a measured element. */
+function changesMeasuredElements(record: MutationRecord): boolean {
+  if (record.type === 'attributes') return true;
+  return Array.from(record.addedNodes).some(containsMeasuredElement);
+}
+
+/** Checks the node type, not `instanceof Element`, because a projected stage lives in an iframe. */
+function containsMeasuredElement(node: Node): boolean {
+  if (node.nodeType !== Node.ELEMENT_NODE) return false;
+  const element = node as Element;
+  return element.matches(MEASURED_ELEMENTS) || element.querySelector(MEASURED_ELEMENTS) !== null;
 }
 
 /** An element's box in fractions of the stage, which Remotion Studio may show scaled. */
