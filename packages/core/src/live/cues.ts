@@ -170,15 +170,20 @@ export function withCue(
 
 /**
  * The cues needed to derive the mix state exactly from `now - CUE_WINDOW_SECONDS` onward: every cue
- * in that window and, from before it, the latest cue of each kind. Cues tied with it differ only in
- * identity, so one stands for them and a burst at one moment frees its share of the limit once the
- * window passes. The section cue in force when the window begins is the latest of its kind, so it
- * stays. `cues` must already be without tied sections.
+ * in that window and, from before it, the latest cue of each kind. Of cues tied at that moment only
+ * the first stays, with its data and annotation id, so a burst at one moment frees its share of the
+ * limit once the window passes, and an old group's annotations shrink to one. The section cue in
+ * force when the window begins is the latest of its kind, so it stays. `cues` must be in capture
+ * order and without tied sections.
  */
 export function retainCues(cues: readonly LiveCue[], now: number): LiveCue[] {
   const start = now - CUE_WINDOW_SECONDS;
   const latest = new Map<string, LiveCue>();
-  for (const cue of cues) if (cue.at < start) latest.set(cue.kind, cue);
+  for (const cue of cues) {
+    if (cue.at >= start) break;
+    const held = latest.get(cue.kind);
+    if (!held || microseconds(held.at) !== microseconds(cue.at)) latest.set(cue.kind, cue);
+  }
   return cues.filter((cue) => cue.at >= start || latest.get(cue.kind) === cue);
 }
 

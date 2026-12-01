@@ -128,8 +128,10 @@ A cue, level change or scene from an input started after **Start journal** is ne
 that journal, because its samples count from another capture.
 
 A session holds every cue of the last 68 seconds (the 60 second cap of `--since-*` plus 8 seconds of
-lookback), and from before that, the latest cues of each kind, which include the section cue in
-force. It holds at most 256 cue kinds and 4096 cues at once. A cue beyond either limit is refused
+lookback), and from before that, the latest cue of each kind, which includes the section cue in
+force. When several cues of that kind landed on the same sample, it keeps the first, with its data,
+so a plugin that reads the whole group of an older moment sees only that cue; the replay keeps all
+of them. It holds at most 256 cue kinds and 4096 cues at once. A cue beyond either limit is refused
 with a notice that names the limit; the stage keeps the cues it has.
 
 ### Example: a strobe pad

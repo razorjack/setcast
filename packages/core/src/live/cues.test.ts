@@ -166,6 +166,15 @@ describe('cue retention and limits', () => {
     const later = withCue(burst, cue(1 + CUE_WINDOW_SECONDS + 1, 'vj:b'));
     expect('cues' in later && later.cues).toEqual([cue(1, 'vj:a'), cue(70, 'vj:b')]);
   });
+
+  test('an old tied group keeps its first cue, with its data and annotation id', () => {
+    const tied = session([cue(1, 'vj:wash', 'red'), cue(1, 'vj:wash', 'blue')]);
+    const before = lastAnnotations(liveMixState(2, tied), 'vj:wash')[0];
+    const pruned = withCue(tied, cue(CUE_WINDOW_SECONDS + 2, 'rewind'));
+    expect('cues' in pruned && pruned.cues).toEqual([cue(1, 'vj:wash', 'red'), cue(70, 'rewind')]);
+    const after = 'cues' in pruned && lastAnnotations(liveMixState(70, pruned.cues), 'vj:wash');
+    expect(after).toEqual([before]);
+  });
 });
 
 test('cueProblem checks a kind and its data before a cue is fired', () => {
