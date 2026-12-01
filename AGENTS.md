@@ -29,6 +29,7 @@ packages/renderer-browser   @setcast/renderer-browser – recorded/live players,
 packages/cli                @setcast/cli – the `setcast` binary; thin; owns terminal UX
 packages/themes             @setcast/themes – built-in themes, their shared fonts/ and textures/
 examples/demo               runnable demo project (setcast.yaml, generated audio, background)
+examples/library            render.mjs: load and render a project from a script (docs/library.md)
 scripts/                    repo tasks: smoke render, Remotion-ban check, demo asset generation
 ```
 
@@ -109,6 +110,7 @@ cd examples/demo && vp run render [--range 1:00-1:10]      # full render / slice
 cd examples/demo && vp run preview                          # independent browser inspector
 node packages/cli/bin/setcast.js play examples/demo          # browser playback prototype
 node packages/cli/bin/setcast.js live examples/live          # live audio visualization
+node examples/library/render.mjs examples/demo --range 0:30-0:35   # render from a script
 ```
 
 `vp <name>` runs a built-in; `vp run <name>` runs a package script or `vite.config.ts` task.
@@ -913,6 +915,29 @@ and session instructions clearly distinguished from current work. Do not duplica
   visualizer and effect plugin schemas reject `transform`, `preprocess`, `catch` and `overwrite`
   checks, which include `trim` and the case conversions (`rejectValueChanges`); keep that check. Error messages show values through `describeValue`
   (`errors.ts`), which survives BigInts and circular structures.
+- Configuration variants (phase 5): `--config <file>` on render, still, clip, preview, play,
+  validate, inspect, chapters, analyze, import and `schema --project` selects a YAML file in the
+  project directory instead of `setcast.yaml`. `requireConfigName` in `@setcast/core` (pure, so
+  `args.ts` stays off `@setcast/core/node`: importing it there doubled every command's startup)
+  is the one name check: no directory part, not absolute or drive-qualified, `.yaml`/`.yml`, not
+  `live.yaml`. `--config` with `--live` is a usage error before any read. `loadProject` takes
+  `configFile` or `config` (an authoring object, issues labelled `config`), never both (a
+  `TypeError`); `LoadedProject.configFile` is the name read or null. Pure core resolution still
+  throws `ConfigError('setcast.yaml')`; `loadProject` relabels exactly that file to the source
+  (`reportedAgainst`), so scene errors (`<preset>/live.yaml`) and `mix timeline` stay as they are.
+  Every configuration read goes through `readConfigText` in `node/project.ts`: it reports a
+  directory, a permission or name-length failure in Setcast's terms and refuses a named variant
+  that links outside the project (the default `setcast.yaml` and `live.yaml` are exempt, as
+  before). An absent `setcast.yaml` still means built-in importers only; a file named with
+  `--config` must exist. Save scene reads the selected file (`SaveSceneOptions.configFile`,
+  `PlayerOptions.configFile`) and always writes `setcast.yaml`; `saveScene`'s fourth argument is
+  now an options object and a string throws. CLI warnings under a variant start with its name.
+  The `analyze --write` merge is `mergeDraftAnnotations` in core/node (with `draftChanges` and
+  `draftAnnotationEntry`); it copies an aliased `annotations:` as plain values and leaves the list
+  alone for a tempo-only merge. Export identities hash the resolved project, not the file name,
+  so variants that resolve identically share cache chunks; `docs/library.md` states the
+  conditions. `examples/library/render.mjs` runs in package smoke from installed tarballs (a
+  portrait variant); keep it on package entry points only.
 
 
 - Browser H.264 capture is sRGB. Declare full-range BT.601/JPEG matrix separately from BT.709/sRGB

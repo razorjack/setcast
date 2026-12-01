@@ -193,8 +193,9 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
 - Additional history importers in core, metadata transports and generative backgrounds need
   concrete consumers and selected scope. Themes and tracklist importers from plugin packages and
   route sources for namespaced annotation kinds, frequency bands and live controls are
-  implemented; overlays and the later phases of the
-  [extensibility design](extensibility-design.md) follow its order.
+  implemented, as are configuration variants (`--config`) and [library use](library.md);
+  overlays and the later phases of the [extensibility design](extensibility-design.md) follow
+  its order. A `--config` for `setcast live` can follow on request.
 - Effect follow-up: toggles in play and preview, plugin packages (including packages of several
   effects and local package directories) and MIDI control of effects through live controls
   (`control:<n>` routes on `fx-<name>` targets) are implemented; a package scaffolding command is

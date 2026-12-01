@@ -528,6 +528,39 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed configuration variants and library use
+
+Phase 5 of the [extensibility design](extensibility-design.md), commits `26974f1` through
+`eed91ae` (`5392028` inside the range repairs a phase 4 package-smoke assertion). `--config
+<file>` on render, still, clip, preview, play, validate, inspect, chapters, analyze, import and
+`schema --project` selects a YAML file in the project directory instead of `setcast.yaml`, so one
+project holds a 16:9 and a 9:16 variant. The value is checked once before any read; a directory
+part, an absolute or drive-qualified path, a non-YAML name, `live.yaml`, a missing file, a
+directory, an unreadable file and a link outside the project each fail with a three-part error.
+`--config` with `--live` is a usage error. Loading, validation reports, warnings, the preview
+watcher and its exports, the player's selections, Save scene (which still writes the saved
+scene's `setcast.yaml`) and both `--write` commands use the selected file. `loadProject` takes
+`configFile` or a `config` object. `schema --project --live` reads `live.yaml`. The `analyze
+--write` merge is `mergeDraftAnnotations` in `@setcast/core/node`. Docs: [library use](library.md)
+with [`examples/library/render.mjs`](../examples/library/render.mjs), the README's variant passage,
+[configuration schemas](configuration-schemas.md), [plugin packages](plugins.md), the
+[platform guide](platform.md) and [independent preview](independent-preview.md).
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `eed91ae`: `vp run ready` (850 tests and the smoke
+render), `vp run export-acceptance` for Remotion (`--gl swangle`) and the browser adapter, and
+`vp run package-smoke` with and without `--browser`, both of which run the library example on an
+installed portrait variant. `bench/preview.ts` timed out once waiting for audible playback to pass
+1.5 s when run right after the acceptance suites, then passed in two reruns at the same revision
+and once at `c182f03`. Checked by hand: two variants rendered into one `--cache` directory keep
+separate entries and reuse only their own chunks; Save scene from a variant through the player
+server, then `validate` on the saved directory without a flag; `preview --config` publishes a new
+revision when the variant changes; `analyze --write --config` writes only the variant. Two review
+rounds ran. Declined: export identities stay keyed by the resolved project, so variants that
+resolve identically share chunks; standalone `schema --config` reports the missing `--project`
+instead of an unknown option; the `import --write` reread keeps its own message because the
+importer load reads the same file first; `saveScene` does not keep the old string fourth
+argument and throws for it instead. Linux and Windows were not tested with variants.
+
 ## Completed live controls as route sources
 
 Phase 4 of the [extensibility design](extensibility-design.md), commits `30342e5` through
