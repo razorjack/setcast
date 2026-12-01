@@ -65,6 +65,15 @@ protect against another user or process on the same computer that can read the t
 `setcast live` runs, its scrollback or a file where you saved the token: anyone who has the token
 can fire cues and log credits until the session ends. Restarting `setcast live` makes a new token.
 
+The output window's own routes, the event stream (`POST /events/stream`) and its answers
+(`POST /events/answer`), do not take the token. Like Save scene and the journal, they require the
+player's exact `Origin` and an `X-Setcast-Player` header, which keeps web pages out but not a
+native process: any local process can send those headers, and so can subscribe as an output
+window, read the events it is sent and answer them, or write a journal, without the token. The
+token keeps such a process from firing events through `POST /events`; it does not separate local
+processes from each other. Run `setcast live` on a computer whose other users and programs you
+trust.
+
 Send the token straight to 127.0.0.1, never through a proxy: a proxy receives the header. The
 `curl` examples pass `--noproxy '*'` because curl honors `http_proxy`. The forwarding script
 below uses Node's `fetch`, which takes a proxy only when Node runs with `--use-env-proxy` or
