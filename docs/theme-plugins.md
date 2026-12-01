@@ -254,9 +254,9 @@ would turn into authored routes that survive a later theme change or effect togg
 Users replace the demo art with their own: dark drum and bass sleeves, bright or busy images, any
 size and shape. Check a theme over that kind of art before sharing it:
 
-- `setcast still . --theme all --at 1:30` on a project with real art renders the same moment in
-  every built-in theme and every package theme, named after each (`thumb-foundry.jpg`), so a
-  derived theme sits beside its parent.
+- `setcast still . --theme all --at 1:30 --out thumb.jpg` on a project with real art renders the
+  same moment in every built-in theme and every package theme, named after each
+  (`thumb-foundry.jpg`), so a derived theme sits beside its parent.
 - Repeat with `.setcast { --bg-correction: 0; }` in the project's `css:` file, because users can
   turn the exposure correction off.
 - Render a portrait frame with `output: { width: 1080, height: 1920 }`; portrait overrides go in
