@@ -758,9 +758,10 @@ async function exercisePlugin(cli: string, project: string) {
       cli,
       String(!values.browser),
       join(root, 'scripts/fixtures/local-pair'),
+      join(root, 'examples/setcast-viz-lower-third'),
     ],
     temporary,
   );
   console.log(plugin.stdout.trim());
-  report.completed.push('installed external visualizer and effect workflows');
+  report.completed.push('installed external visualizer, effect and overlay workflows');
 }
