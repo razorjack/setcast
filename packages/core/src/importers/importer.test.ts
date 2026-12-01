@@ -56,9 +56,13 @@ test('importPlays names the importer, its package, the row and the field of an i
     [[{ at: 0, title: 'A', artist: 7 }], 'row 0, field artist: artist must be text; received 7.'],
     [
       [{ at: 0, title: 'A', deck: 'A' }],
-      'row 0: unknown key "deck". A row takes: at, title, artist, label.',
+      'row 0: unknown key "deck" (received "A"). A row takes: at, title, artist, label.',
     ],
     [['0:00 A'], 'row 0: a row must be an object'],
+    [
+      [{ at: 1n, title: 'A' }],
+      'row 0, field at: at must be a finite number of seconds; received 1n.',
+    ],
   ];
   for (const [rows, message] of cases)
     expect(() =>
@@ -154,4 +158,23 @@ test('recognizes requires test to return a boolean', () => {
       'Importer "history" from setcast-import-history returned "yes" from test for history.txt; test must return true or false.',
     ),
   );
+});
+
+test('an invalid result that JSON cannot show still names what it is', () => {
+  const circular: Record<string, unknown> = {};
+  circular.self = circular;
+  expect(() =>
+    importPlays(
+      importer(() => circular as never),
+      source,
+    ),
+  ).toThrow(
+    'returned an invalid result for history.txt: expected a list of rows; received an object JSON cannot show.',
+  );
+  expect(() =>
+    importPlays(
+      importer(() => [{ at: 0, title: 'A', extra: { big: 2n } }]),
+      source,
+    ),
+  ).toThrow('unknown key "extra" (received {"big":"2n"}).');
 });

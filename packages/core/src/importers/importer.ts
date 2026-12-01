@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SetcastError, errorMessage, zodIssues } from '../errors.ts';
+import { SetcastError, describeValue, errorMessage, zodIssues } from '../errors.ts';
 
 export type ImportedPlay = { at: number; title: string; artist?: string; label?: string };
 
@@ -32,7 +32,7 @@ export function recognizes(listed: ListedImporter, source: ImportSource): boolea
   const recognized: unknown = attributed(listed, source, () => listed.importer.test(source));
   if (typeof recognized === 'boolean') return recognized;
   throw new TypeError(
-    `${importerLabel(listed)} returned ${received(recognized)} from test for ${source.path}; test must return true or false.`,
+    `${importerLabel(listed)} returned ${describeValue(recognized)} from test for ${source.path}; test must return true or false.`,
   );
 }
 
@@ -72,12 +72,9 @@ function attributed<T>(listed: ListedImporter, source: ImportSource, run: () => 
 const importerLabel = ({ importer, package: from }: ListedImporter) =>
   from ? `Importer "${importer.name}" from ${from}` : `Importer "${importer.name}"`;
 
-const received = (value: unknown) =>
-  value === undefined ? 'undefined' : (JSON.stringify(value) ?? typeof value);
-
 const optionalText = (key: string) =>
   z
-    .string({ error: (issue) => `${key} must be text; received ${received(issue.input)}.` })
+    .string({ error: (issue) => `${key} must be text; received ${describeValue(issue.input)}.` })
     .optional();
 
 const RowSchema = z.strictObject(
@@ -85,12 +82,14 @@ const RowSchema = z.strictObject(
     at: z
       .number({
         error: (issue) =>
-          `at must be a finite number of seconds; received ${received(issue.input)}.`,
+          `at must be a finite number of seconds; received ${describeValue(issue.input)}.`,
       })
-      .min(0, { error: (issue) => `at must be at least 0; received ${received(issue.input)}.` }),
+      .min(0, {
+        error: (issue) => `at must be at least 0; received ${describeValue(issue.input)}.`,
+      }),
     title: z
       .string({
-        error: (issue) => `title must be nonempty text; received ${received(issue.input)}.`,
+        error: (issue) => `title must be nonempty text; received ${describeValue(issue.input)}.`,
       })
       .min(1, { error: 'title must be nonempty text; received "".' }),
     artist: optionalText('artist'),
@@ -99,9 +98,9 @@ const RowSchema = z.strictObject(
   {
     error: (issue) => {
       if (issue.code === 'unrecognized_keys')
-        return `unknown key "${issue.keys[0]}". A row takes: at, title, artist, label.`;
+        return `unknown key "${issue.keys[0]}" (received ${describeValue((issue.input as Record<string, unknown>)[issue.keys[0]!])}). A row takes: at, title, artist, label.`;
       if (issue.code === 'invalid_type')
-        return `a row must be an object such as { at: 0, title: "Stigma" }; received ${received(issue.input)}.`;
+        return `a row must be an object such as { at: 0, title: "Stigma" }; received ${describeValue(issue.input)}.`;
       return undefined;
     },
   },
@@ -110,6 +109,6 @@ const RowSchema = z.strictObject(
 const RowsSchema = z.array(RowSchema, {
   error: (issue) =>
     issue.code === 'invalid_type'
-      ? `expected a list of rows; received ${received(issue.input)}.`
+      ? `expected a list of rows; received ${describeValue(issue.input)}.`
       : undefined,
 });

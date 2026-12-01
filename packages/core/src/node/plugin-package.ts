@@ -4,7 +4,7 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
-import { SetcastError, zodIssues } from '../errors.ts';
+import { SetcastError, describeValue, zodIssues } from '../errors.ts';
 import { isPackagePath, validPackageName, type PackageDefinition } from '../plugins.ts';
 import { shareHostPeers } from './host-peers.ts';
 import { cssAssets, loadCss } from './css.ts';
@@ -327,11 +327,11 @@ const assets = z
     z
       .string({
         error: (issue) =>
-          `assets lists top-level config field names, such as image; received ${received(issue.input)}.`,
+          `assets lists top-level config field names, such as image; received ${describeValue(issue.input)}.`,
       })
       .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, {
         error: (issue) =>
-          `assets lists top-level config field names, such as image; received ${received(issue.input)}.`,
+          `assets lists top-level config field names, such as image; received ${describeValue(issue.input)}.`,
       }),
     { error: listError('assets must be a list of config field names, such as ["image"]') },
   )
@@ -348,22 +348,18 @@ const pluginError =
     if (issue.code === 'unrecognized_keys')
       return `Unknown key "${issue.keys?.[0]}". A plugin takes: ${keys.join(', ')}.`;
     if (issue.code === 'invalid_type')
-      return `Each ${kind} must be an object such as ${example}; received ${received(issue.input)}.`;
+      return `Each ${kind} must be an object such as ${example}; received ${describeValue(issue.input)}.`;
     return undefined;
   };
 
 /** The message for a value that is not a list, or none for an error inside the list. */
 function listError(message: string) {
   return (issue: { code?: string; input?: unknown }) =>
-    issue.code === 'invalid_type' ? `${message}; received ${received(issue.input)}.` : undefined;
+    issue.code === 'invalid_type'
+      ? `${message}; received ${describeValue(issue.input)}.`
+      : undefined;
 }
 
-/** A value as an error message shows it: JSON where it can, its type otherwise. */
-function received(value: unknown): string {
-  if (typeof value === 'function') return 'a function';
-  if (value === undefined) return 'undefined';
-  return JSON.stringify(value) ?? typeof value;
-}
 const VisualizerDefinitionSchema = z.strictObject(
   {
     name: pluginName,
@@ -392,13 +388,13 @@ const EffectDefinitionSchema = z.strictObject(
   },
 );
 const optionalText = (message: string) =>
-  z.string({ error: (issue) => `${message}; received ${received(issue.input)}.` }).optional();
+  z.string({ error: (issue) => `${message}; received ${describeValue(issue.input)}.` }).optional();
 const blocks = (key: string) =>
   z
     .unknown()
     .refine((value) => typeof value === 'object' && value !== null, {
       error: (issue) =>
-        `${key} must be one block such as { name: 'spectrum' } or a list of blocks, as ${key}: in setcast.yaml; received ${received(issue.input)}.`,
+        `${key} must be one block such as { name: 'spectrum' } or a list of blocks, as ${key}: in setcast.yaml; received ${describeValue(issue.input)}.`,
     })
     .optional();
 const THEME_KEYS = [
@@ -417,7 +413,7 @@ const ThemeDefinitionSchema = z.strictObject(
     description: optionalText('description must be text'),
     css: z.string({
       error: (issue) =>
-        `css must be the path of the theme's stylesheet relative to the package root, such as ./theme.css; received ${received(issue.input)}.`,
+        `css must be the path of the theme's stylesheet relative to the package root, such as ./theme.css; received ${describeValue(issue.input)}.`,
     }),
     extends: optionalText('extends must name a theme, such as sterile-tech'),
     modulation: z
@@ -429,7 +425,7 @@ const ThemeDefinitionSchema = z.strictObject(
       .unknown()
       .refine((value) => value === false || (typeof value === 'object' && value !== null), {
         error: (issue) =>
-          `tracklist must be counts such as { before: 1, after: 3 }, or false; received ${received(issue.input)}.`,
+          `tracklist must be counts such as { before: 1, after: 3 }, or false; received ${describeValue(issue.input)}.`,
       })
       .optional(),
   },
@@ -438,7 +434,7 @@ const ThemeDefinitionSchema = z.strictObject(
 const pure = (key: string) =>
   z.custom<(...args: unknown[]) => unknown>((value) => typeof value === 'function', {
     error: (issue) =>
-      `${key} must be a function of the file, such as (source) => ${key === 'test' ? "source.text.startsWith('#')" : '[{ at: 0, title }]'}; received ${received(issue.input)}.`,
+      `${key} must be a function of the file, such as (source) => ${key === 'test' ? "source.text.startsWith('#')" : '[{ at: 0, title }]'}; received ${describeValue(issue.input)}.`,
   });
 const ImporterDefinitionSchema = z.strictObject(
   {
@@ -459,7 +455,7 @@ const DEFINITION_KEYS = ['apiVersion', 'visualizers', 'effects', 'themes', 'impo
 const DefinitionSchema = z.strictObject(
   {
     apiVersion: z.literal(1, {
-      error: (issue) => `apiVersion must be 1; received ${received(issue.input)}.`,
+      error: (issue) => `apiVersion must be 1; received ${describeValue(issue.input)}.`,
     }),
     visualizers: z
       .array(VisualizerDefinitionSchema, { error: listError('visualizers must be a list') })

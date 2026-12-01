@@ -53,3 +53,22 @@ function appendPath(path: string, segment: PropertyKey): string {
   if (!path) return String(segment);
   return `${path}.${String(segment)}`;
 }
+
+/**
+ * A value as an error message shows it: JSON where it can, BigInts with their `n`, and a
+ * description where JSON has no form for the value (a function, a structure that contains itself).
+ */
+export function describeValue(value: unknown): string {
+  if (typeof value === 'function') return 'a function';
+  if (typeof value === 'bigint') return `${value}n`;
+  if (value === undefined) return 'undefined';
+  try {
+    return JSON.stringify(value, jsonBigInt) ?? typeof value;
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return Array.isArray(value) ? 'a list JSON cannot show' : 'an object JSON cannot show';
+  }
+}
+
+const jsonBigInt = (_key: string, member: unknown) =>
+  typeof member === 'bigint' ? `${member}n` : member;

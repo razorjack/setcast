@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SetcastError, zodIssues } from './errors.ts';
+import { SetcastError, describeValue, zodIssues } from './errors.ts';
 import { strengthTarget, type EffectSpec } from './effects.ts';
 import { ModPatchSchema, type ModRoute, type ModRouteInput } from './modulation.ts';
 import type { EffectDefinition } from './plugins.ts';
@@ -35,7 +35,7 @@ function requireEffectSchema(packageName: string, name: string, schema: z.ZodTyp
   const switchesOn =
     parsed.name === name && typeof amount === 'number' && amount >= 0 && amount <= 1;
   if (!switchesOn) {
-    const received = defaults.success ? describe(amount) : 'a parse error';
+    const received = defaults.success ? describeValue(amount) : 'a parse error';
     throw new SetcastError(
       `Plugin "${packageName}" has an effect schema that does not parse { name: ${name} } to an amount from 0 to 1 (got ${received}).`,
       'Themes and the effect toggles switch an effect on with its name alone. Give amount a default from 0 to 1, and give every other required setting a default or make it optional; effectSchema(name, defaultAmount, shape) does this for amount.',
@@ -126,7 +126,7 @@ function effectPluginRoutes(
   const parsed = ModPatchSchema.safeParse(written);
   if (!parsed.success) {
     const issue = zodIssues(parsed.error)[0]!;
-    const received = describe(valueAt(written, parsed.error.issues[0]!.path));
+    const received = describeValue(valueAt(written, parsed.error.issues[0]!.path));
     throw new SetcastError(
       `Plugin "${packageName}" has an invalid route at ${name}.routes${issue.path} (got ${received}): ${issue.message}`,
       'Effect routes use the same keys as modulation: in setcast.yaml (source, target, range, curve, smooth, window, when).',
@@ -153,13 +153,6 @@ function effectPluginRoutes(
 }
 
 /** A value from package code for an error message; JSON cannot represent every JavaScript value. */
-function describe(value: unknown): string {
-  if (typeof value === 'bigint') return `${value}n`;
-  const text = JSON.stringify(value, (_key, member: unknown) =>
-    typeof member === 'bigint' ? `${member}n` : member,
-  );
-  return text ?? typeof value;
-}
 
 function valueAt(written: unknown, path: readonly PropertyKey[]): unknown {
   let value = written;
