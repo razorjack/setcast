@@ -528,6 +528,70 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed live cues on stage
+
+Phase 7 of the [extensibility design](extensibility-design.md), commits `211a782` through
+`21d06cf`. A cue marks a moment of the music on the live stage: `drop`, `breakdown`, `buildup`,
+`rewind`, `section_end` or a namespaced kind such as `vj:strobe`, with optional JSON data on a
+namespaced kind. The operator fires one from a button row and a **Cue kind** field under the
+sliders, or from a MIDI `cue:<kind>` action, which triggers on a note-on or a control change's
+rising edge and has no default mapping. Cues are session state on the capture clock
+(`LiveCues.fire`, which returns accepted or refused with a reason, and a promise of the journal
+outcome). Core `liveMixState` derives the live mix state from them, so the stage's sections,
+`data-section`, `--since-*`, `in:<section>` and `since:<kind>` routes, `when:` and glitch's drop
+bursts react as in a recorded set, and an effect's earlier-moment routes see the cues at those
+moments. Journals record each cue with its data, and `setcast replay` writes them as annotations,
+so the replay shows the same reaction. Starting the input or **Start journal** clears the cues; a
+session keeps the last 68 seconds of cues and the latest of each kind, at most 256 kinds and 4096
+cues. Same-sample section cues keep only the last, live and in the replay. The live loader warns
+only about routes that cues cannot move. The journal now records the ramps and up to two scene
+changes made while it opens, which it previously dropped. Docs:
+[live performance](live-performance.md#cues) with a strobe pad walkthrough,
+[live input](live-input.md#session-journal-and-replay) (the journal's cue lines and the replay
+limit), [MIDI controls](midi-controls.md), [modulation](modulation.md), the
+[renderer contract](theme-plugin-contract.md) and [overlays](visualizer-plugins.md#overlays) in a
+live session.
+
+Departures from the design: a namespaced kind whose namespace is a built-in annotation kind
+(`drop:x`) is refused as a typo; a cue kind has at most 100 characters and its data at most
+1024 bytes of JSON without an own `__proto__` key, so 4096 held cues and a journal line stay
+bounded; cues are accepted during scene transitions; **Start journal** clears the cues even when
+the journal then fails to open; and `scenePad` and `controlAction` are removed in favor of
+`parseMidiAction`.
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `21d06cf`: `vp run ready` (881 tests and the smoke
+render), `vp run export-acceptance` for Remotion (`--gl swangle`) and the browser adapter,
+`vp run package-smoke` with and without `--browser`, and the cues, MIDI, performance, sequence,
+branding, projection, measure, player, transport, output, camera, energy, beats and preview
+benches. `bench/cues.ts` (now in CI) fires a panel drop and a MIDI pad strobe, reads them on the
+stage, sees a drop inside Signal's 0.3 s lookback, starts a journal after a breakdown and checks
+that both the stage and the replay begin without a section, compares the replay's annotations and
+`--mod-*` values with the live ones, learns a namespaced cue and fills the kind limit to its
+refusal notice. A CLI test replays a journal with a pad cue without data and two section cues at
+one sample and compares the section and `since:` values with `liveMixState` frame by frame. The
+strobe pad walkthrough was run as written against `setcast live`. `bench/performance.ts` failed
+in about one run of five when the journal's last sample gave a seek value the range input did not
+read back as written; `21d06cf` fills a short value and four reruns passed.
+
+Two review rounds ran. Round 1 found nine issues: a cue from a capture restarted while the
+journal opened reached the old journal, a scene change or a 13th cue during opening changed or
+lost the replay's reaction without a notice, data was applied before the journal checked it and
+`__proto__` was dropped silently, glitch's replay differences were undocumented, a tied group held
+the cue limit forever and was built quadratically, `since:note` lost its warning, and the strobe
+walkthrough skipped connecting MIDI; all were fixed. Declined: keeping `scenePad` and
+`controlAction` as wrappers (Setcast is pre-release and `parseMidiAction` replaces both), accepting
+`drop:x` and larger data (departures above), and restoring cues after a failed journal start
+(documented instead, since the press already cleared the stage). Round 2 found ten: a revoked art
+blob URL and a restarted capture's ramps and scenes could corrupt the opening journal, only the
+last scene change of the opening survived, a replay lookback before time zero saw a sample-zero
+cue, retention kept the last cue of an old tied group, an idle session kept deriving state from
+an expired burst, glitch spacing compared seconds in floating point, a valid MIDI export exceeded
+the import limit, live warnings missed `since:drop:x`, and some errors omitted values or the
+journal entry; all were fixed. Of round 2's request to index cue lists across queries, the pruning
+part was done; a query over a full 68 s window (4096 cues) costs about 0.18 ms, which an index
+would not remove at the limit, so none was added. Linux, Windows and physical MIDI controllers
+were not tested with cues.
+
 ## Completed overlays
 
 Phase 6 of the [extensibility design](extensibility-design.md), commits `f1eb79c` through

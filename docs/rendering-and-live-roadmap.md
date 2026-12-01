@@ -193,16 +193,17 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
 - Additional history importers in core, metadata transports and generative backgrounds need
   concrete consumers and selected scope. Themes and tracklist importers from plugin packages and
   route sources for namespaced annotation kinds, frequency bands and live controls are
-  implemented, as are configuration variants (`--config`), [library use](library.md) and
-  [overlays](visualizer-plugins.md#overlays); live cues on stage and external events, the later
-  phases of the [extensibility design](extensibility-design.md), follow its order. A `--config`
-  for `setcast live` can follow on request.
+  implemented, as are configuration variants (`--config`), [library use](library.md),
+  [overlays](visualizer-plugins.md#overlays) and [live cues on stage](live-performance.md#cues);
+  external events, the last phase of the [extensibility design](extensibility-design.md), follow.
+  A `--config` for `setcast live` can follow on request.
 - Effect follow-up: toggles in play and preview, plugin packages (including packages of several
   effects and local package directories) and MIDI control of effects through live controls
   (`control:<n>` routes on `fx-<name>` targets) are implemented; a package scaffolding command is
   not planned.
-- Native multichannel capture, OBS browser-source integration beyond window capture and live
-  annotation presentation remain separate designs. Direct broadcasting is not implemented.
+- Native multichannel capture and OBS browser-source integration beyond window capture remain
+  separate designs. Live cues drive the stage's sections and `since:` sources; showing a live cue
+  as text or a marker needs an overlay or a theme rule. Direct broadcasting is not implemented.
 - An AudioFeatures sidecar needs measured decode/reuse benefit before choosing a format. Existing
   bounded PCM and preparation caches do not require it.
 - VP9 alpha, cross-machine caches and long-master contiguous chunk scheduling are separate

@@ -11,7 +11,7 @@ visualization. Default aesthetic: dark, sterile sci-fi / rusty tech (neurofunk, 
 Credited intervals and musical annotations share a finite mix timeline. A future live mode can use the same
 components rendering as an OBS browser-source overlay during Twitch streams, driven by real-time
 events from DJ hardware, recording an event log that regenerates the polished VOD afterward
-("stream once, publish twice"). Live audio visualization is available through `setcast live`; hardware events are not built yet. A manual session journal can regenerate a finite replay from a separately recorded master.
+("stream once, publish twice"). Live audio visualization is available through `setcast live`, and operator or MIDI cues drive its stage; hardware events are not built yet. A manual session journal can regenerate a finite replay from a separately recorded master.
 
 This project is engineered agentically. This file is the map. Read it fully before changing
 anything; update it when you make a non-obvious choice (Decisions) or discover a gotcha.
@@ -64,8 +64,12 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
   Not "interval" or "segment".
 - **listing**: a play's editorial position in the tracklist (`at`), separate from when it is heard.
 - **annotation**: a timed mark on the mix timeline (`annotations:`: drop, breakdown, buildup,
-  section_end, rewind, technique, note or a namespaced kind). Not "cue" or "event". A journal `cue` line is the live record
-  of one and replays into an annotation; a DJ's hardware cue point is unrelated.
+  section_end, rewind, technique, note or a namespaced kind). Not "cue" or "event". A live cue
+  replays into one; a DJ's hardware cue point is unrelated.
+- **cue**: a live mark fired from the operator panel, a MIDI `cue:<kind>` action or a later
+  external source: drop, breakdown, buildup, rewind, section_end or a namespaced kind, on the
+  capture clock (`LiveCue`). Session state that drives the live stage; a journal `cue` line records
+  it and replay turns it into an annotation. Not "event" or "annotation".
 - **focus pin**: a `focus:` entry that holds a run in focus. Not "directive".
 - **scene**: saved appearance (`SceneAppearance`: title, art, theme, CSS, visualizers,
   modulation, tempo, branding). A saved scene is a `saved-scene-*` directory.
@@ -242,6 +246,10 @@ Gotchas:
   strength fires every slot and so starts no burst, and lowering a control can reclassify a slot
   that started a burst as quiet, so a new burst can start within 0.6 s. Docs steer controls to
   `fx-<name>` strength; keep that caveat in `docs/effects.md`.
+- A chosen art file is a blob URL that `useArt` revokes as soon as the viewer replaces it.
+  Anything that reads the file later must start reading when it takes the reference: a fetch
+  started before revocation completes, one started after it fails. The journal starts
+  `uploadArt` when it snapshots a scene for that reason; `uploadArt` caches by `Art` object.
 - `scripts/package-smoke-plugin.mjs` runs its checks with top-level `await` before module-level
   `const`s further down the file are initialized; a constant added below the checks throws
   `Cannot access … before initialization`. Keep such values inside the functions that use them.
@@ -433,9 +441,10 @@ so defaults may be omitted; `loadProject` runs it through `ModPatchSchema`), the
 ### RenderFrame and hooks
 
 `packages/core/src/react/frame.tsx`. `RenderFrame = { frame, fps, timeSeconds, audio, analyzer,
-mix, composition, modulation }`. `CompositionState = { width, height, durationSeconds, project }`
-where `project` is the `ResolvedProject` (everything the CLI resolved: title, mix document, theme
-CSS, visualizer config, asset paths). Hooks: `useFrame`, `useTime`, `useAudioFeatures`,
+mix, composition, modulation }`. `CompositionState = { width, height, durationSeconds, project,
+performance?, announcements, cues }` where `project` is the `ResolvedProject` (everything the CLI
+resolved: title, mix document, theme CSS, visualizer config, asset paths) and `cues` holds a live
+session's cues (empty when recorded). Hooks: `useFrame`, `useTime`, `useAudioFeatures`,
 `useAudioHistory`, `useMixState`, `useModulation`, `useComposition`. The adapter wraps the scene
 in `<FrameProvider frame={...}>`.
 
@@ -1124,12 +1133,13 @@ and session instructions clearly distinguished from current work. Do not duplica
   against the operator's target). A note after a still-queued CC on the same action toggles the
   queued level (returned as `kind: 'cc'`), so knob-then-pad does not depend on the flush timer.
   The operator panel shows a slider per control that `controlTargets` finds in the shown scene's
-  effective `scope: mix` routes without `when:`; sliders and MIDI go through
+  effective `scope: mix` routes (with or without `when:`, since phase 7 cues hold sections); sliders and MIDI go through
   `LivePerformance.setControl`, which, like every level change, is ignored during a scene
   transition. Recall keeps the levels. `JournalRecorder` keeps the ramp in progress at its origin
-  and up to 16 ramps made while the journal opens. Recorded loading warns when no
+  and up to 16 ramps made while the journal opens (recorded only from phase 7 on: `start` replayed
+  them while `starting` was still true, which re-held and discarded them). Recorded loading warns when no
   `performance.controls` entry or shown `automation:` state gives control n a level; the live
-  loader treats mix control routes without `when:` as reacting. See `docs/modulation.md#live-controls`
+  loader treats mix control routes as reacting. See `docs/modulation.md#live-controls`
   and `docs/effects.md#driving-an-effect-from-a-knob`.
 - Live automatic sequences are explicitly started lists of saved scene presets and dwell seconds.
   Dwell starts after fade-in and pauses without available input or during blackout. Hold cancels
@@ -1164,12 +1174,75 @@ and session instructions clearly distinguished from current work. Do not duplica
 - Journal snapshots use `journal-scene-*`, keeping them out of the manual bank. Performance
   ramps use capture-sample timestamps. Appends cache bounded tail metadata and revalidate on
   external changes, avoiding full-log parsing on each fader update. The file limit is 64 MiB.
-- MIDI setup belongs to the output session, not scenes or journal snapshots. Core owns the finite
+- MIDI setup belongs to the output session, not scenes or journal snapshots. Core owns the
   action/key/profile schemas, decoder and bounded continuous-control buffer. live.yaml midi wins
   at startup; configured sessions never overwrite the unrelated browser profile. Unconfigured
   sessions migrate valid legacy mappings and persist versioned profiles by origin. Mapping object
   replacement clears pending values/button edges. Learn/import/reset share this path; permissions
   and device selection stay explicit. See docs/midi-controls.md and bench/midi.ts.
+- MIDI actions (phase 7) are `MIDI_ACTIONS` plus `cue:<kind>` (`MidiActionSchema`: the enum and
+  one pattern, an `anyOf` in `setcast schema midi`). `parseMidiAction` is the one classifier
+  (level, control, scene, toggle, cue); the buffer, dispatcher and learn list use it, and
+  `scenePad`/`controlAction` are gone. With one pattern branch, a text input fails only that
+  branch, so Zod returns its issues directly (the enum branch aborts) and the pattern carries the
+  written message; a non-string fails both and reaches the union's message. Both call
+  `actionError`, which names each near miss through `readCueKind`. Cue actions are triggers like
+  blackout (note-on, or a CC's rising half-range edge), have no default and never carry data;
+  the profile version stays 1. The learn list adds the five built-in cue actions and
+  `cue:<namespace>:<name>`, which shows a text field. Profile import allows 256 KiB
+  (`MAX_PROFILE_BYTES`), the largest valid export: 256 mappings to 100-character kinds written as
+  six-byte JSON escapes; a test pins it.
+- Live cues (phase 7) are session state on the capture clock, like announcements: `LiveCues` in
+  `renderer-browser/src/live/cues.ts` holds `LiveCue { at, kind, data? }` (seconds on the capture
+  clock) and never enters the live project, so a cue does not remount the scene. Its `fire(kind,
+  data?)` is the one entry point (panel buttons and the **Cue kind** field, MIDI, phase 8) and
+  first checks the kind and data with core `cueProblem` (the journal's rules), then returns
+  `{ accepted: false, reason: 'invalid' | 'not-running' | 'kind-limit' | 'cue-limit', message }` or
+  `{ accepted: true, sample, journal }`, where `sample` is the absolute capture sample and
+  `journal` is null without a journal or a promise of `JournalOutcome` (`{ journaled: true,
+  sample }` with the journal sample, or `{ journaled: false, reason: 'queue-full' |
+  'opening-full' | 'capture-changed' | 'failed', message }`). Refusals and every unjournaled
+  outcome notify the operator. Acceptance is session state: the stage shows a cue on the first
+  frame that reaches its sample, after the 1025-sample analysis lookahead and the visual delay.
+  Cues are accepted
+  during scene transitions (a cue records the music; levels stay ignored there) and cleared when
+  the capture's `LiveAudio` changes and when `JournalRecorder.start` takes its origin
+  (`JournalProps.started`), even if the journal then fails to open. Core `withCue` applies the
+  limits (256 kinds, 4096 cues) after `retainCues` (all cues of the last 68 s, then the latest cue
+  of each kind, which includes the section in force; of a tied group before the window only the
+  first stays, with its data and id, so a burst frees the limit once it ages out) and
+  `withoutTiedSections`. `LiveCues.prune` applies the same retention every second, so an idle
+  session stops deriving state from an old burst. Annotation ids are
+  `$cue:<microseconds>:<kind>:<index in tie>`, stable when older cues are pruned.
+  `liveMixState(seconds, cues)` is pure and exact from 68 s before the latest cue onward: the
+  latest group of each kind in mix scope (drop: intensity 1, no participants; namespaced: `data`
+  or null), the section, nothing next, no plays, listings or duration. Same-moment section
+  cues keep only the last, in the live state, glitch's cue drops and replay alike. Cues reach the
+  frame as `composition.cues`; `routeAt` and glitch derive from them when `project.mix` is null.
+  `routeAt` evaluates a moment before time zero with an empty mix, so neither a live lookback nor
+  a replay's sees a cue at sample zero early. Glitch compares burst spacing in whole microseconds
+  (`spacedEvents`, `crowds`): in seconds, drops at 10 and 10.6 crowded each other while 0 and 0.6
+  did not, so the clock shift between live and replay changed which bursts fired.
+  Live limits: `until:` sources rest, `in:<ns>:<name>` rests (cues have no `until`), glitch
+  cannot hold back an onset burst before a drop it does not know about, a replayed credit's
+  entrance burst can hold back a drop burst the live stage showed, and burst patterns are seeded
+  by absolute time, which differs between the capture clock and the master, as do onset slots.
+  The live loader warns about play routes, `until:` and namespaced spans in one message, and about
+  each `since:` route whose kind `readCueKind` refuses (`since:note`, `since:drop:x`, an over-long
+  kind) with the classifier's own reason; a valid namespaced `since:` route gets no warning
+  because browser-profile mappings and phase 8 can fire any kind. See
+  `docs/live-performance.md#cues` and `bench/cues.ts`.
+- `JournalRecorder.event` and `enqueue` return a per-entry `JournalOutcome` promise without
+  changing the 32-entry bound, ordering or the stop-on-failure chain; a full queue's notice names
+  the limit, the refused entry and its sample, and a failed write names the journal file, entry
+  and sample with a recovery action. `start` binds the recorder to its capture (`this.audio`)
+  and snapshots the scene at the origin. While the journal opens it holds up to 16 ramps, 12 cues
+  and the last 2 scenes to reach output (a third drops the earliest with a notice), which with the
+  origin's scene and ramp fill the queue's 32 exactly, and records them in sample order once it
+  opens; `start` sets `starting = false` before `recordOpening`, because `performance`, `cue` and
+  `scene` hold entries while `starting` is true. Ramps and scenes from another capture are never
+  held or written (`ownsCapture`), and `cue` takes the capture that stamped the cue for the same
+  reason; entries held before a restart still belong to the journal and are written.
 - Browser export exposes optional timing metrics. Readiness waits for two stable animation-frame
   callbacks, with fonts/images decoded inside the stability loop. Before changing this again,
   run both export acceptance suites and `node packages/renderer-browser/bench/frames.ts`.
@@ -1236,7 +1309,13 @@ and session instructions clearly distinguished from current work. Do not duplica
   a detected downbeat or the evidence score as a calibrated probability. See
   docs/live-beat-tracking.md for conservative real-recording qualification results.
 - Session journals are versioned JSONL with capture-sample timestamps, serialized/fsynced writes,
-  manual credits/cues and saved scene references. Replay requires a separate master and explicit
+  manual credits, cues and saved scene references. A `cue` takes the five built-in kinds or a
+  namespaced kind of at most 100 characters whose namespace is not a built-in annotation kind
+  (`cueKindSchema`; `cue:drop:x` reads as a typo), and
+  optional `data` for namespaced kinds only, JSON of at most 1024 bytes without an own
+  `__proto__` key, which `z.json()` would drop silently (`CueDataSchema`), so
+  4096 held cues stay bounded. Replay writes `data` or `data: null`, drops cues before the master
+  and keeps only the last section cue of a sample. Replay requires a separate master and explicit
   offset. Scene times are finite seconds; core resolveFrame selects appearance at that time while
   keeping the finite timeline. The first scene supplies initial appearance and output dimensions.
   --theme replaces the scene sequence with one theme. Nondefault gain/delay replay is rejected.
@@ -1276,7 +1355,8 @@ and session instructions clearly distinguished from current work. Do not duplica
 - Live scenes use `ResolvedLiveProject` with `audio: null` and `mix: null`; recorded projects
   retain their finite `MixDocument` and mandatory audio file. `loadLiveProject` reads optional
   `live.yaml` and shares theme/CSS resolution without probing audio. `resolveLiveFrame` supplies
-  empty credit/cue state and a null composition duration. Whole-set visualizers are omitted with
+  empty credit state, the mix state of the session's cues (`liveMixState`) and a null composition
+  duration. Whole-set visualizers are omitted with
   a warning; clock totals and progress do not imply an endpoint. `data-mode="live"` identifies
   these scenes for CSS. A live session does not fabricate a recording or a finite timeline.
 
@@ -1877,8 +1957,8 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- Live cues on stage and external events are designed in `docs/extensibility-design.md`
-  (phases 7 and 8) and not yet built.
+- External events are designed in `docs/extensibility-design.md` (phase 8) and not yet built;
+  they send cues through `LiveCues.fire`. Live cues on stage (phase 7) are built.
 
 ## Code values (binding)
 

@@ -36,7 +36,7 @@ full, then the code its phase names.
 | 4 | Live controls as route sources | done (`30342e5`..`2fd4cc4`) |
 | 5 | Configuration variants and library use | done (`26974f1`..`eed91ae`) |
 | 6 | Overlays | done (`f1eb79c`..`5ff3fc6`) |
-| 7 | Live cues on stage | not started |
+| 7 | Live cues on stage | done (`211a782`..`21d06cf`) |
 | 8 | External events | not started |
 
 ## Goals
