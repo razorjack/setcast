@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zodIssues } from '../errors.ts';
 import { AnnouncementSchema, endAnnouncement, type Announcement } from '../branding.ts';
 import { PerformanceRampSchema, rampAt, type PerformanceEvent } from './performance.ts';
 
@@ -98,7 +99,7 @@ export function readSession(text: string): { header: SessionHeader; events: Sess
       return SessionEventSchema.parse(JSON.parse(line));
     } catch (cause) {
       throw new Error(
-        `Invalid journal line ${index + 2}. Restore a complete journal line before replaying.`,
+        `Invalid journal line ${index + 2}: ${lineProblem(cause)} Restore a complete journal line before replaying.`,
         { cause },
       );
     }
@@ -114,6 +115,15 @@ export function readSession(text: string): { header: SessionHeader; events: Sess
     ended = event.type === 'end';
   }
   return { header, events };
+}
+
+/** What is wrong with a journal line: its schema issues with their keys, or that it is not JSON. */
+function lineProblem(cause: unknown): string {
+  if (cause instanceof SyntaxError) return 'the line is not JSON.';
+  if (!(cause instanceof z.ZodError)) throw cause;
+  return zodIssues(cause)
+    .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+    .join(' ');
 }
 
 /** Offset is master time at session sample zero, independent of the live visual delay. */

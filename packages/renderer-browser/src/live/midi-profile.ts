@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   errorMessage,
+  zodIssues,
   DEFAULT_MIDI,
   MidiMappingSchema,
   MidiProfileSchema,
@@ -87,7 +88,11 @@ async function importProfile(file: File, report: Report, apply: (config: MidiCon
       throw new Error('MIDI profile exceeds 64 KiB. Import an exported mapping profile.');
     const profile = MidiProfileSchema.safeParse(JSON.parse(await file.text()));
     if (!profile.success)
-      throw new Error(profile.error.issues.map((issue) => issue.message).join(' '));
+      throw new Error(
+        zodIssues(profile.error)
+          .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+          .join(' '),
+      );
     if (!apply(profile.data)) return false;
     report(`Imported MIDI profile "${profile.data.name}".`);
     return true;

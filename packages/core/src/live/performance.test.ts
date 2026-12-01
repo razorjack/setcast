@@ -11,7 +11,7 @@ import {
   performanceAt,
 } from './performance.ts';
 import { SILENCE } from '../audio/audio.ts';
-import { SessionEventSchema, replayEvents, type SessionHeader } from './journal.ts';
+import { SessionEventSchema, readSession, replayEvents, type SessionHeader } from './journal.ts';
 
 const from = DEFAULT_PERFORMANCE;
 const to = { intensity: 2, brightness: 0 };
@@ -89,8 +89,8 @@ test('controls are optional levels, control 1 first, validated with written erro
     'performance.controls has more than 8 entries. Controls run from 1 to 8; remove the entries after the eighth.',
   );
   for (const level of [1.5, -0.1, '0.5'])
-    expect(problem({ controls: [0, level] })).toMatch(
-      /^Each performance\.controls entry must be a number from 0 to 1, the level of one control\./,
+    expect(problem({ controls: [0, level] })).toBe(
+      `Each performance.controls entry must be a number from 0 to 1, the level of one control; received ${JSON.stringify(level)}. Write controls as a list such as [0.5, 0, 1], control 1 first.`,
     );
   expect(problem({ controls: 0.5 })).toMatch(
     /^performance\.controls must be a list of up to 8 numbers from 0 to 1, control 1 first/,
@@ -150,4 +150,28 @@ test('journal performance events carry controls into replay and read as before w
   ]);
   expect(AutomationSchema.parse(replay.automation)).toEqual(replay.automation);
   expect(performanceAt(from, replay.automation, 5).controls).toEqual([0, 0.8]);
+});
+
+test('an invalid journal line names its key and the problem', () => {
+  const header = JSON.stringify({
+    type: 'session',
+    version: 1,
+    sampleRate: 48000,
+    captureId: 'test',
+    originSample: 0,
+    startedAt: '2026-10-22T10:00:00Z',
+  });
+  const line = JSON.stringify({
+    type: 'performance',
+    sample: 0,
+    from: DEFAULT_PERFORMANCE,
+    to: { ...DEFAULT_PERFORMANCE, controls: [1.2] },
+    duration: 0,
+  });
+  expect(() => readSession(`${header}\n${line}`)).toThrow(
+    'Invalid journal line 2: to.controls[0]: Each performance.controls entry must be a number from 0 to 1, the level of one control; received 1.2.',
+  );
+  expect(() => readSession(`${header}\n{`)).toThrow(
+    'Invalid journal line 2: the line is not JSON.',
+  );
 });

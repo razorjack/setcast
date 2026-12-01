@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { describeValue } from '../errors.ts';
 
 export const MIDI_ACTIONS = [
   'intensity',
@@ -70,8 +71,8 @@ const mappingRecord = z
   .record(
     MidiKeySchema,
     z.enum(MIDI_ACTIONS, {
-      error:
-        'Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.',
+      error: (issue) =>
+        `MIDI action ${describeValue(issue.input)} does not exist. Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.`,
     }),
   )
   .refine((mapping) => Object.keys(mapping).length <= 256, {

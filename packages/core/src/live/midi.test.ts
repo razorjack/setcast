@@ -145,6 +145,6 @@ test('control actions name their control from 1 and map without a default', () =
   expect(MidiMappingSchema.parse({ 'cc:1:20': 'control-8' })).toEqual({ 'cc:1:20': 'control-8' });
   const invalid = MidiMappingSchema.safeParse({ 'cc:1:20': 'control-9' });
   expect(invalid.error?.issues[0]?.message).toBe(
-    'Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.',
+    'MIDI action "control-9" does not exist. Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.',
   );
 });
