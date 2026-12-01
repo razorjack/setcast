@@ -146,7 +146,7 @@ function clipCenters(loaded: LoadedProject, options: ClipOptions): number[] {
 /** The `setcast analyze --write` command that writes drops into the configuration this clip read. */
 function analyzeCommand(loaded: LoadedProject, options: ClipOptions): string {
   const words = ['setcast analyze', JSON.stringify(options.dir ?? '.')];
-  if (loaded.configFile !== CONFIG_FILE) words.push('--config', loaded.configFile!);
+  if (loaded.configFile !== CONFIG_FILE) words.push('--config', JSON.stringify(loaded.configFile));
   return [...words, '--write'].join(' ');
 }
 
