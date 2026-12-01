@@ -17,6 +17,8 @@ midi:
     note:1:45: branding
     note:1:46: messages
     note:1:36: scene-1
+    cc:1:21: control-1
+    note:1:48: control-2
 ```
 
 Keys have the form `note:channel:number` or `cc:channel:number`. Channels are 1–16, and note/CC
@@ -25,9 +27,13 @@ most 256 entries. Profile names contain 1–80 characters and default to `MIDI c
 An explicit `mapping: {}` disables all mapped actions. A supplied mapping replaces the defaults;
 it does not merge with them. `setcast validate --live` checks the configuration before a session.
 
-Available actions are `intensity`, `brightness`, `blackout`, `branding`, `messages` and `scene-1`
-through `scene-8`. Intensity maps the input range to 0–200%; brightness maps it to 0–100%.
-The other actions are buttons. Scene numbers refer to the current bank order, so keep that order
+Available actions are `intensity`, `brightness`, `blackout`, `branding`, `messages`, `scene-1`
+through `scene-8` and `control-1` through `control-8`. Intensity maps the input range to 0–200%;
+brightness maps it to 0–100%. `control-<n>` sets [live control](live-performance.md#live-controls)
+`n`, which routes read as `source: control:<n>`: a control change sets its level from 0 to 1, and a
+note-on toggles it, from 0 to 1 and from any other level to 0. The toggle compares against the
+control's current setting, the level its slider shows. The control actions have no default
+mapping. The other actions are buttons. Scene numbers refer to the current bank order, so keep that order
 stable during a performance. Defaults are listed in [live-performance.md](live-performance.md#midi).
 
 The project configuration never requests MIDI permission or selects a device automatically.
@@ -38,8 +44,10 @@ MIDI is input-only, without SysEx or clock following.
 
 Choose an action and press **Learn MIDI**, then move or press the desired control. Learning
 removes that action's previous assignments and replaces the selected control's old action.
-Authored/imported profiles may deliberately map several controls to one action. Continuous
-intensity/brightness updates are coalesced every 100 ms. CC buttons trigger on an upward crossing
+Authored/imported profiles may deliberately map several controls to one action, such as a knob
+and a pad on one live control. Continuous updates of the level actions (intensity, brightness and
+the control actions) are coalesced every 100 ms. A note on a control action applies at once and
+discards a coalesced value of that action that has not been applied yet. CC buttons trigger on an upward crossing
 of half range; note buttons trigger on each nonzero note-on. Note-off and velocity-zero note-on
 are ignored. Replacing mappings clears pending values and button state, so an old fader value
 cannot arrive after an import or reset.
@@ -83,14 +91,19 @@ also enforces constraints such as the mapping count that are not represented by 
 An example profile is in `examples/live-projection/midi-profile.json`.
 
 `@setcast/core` exports `MidiConfigSchema`, `MidiProfileSchema`, `MidiMappingSchema`, their
-types, `MIDI_ACTIONS`, `DEFAULT_MIDI`, `midiMessage`, `midiKey`, `learnMidiMapping` and
-`MidiControlBuffer`. These contracts do not import React, Web MIDI or a renderer.
+types, `MIDI_ACTIONS`, `DEFAULT_MIDI`, `midiMessage`, `midiKey`, `learnMidiMapping`,
+`MidiControlBuffer`, `scenePad`, `controlAction`, `isLevelAction` and `controlActionLevel`. These
+contracts do not import React, Web MIDI or a renderer.
 
 `midiMessage(bytes)` validates and decodes a complete channel message, returning a normalized
 value in 0–1 or null for ignored/malformed input. Feed decoded messages and a validated immutable
 mapping to `MidiControlBuffer.push(message, mapping)`. It returns immediate button actions and
-retains only the latest value for each of the two continuous actions. The host calls
-`flush(mapping)` at its chosen cadence and dispatches the returned controls. Mapping object
+control-action notes, and retains only the latest value of each level action (`isLevelAction`).
+The host calls `flush(mapping)` at its chosen cadence and dispatches the returned controls. Each
+returned `MidiControl` is `{ action, value, kind }`, where `kind` is `note` or `cc`, the message
+that produced it. `controlAction(action)` returns the live control an action sets, 1 to 8, or null,
+and `controlActionLevel(kind, value, current)` returns the level to set: `value` for a control
+change, the toggled `current` level for a note. Mapping object
 replacement clears queued controls and edge state; mutate neither a mapping in place nor the
 shared defaults. Call `reset()` when changing input or entering learning. The host owns device
 permission, scheduling and action execution.
@@ -103,7 +116,9 @@ can reuse the decoder and buffer while keeping its own transport and scheduling 
 
 `node packages/renderer-browser/bench/midi.ts` exercises configured startup, portable transfer,
 keyboard file selection, invalid imports, learning, reset, scene isolation, popup ownership,
-journaled actions and legacy/browser persistence with synthetic Web MIDI and audio input.
-Core tests cover message/key validation, bounded profiles, coalescing and stale-value removal.
+journaled actions, live controls from a knob and a pad on one action, the control sliders and
+legacy/browser persistence with synthetic Web MIDI and audio input. Core tests cover message/key
+validation, bounded profiles, coalescing, stale-value removal and a note and a control change at
+full value reaching one control action with different results.
 Physical controller behavior, permissions across browsers and multi-hour MIDI input remain
 hardware qualification work.

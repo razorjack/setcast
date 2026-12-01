@@ -329,7 +329,7 @@ scene, input and output size. See [live audio input](docs/live-input.md) for rou
 configuration and browser limitations.
 
 Live [performance controls](docs/live-performance.md) add intensity, brightness, blackout,
-saved scene pads, automatic scene sequences, bar-aligned fades and MIDI mapping.
+eight live controls for modulation routes, saved scene pads, automatic scene sequences, bar-aligned fades and MIDI mapping.
 [Portable MIDI profiles](docs/midi-controls.md) provide project defaults, controller learning and JSON transfer between machines.
 [Camera test patterns](docs/camera-setup.md) provide configurable framing, grayscale, detail and motion samples with portable settings.
 [One-projector setup](docs/projector-setup.md) adds corner correction, crop, masks and venue profiles. Try `examples/live-backdrop` for a filmed
@@ -487,7 +487,8 @@ Modulation routes expose audio as `--mod-<target>` variables, so
 code. A route reads an audio feature (`bass`, `mids`, `highs`, `rms`, `onset`), a frequency band
 (`band:40-90` follows a kick), a built-in annotation (`since:drop`, `until:drop`, `in:breakdown`),
 an annotation kind of your own (`since:vj:strobe` after `{kind: vj:strobe, at: 0:45, data: {}}`
-in `annotations:`) or the tempo (`beat`, `bar`). [Modulation](docs/modulation.md) lists every
+in `annotations:`), the tempo (`beat`, `bar`) or a live control that the operator sets from a
+slider or a MIDI knob (`control:1`). [Modulation](docs/modulation.md) lists every
 source, its errors and two worked examples. The stage root also carries the timeline itself – `data-section`, `data-current-plays`,
 `--set-progress`, and seconds in `--since-drop`, `--until-drop`, `--until-breakdown`,
 `--since-rewind`, `--section-time` and friends – so `clamp(0, 1 - var(--since-drop) / 0.7, 1)` is

@@ -54,7 +54,8 @@ React components consume `useMixState()`, `useFrame()`, `useTime()`, `useComposi
 `useAudioFeatures()`, `useAudioHistory()` and `useModulation()` from `@setcast/core/react`.
 `timeSeconds` uses the original mix clock, including during a render slice. `composition`
 contains `width`, `height`, `durationSeconds`, the resolved `project` and optional `performance`
-values (`intensity`, `brightness`, both defaulting to 1). Audio features,
+values (`intensity`, `brightness`, both defaulting to 1, and `controls`, the live control levels
+that `control:<n>` routes read, each defaulting to 0). Audio features,
 waveforms and history describe the mixed master only. There is no per-play audio or meter.
 Media still uses Setcast's `Img`, `Video`, `useAsset` and renderer readiness bindings.
 
@@ -367,7 +368,8 @@ Tempo sources use the project's stated tempo. Kinds accepted as timeline sources
 `breakdown`, `buildup`, `section_end`, `rewind`, `technique`, `note` and any namespaced kind
 (`since:vj:strobe`). `in:` takes a section (`in:breakdown`, held until another section begins) or
 a namespaced kind (`in:vj:wash`, active from each annotation's `at` to its `until`). `band:40-90`
-reads the spectrum between two frequencies. The stage's `--since-*` and `--until-*` variables
+reads the spectrum between two frequencies, and `control:1` to `control:8` read the live controls
+that the operator sets from a slider or MIDI, the same value on every panel. The stage's `--since-*` and `--until-*` variables
 cover only the built-in kinds; a namespaced kind reaches CSS through a route's `--mod-<target>`.
 [Modulation](modulation.md) is the full reference of sources, errors and warnings.
 

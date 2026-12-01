@@ -61,16 +61,73 @@ listed below). They follow the theme's patch and precede the project's routes, s
 on the same target replaces one. A route with `range: [0, 0]` silences a reaction. The
 `in:<section>` source, added for effects but usable anywhere, is 1 while a section is current: it
 climbs over `window` seconds after the section starts and drops to 0 when another begins. Any
-route source works on an effect target, including a band (`band:40-90`) and your own annotation
-kinds (`since:vj:strobe`, `in:vj:wash`); [modulation](modulation.md) lists them all. When an effect
-samples a route at an earlier moment, as glitch and signal do, a namespaced kind is read with the
-mix of that moment and a band with the audio of that moment.
+route source works on an effect target, including a band (`band:40-90`), your own annotation
+kinds (`since:vj:strobe`, `in:vj:wash`) and a live control (`control:1`, see
+[Driving an effect from a knob](#driving-an-effect-from-a-knob)); [modulation](modulation.md) lists
+them all. When an effect samples a route at an earlier moment, as glitch and signal do, a
+namespaced kind is read with the mix of that moment and a band with the audio of that moment. A
+control is read at the level of the frame being drawn, live and in a replay alike, because a live
+session keeps no history of controls.
 
 Live performance `intensity` scales the audio features that every route reads, so it scales the
-audio reactions of effects as it scales visualizers. It does not scale `amount`. Brightness and
+audio reactions of effects as it scales visualizers. It does not scale `amount` or live controls. Brightness and
 blackout cover effects, because the dimmer sits above them. Journal replay reproduces live
 effects: they are part of the scene snapshot, and timeline reactions rest in live mode like any
 timeline route.
+
+## Driving an effect from a knob
+
+A [live control](live-performance.md#live-controls) lets the operator of `setcast live` set an
+effect's strength or one of its reactions from a slider or a MIDI controller. This setup puts the
+strength of vhs on a knob and switches glitch on and off with a pad. Save it as `live.yaml` in an
+empty directory:
+
+```yaml
+title: Knob check
+effects:
+  - name: vhs
+    amount: 1
+  - name: glitch
+    amount: 1
+modulation:
+  - { source: control:1, target: fx-vhs }
+  - { source: control:2, target: fx-glitch }
+performance:
+  controls: [0.5]
+midi:
+  name: Effect knobs
+  mapping:
+    cc:1:21: control-1
+    note:1:48: control-2
+```
+
+Check it with `setcast validate --live <directory>`, then run `setcast live <directory>` and start
+input. Each route writes an effect's strength target, so the strength of vhs is its `amount` times
+control 1 and the strength of glitch is its `amount` times control 2. `performance.controls`
+starts control 1 at 0.5 and leaves control 2 at 0, so the output opens with the tape at half
+strength and no glitch.
+
+Under **Intensity** and **Brightness** the operator panel shows **Control 1 · fx-vhs** at 50% and
+**Control 2 · fx-glitch** at 0%. Dragging Control 1 to 0% takes the tape away, and 100% gives the
+full effect. Raising Control 2 lets glitch burst on the music's onsets through its default
+`fx-glitch-trigger` route, harder and more often the higher the control.
+
+Route a control to an effect's strength or to a reaction that scales an amount. Glitch's
+`fx-glitch-trigger` is a poor target for a control: a slot fires when the trigger beats a seeded
+threshold, and a burst starts only after two slots that did not fire. Glitch reads the control at
+the level of the frame being drawn for every slot it samples, so a control held at 1 fires every
+slot and starts no burst at all.
+
+The `midi:` block maps both controls on channel 1. Open **MIDI controls**, choose **Connect MIDI**
+and select the controller. CC 21, a knob, sets control 1 and moves its slider. Note 48, a pad,
+toggles control 2: the first press sets it to 1 and switches glitch on, the next sets it to 0. Your
+controller's numbers likely differ: choose `control-1` or `control-2` under **Control** and press
+**Learn MIDI**, then move the knob or press the pad. A supplied mapping replaces the default one, so
+add the defaults from [live performance](live-performance.md#midi) to keep intensity, brightness,
+blackout and the scene pads on the controller.
+
+The control levels enter the session journal with the other performance changes, and
+`setcast replay` writes them into `automation:`, so the replay renders the same strengths.
 
 ## Mechanisms
 

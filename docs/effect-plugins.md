@@ -383,8 +383,10 @@ target without any route is absent from `modulation`, so read it with a fallback
 (default `[0, 1]`), `curve` (`linear`), `smooth` (0 s), `window` (1 s) and `when` are optional.
 Sources are the audio features `bass`, `mids`, `highs`, `rms` and `onset`; frequency bands such
 as `band:40-90`; the timeline sources `since:<kind>`, `until:<kind>`, `in:<section>` and
-`in:<namespace>:<name>`, on built-in or namespaced annotation kinds; and the tempo sources `beat`
-and `bar`. See [modulation](modulation.md) for their meaning and grammar. A default route on a
+`in:<namespace>:<name>`, on built-in or namespaced annotation kinds; the tempo sources `beat`
+and `bar`; and the live controls `control:1` to `control:8`. See [modulation](modulation.md) for
+their meaning and grammar. A default route on a control leaves the effect to the operator's slider
+or MIDI knob, and rests at `range[0]` in a recorded project that never sets the control. A default route on a
 namespaced kind rests until a project writes annotations of that kind, so name the kind in your
 package's documentation.
 
@@ -542,7 +544,7 @@ translucent pixels.
 Package effects work in `setcast live`. List every package that a recalled scene needs in the
 root `live.yaml`'s `plugins:`, because the session bundles its plugins once at startup. Timeline
 sources (`since:drop`, `in:breakdown`, …) rest in live output, because a live session has no
-annotations; audio and tempo sources react. `project.travel` is null live, and `project.mix` is
+annotations; audio, tempo and live control (`control:<n>`) sources react. `project.travel` is null live, and `project.mix` is
 null. Live `intensity` scales the audio features every route reads, and brightness and blackout
 cover effects.
 

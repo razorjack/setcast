@@ -1,7 +1,7 @@
 # Modulation
 
-A modulation route turns a signal from the audio, the mix timeline or the tempo into a CSS custom
-property on the stage root. A theme or a `css:` file reads it as `--mod-<target>`, so a design can
+A modulation route turns a signal from the audio, the mix timeline, the tempo or a live control
+into a CSS custom property on the stage root. A theme or a `css:` file reads it as `--mod-<target>`, so a design can
 react to the music without code.
 
 ```yaml
@@ -10,6 +10,7 @@ modulation:
   - { source: since:drop, target: flash, window: 0.8, curve: pow2 }
   - { source: band:40-90, target: kick }
   - { source: since:vj:strobe, target: strobe, window: 0.5 }
+  - { source: control:1, target: glow }
 ```
 
 Every source is a number from 0 to 1. The route shapes it with `curve`, maps it onto `range` and
@@ -90,6 +91,40 @@ kind reaches CSS through a route's `--mod-<target>`.
 | `beat` | 1 on each beat, falling to 0 just before the next; 0 without `bpm:`         |
 | `bar`  | 1 on each bar's downbeat, falling to 0 just before the next; 0 without `bpm:` |
 
+### Live controls
+
+| Source        | Value                                                    |
+| ------------- | -------------------------------------------------------- |
+| `control:<n>` | The level of live control `n`, from 1 to 8; 0 when unset |
+
+A control is a level from 0 to 1 that the operator sets in `setcast live`, from a slider in the
+operator panel or a MIDI knob or pad mapped to `control-<n>` (see
+[live performance](live-performance.md#live-controls)). A route on it drives any target, including
+an effect's strength `fx-<name>` and its reactions; [effects](effects.md#driving-an-effect-from-a-knob)
+works through an example. The source is the control's level as it is, so the intensity fader does
+not scale it, and neither `smooth` nor `window` applies. `n` is a whole number from 1 to 8 without
+leading zeros.
+
+A control belongs to the performance, like intensity and brightness: `performance.controls` lists
+the levels, control 1 first, and a control without an entry is 0. A live session starts from the
+levels in `live.yaml`, and a scene recall keeps the current levels. The journal records each
+change, and `setcast replay` writes them into `automation:`, so the replay draws the same values.
+A recorded project can also set the levels and ramp them by hand:
+
+```yaml
+performance: { controls: [0] }
+automation:
+  - { at: 90, from: { controls: [0] }, to: { controls: [1] }, duration: 8 }
+modulation:
+  - { source: control:1, target: glow }
+```
+
+`glow` rests at 0 until 1:30 and climbs to 1 over eight seconds. An `automation:` entry's `from`
+and `to` are whole performance states, so an omitted `intensity` or `brightness` is 1, and its
+`at` is in seconds. A ramp interpolates each control, with a missing entry counting as 0. An effect
+that samples a route at an earlier moment, such as glitch, reads the controls of the frame being
+drawn, because a live session keeps no history of them.
+
 ## Scope
 
 A `scope: mix` route reads mix annotations and the mix's section, and writes a stage variable. A
@@ -97,7 +132,8 @@ A `scope: mix` route reads mix annotations and the mix's section, and writes a s
 reads annotations scoped to that play (`scope: {plays: [...]}`, and mix drops that name it among
 `participants`) and the play's own section. It resets with the play's run: an annotation before
 the run started does not count after the play returns. This holds for built-in and namespaced
-kinds alike. Audio and tempo sources read the master on a panel too.
+kinds alike. Audio and tempo sources read the master on a panel too, and a control source reads
+the same control on every panel.
 
 ```yaml
 annotations:
@@ -124,6 +160,7 @@ how to write the source. These near misses each get their own message:
 | `band:40-90hz` | Frequencies are plain numbers in Hz, without a unit                      |
 | `band:90-40`   | The low frequency comes first                                            |
 | `band:10-90`   | Bands lie within 30 to 16000 Hz                                          |
+| `control:0`, `control:9`, `control:`, `control:1.5`, `control:x` | A control is a whole number from 1 to 8 |
 
 The same schema checks theme patches and the default routes of [effect packages](effect-plugins.md),
 whose errors name the package and the route.
@@ -137,13 +174,16 @@ Loading warns, and continues, when a route cannot move:
   `range[0]`, and the warning shows an annotation to add.
 - An `in:` route on a namespaced kind whose annotations in its scope have no `until`. The route
   rests at `range[0]`.
-- `beat` or `bar` without `bpm:`, `smooth` on a source that is not audio, `window` on an audio
-  source, and `when: drop` in a set without drops.
+- A route on `control:<n>` in a recorded project where neither `performance.controls` nor an
+  `automation:` entry gives control `n` a level. The route rests at `range[0]`.
+- `beat` or `bar` without `bpm:`, `smooth` on a source that is not audio, `window` on an audio or
+  control source, and `when: drop` in a set without drops.
 
 In a project with recorded `scenes:`, each scene's routes are checked against the project's mix,
 and a warning several scenes share names them all once. Live input has no annotations, so a live
 scene warns that its timeline routes rest. That warning covers the routes written in `live.yaml`,
-not the defaults of a theme or an effect. The `smooth` and `window` warnings are given for recorded
+not the defaults of a theme or an effect. A `scope: mix` control route without `when:` reacts live,
+because the operator sets controls from the panel or MIDI, so the warning leaves it out. The `smooth` and `window` warnings are given for recorded
 projects only, and `window: 1` is never reported because it is the default.
 
 ## Example: a strobe cue
