@@ -1,7 +1,6 @@
 import {
-  controlAction,
   controlActionLevel,
-  scenePad,
+  parseMidiAction,
   type MidiControl,
   type ResolvedLiveProject,
 } from '@setcast/core';
@@ -9,14 +8,18 @@ import { useSequence } from './sequence-session.ts';
 import { usePreparedScene } from './prepared-scene.ts';
 import { usePerformance, type LivePerformance } from './performance.ts';
 import { useSceneBank, useSceneRecall, type SceneBank, type SceneRecall } from './bank.tsx';
-import { useSessionJournal } from './journal.tsx';
+import { useSessionJournal, type JournalProps } from './journal.tsx';
 import { useMidi } from './midi.ts';
 import type { SceneControl } from './scene-control.ts';
 import type { LiveInput } from './input.ts';
 import { useAnnouncements } from './announcements.ts';
+import { useLiveCues, type LiveCues } from './cues.ts';
 import type { Report } from '../player/report.ts';
 
-/** What the operator plays during the set: levels, scene recall, the sequence, MIDI and the journal. */
+/**
+ * What the operator plays during the set: levels, cues, scene recall, the sequence, MIDI and the
+ * journal.
+ */
 export function useLiveShow(
   initial: ResolvedLiveProject,
   input: LiveInput,
@@ -39,7 +42,7 @@ export function useLiveShow(
     report,
     audio: input.capture.audio,
   });
-  const journal = useSessionJournal({
+  const { journal, cues } = useJournalCues({
     input,
     report,
     art: prepared.art,
@@ -53,10 +56,11 @@ export function useLiveShow(
     report,
   });
   const announcements = useAnnouncements(input, journal);
-  const dispatch = midiDispatch({ input, scene, performance, bank, recall: manualRecall });
+  const dispatch = midiDispatch({ input, scene, performance, bank, cues, recall: manualRecall });
   const midi = useMidi(dispatch, report, initial.live.midi);
   return {
     announcements,
+    cues,
     performance,
     bank,
     recall: manualRecall,
@@ -72,40 +76,56 @@ export function useLiveShow(
 
 export type LiveShow = ReturnType<typeof useLiveShow>;
 
-function midiDispatch({
-  input,
-  scene,
-  performance,
-  bank,
-  recall,
-}: {
+/** The journal and the session's cues, which leave the stage when the journal starts. */
+function useJournalCues(options: Omit<JournalProps, 'started'>) {
+  const journal = useSessionJournal({ ...options, started: () => cues.clear() });
+  const cues = useLiveCues({ input: options.input, journal, report: options.report });
+  return { journal, cues };
+}
+
+interface Dispatch {
   input: LiveInput;
   scene: SceneControl;
   performance: LivePerformance;
   bank: SceneBank;
+  cues: LiveCues;
   recall: SceneRecall;
-}) {
+}
+
+function midiDispatch(target: Dispatch) {
   return ({ action, value, kind }: MidiControl) => {
-    const control = controlAction(action);
-    if (control !== null)
-      performance.setControl(
-        control,
-        controlActionLevel(kind, value, performance.control(control)),
-      );
-    else if (action === 'intensity') performance.change({ intensity: value * 2 });
-    else if (action === 'brightness') performance.change({ brightness: value });
-    else if (action === 'blackout') performance.toggleBlackout();
-    else if (action === 'branding') scene.branding.toggle('visible');
-    else if (action === 'messages') scene.branding.toggle('messages');
-    else recallPad(scenePad(action), { input, bank, recall });
+    const parsed = parseMidiAction(action);
+    switch (parsed.kind) {
+      case 'level':
+        if (parsed.level === 'intensity') target.performance.change({ intensity: value * 2 });
+        else target.performance.change({ brightness: value });
+        return;
+      case 'control':
+        target.performance.setControl(
+          parsed.control,
+          controlActionLevel(kind, value, target.performance.control(parsed.control)),
+        );
+        return;
+      case 'toggle':
+        toggle(parsed.toggle, target);
+        return;
+      case 'scene':
+        recallPad(parsed.pad, target);
+        return;
+      case 'cue':
+        target.cues.fire(parsed.cue);
+    }
   };
 }
 
-function recallPad(
-  pad: number | null,
-  { input, bank, recall }: { input: LiveInput; bank: SceneBank; recall: SceneRecall },
-) {
-  if (pad === null || input.snapshot.status.phase !== 'running') return;
+function toggle(name: 'blackout' | 'branding' | 'messages', { performance, scene }: Dispatch) {
+  if (name === 'blackout') performance.toggleBlackout();
+  else if (name === 'branding') scene.branding.toggle('visible');
+  else scene.branding.toggle('messages');
+}
+
+function recallPad(pad: number, { input, bank, recall }: Dispatch) {
+  if (input.snapshot.status.phase !== 'running') return;
   const selected = bank.scenes[pad];
   if (selected) void recall.start(selected.preset);
 }

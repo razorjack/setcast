@@ -1,6 +1,6 @@
 import { ProfileImport } from './profile-import.tsx';
 import { useState } from 'react';
-import { MIDI_ACTIONS, type MidiAction } from '@setcast/core';
+import { CUE_KINDS, MIDI_ACTIONS, MidiActionSchema } from '@setcast/core';
 import type { LiveMidi } from './midi.ts';
 
 type Props = { midi: LiveMidi };
@@ -39,45 +39,72 @@ export function MidiControls({ midi }: Props) {
   );
 }
 
+/** The learn list: every fixed action, the built-in cue actions and one for a namespaced cue. */
+const LEARN_CHOICES = [...MIDI_ACTIONS, ...CUE_KINDS.map((kind) => `cue:${kind}`)];
+const NAMESPACED_CUE = 'cue:<namespace>:<name>';
+
 function MidiMappingControls({ midi }: Props) {
-  const [target, setTarget] = useState<MidiAction>('intensity');
+  const [choice, setChoice] = useState('intensity');
+  const [cueKind, setCueKind] = useState('');
+  const namespaced = choice === NAMESPACED_CUE;
+  const action = MidiActionSchema.safeParse(namespaced ? `cue:${cueKind.trim()}` : choice);
+  const problem = namespaced && cueKind.trim() && action.error?.issues[0]?.message;
   return (
     <div className="sc-performance-timing">
-      <label>
-        MIDI input
-        <select
-          aria-label="MIDI input"
-          value={midi.selected}
-          onChange={(event) => midi.select(event.target.value)}
-        >
-          <option value="">Choose input</option>
-          {midi.devices.map((device) => (
-            <option key={device.id} value={device.id}>
-              {device.name ?? device.id}
-            </option>
-          ))}
-        </select>
-      </label>
+      <MidiInputChoice midi={midi} />
       <label>
         Control
         <select
           aria-label="MIDI action"
-          value={target}
-          onChange={(event) => setTarget(event.target.value as MidiAction)}
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
         >
-          {MIDI_ACTIONS.map((choice) => (
-            <option key={choice}>{choice}</option>
+          {LEARN_CHOICES.map((entry) => (
+            <option key={entry}>{entry}</option>
           ))}
+          <option>{NAMESPACED_CUE}</option>
         </select>
       </label>
+      {namespaced && (
+        <label>
+          Cue kind
+          <input
+            aria-label="MIDI cue kind"
+            placeholder="vj:strobe"
+            value={cueKind}
+            onChange={(event) => setCueKind(event.target.value)}
+          />
+        </label>
+      )}
       <button
         className="sc-button"
-        disabled={!midi.selected}
-        onClick={() => midi.learn(midi.learning ? null : target)}
+        disabled={!midi.selected || (!midi.learning && !action.success)}
+        onClick={() => midi.learn(midi.learning ? null : (action.data ?? null))}
       >
         {midi.learning ? 'Cancel learning' : 'Learn MIDI'}
       </button>
+      {problem && <p>{problem}</p>}
     </div>
+  );
+}
+
+function MidiInputChoice({ midi }: Props) {
+  return (
+    <label>
+      MIDI input
+      <select
+        aria-label="MIDI input"
+        value={midi.selected}
+        onChange={(event) => midi.select(event.target.value)}
+      >
+        <option value="">Choose input</option>
+        {midi.devices.map((device) => (
+          <option key={device.id} value={device.id}>
+            {device.name ?? device.id}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

@@ -20,11 +20,11 @@ export function useAnnouncements(
     running: input.snapshot.status.phase === 'running',
     announce: (text: string, seconds: number) => {
       setList([{ at: now(), text, seconds }]);
-      journal.event({ type: 'announcement', sample: journal.sample(), text, seconds });
+      void journal.event({ type: 'announcement', sample: journal.sample(), text, seconds });
     },
     clear: () => {
       setList((current) => endAnnouncement(current, now()));
-      journal.event({ type: 'announcement_end', sample: journal.sample() });
+      void journal.event({ type: 'announcement_end', sample: journal.sample() });
     },
     showing: messageAt(null, list, now()) !== null,
   };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { controlTargets, type ModRoute } from '@setcast/core';
 import { ScenePads } from './bank.tsx';
+import { CueControls } from './cue-controls.tsx';
 import { MidiControls } from './midi-controls.tsx';
 import { SequenceControls } from './sequence-controls.tsx';
 import type { LiveShow } from './show.ts';
@@ -40,6 +41,7 @@ export function PerformanceControls({ show, available, running }: Props) {
         </button>
       </div>
       <ControlFaders performance={performance} routes={show.shown.modulation} />
+      <CueControls cues={show.cues} running={running} />
       <ScenePads
         bank={show.bank}
         recall={show.recall}

@@ -51,6 +51,7 @@ export function LivePlayer({
         analyzer={input.snapshot.analyzer}
         frame={input.snapshot.frame}
         announcements={show.announcements.list}
+        cues={show.cues.list}
         report={player.report}
         performance={show.performance.value()}
         renderScale={setup.output.renderScale}

@@ -1,8 +1,8 @@
 import {
-  controlAction,
   controlActionLevel,
   isLevelAction,
   midiKey,
+  parseMidiAction,
   type MidiAction,
   type MidiMapping,
   type MidiMessage,
@@ -27,7 +27,7 @@ export class MidiControlBuffer {
     const action = mapping[key];
     if (!action) return null;
     const control = { action, value: message.value, kind: message.kind };
-    if (message.kind === 'note' && controlAction(action) !== null) {
+    if (message.kind === 'note' && parseMidiAction(action).kind === 'control') {
       const queued = this.pending.get(action);
       if (!queued) return control;
       // The note toggles the level that the queued control change sets, which the host has not seen.

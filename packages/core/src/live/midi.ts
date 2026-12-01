@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { describeValue } from '../errors.ts';
+import { CUE_KINDS, CUE_KIND_PATTERN, readCueKind, type CueKind } from './cues.ts';
 
 export const MIDI_ACTIONS = [
   'intensity',
@@ -24,17 +25,82 @@ export const MIDI_ACTIONS = [
   'control-7',
   'control-8',
 ] as const;
-export type MidiAction = (typeof MIDI_ACTIONS)[number];
+/** A MIDI action: one of `MIDI_ACTIONS`, or `cue:<kind>` for a built-in or namespaced cue kind. */
+export type MidiAction = (typeof MIDI_ACTIONS)[number] | `cue:${CueKind}`;
 
-/** The live control an action sets, counted from 1, or null when it sets none. */
-export function controlAction(action: MidiAction): number | null {
-  if (!action.startsWith('control-')) return null;
-  return Number(action.slice('control-'.length));
+/** What an action does, as `parseMidiAction` classifies it. */
+export type ParsedMidiAction =
+  /** Sets intensity or brightness from a control change. */
+  | { kind: 'level'; level: 'intensity' | 'brightness' }
+  /** Sets a live control, counted from 1: a control change sets it, a note toggles it. */
+  | { kind: 'control'; control: number }
+  /** Recalls a scene pad, counted from 0. */
+  | { kind: 'scene'; pad: number }
+  /** Switches blackout, the branding identity or the messages on or off. */
+  | { kind: 'toggle'; toggle: 'blackout' | 'branding' | 'messages' }
+  /** Fires a cue of this kind. */
+  | { kind: 'cue'; cue: CueKind };
+
+const ACTION_GRAMMAR = `Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8, control-1 through control-8, or cue:<kind> with <kind> one of ${CUE_KINDS.join(', ')} or a namespaced kind such as vj:strobe.`;
+const CUE_ACTION_PATTERN = new RegExp(`^cue:${CUE_KIND_PATTERN}$`);
+
+/**
+ * What `action` does. The one classifier of actions: the MIDI buffer, the dispatcher and the
+ * learn list all use it. `action` must have passed `MidiMappingSchema`.
+ */
+export function parseMidiAction(action: string): ParsedMidiAction {
+  const parsed = readAction(action);
+  if ('problem' in parsed)
+    throw new TypeError(
+      `parseMidiAction() received "${action}", which is not a MIDI action: ${parsed.problem} Validate mappings with MidiMappingSchema first.`,
+    );
+  return parsed;
 }
 
+function readAction(action: string): ParsedMidiAction | { problem: string } {
+  if (action === 'intensity' || action === 'brightness') return { kind: 'level', level: action };
+  if (action === 'blackout' || action === 'branding' || action === 'messages')
+    return { kind: 'toggle', toggle: action };
+  if ((MIDI_ACTIONS as readonly string[]).includes(action)) {
+    const [name, number] = action.split('-') as [string, string];
+    if (name === 'scene') return { kind: 'scene', pad: Number(number) - 1 };
+    return { kind: 'control', control: Number(number) };
+  }
+  if (action.startsWith('cue:')) {
+    const kind = readCueKind(action.slice('cue:'.length));
+    if ('problem' in kind) return { problem: `MIDI action "${action}": ${kind.problem}` };
+    return { kind: 'cue', cue: kind.kind };
+  }
+  return { problem: `MIDI action ${describeValue(action)} does not exist. ${ACTION_GRAMMAR}` };
+}
+
+function actionError(input: unknown): string {
+  if (typeof input !== 'string')
+    return `MIDI action must be text; received ${describeValue(input)}. ${ACTION_GRAMMAR}`;
+  const parsed = readAction(input);
+  return 'problem' in parsed ? parsed.problem : `Unknown MIDI action "${input}". ${ACTION_GRAMMAR}`;
+}
+
+/**
+ * A mapping's action: one of `MIDI_ACTIONS` or a cue action. The union keeps the JSON Schema an
+ * `anyOf` of the names and the pattern. Text fails only the pattern branch, which therefore
+ * carries the message; anything else fails both branches and reaches the union's message.
+ */
+export const MidiActionSchema = z
+  .union(
+    [
+      z.enum(MIDI_ACTIONS),
+      z.string().regex(CUE_ACTION_PATTERN, { error: (issue) => actionError(issue.input) }),
+    ],
+    { error: (issue) => actionError(issue.input) },
+  )
+  .transform((action) => action as MidiAction);
+
 /** Actions that set a level from a control change; the MIDI buffer coalesces their values. */
-export const isLevelAction = (action: MidiAction): boolean =>
-  action === 'intensity' || action === 'brightness' || controlAction(action) !== null;
+export function isLevelAction(action: MidiAction): boolean {
+  const parsed = parseMidiAction(action);
+  return parsed.kind === 'level' || parsed.kind === 'control';
+}
 
 /**
  * The level a control action sets. A control change sets its value; a note-on toggles the
@@ -49,11 +115,6 @@ export function controlActionLevel(
   return current === 0 ? 1 : 0;
 }
 
-/** The scene pad an action recalls, counted from 0, or null when it recalls none. */
-export function scenePad(action: MidiAction): number | null {
-  if (!action.startsWith('scene-')) return null;
-  return Number(action.slice('scene-'.length)) - 1;
-}
 export interface MidiMessage {
   kind: 'note' | 'cc';
   channel: number;
@@ -68,13 +129,7 @@ const MidiKeySchema = z
       'Use note:channel:number or cc:channel:number, with channel 1–16 and number 0–127 (no leading zeros).',
   });
 const mappingRecord = z
-  .record(
-    MidiKeySchema,
-    z.enum(MIDI_ACTIONS, {
-      error: (issue) =>
-        `MIDI action ${describeValue(issue.input)} does not exist. Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.`,
-    }),
-  )
+  .record(MidiKeySchema, MidiActionSchema)
   .refine((mapping) => Object.keys(mapping).length <= 256, {
     error: 'Use at most 256 MIDI mappings in one profile.',
   });
@@ -155,7 +210,7 @@ export function learnMidiMapping(
   action: MidiAction,
 ): MidiMapping {
   MidiKeySchema.parse(key);
-  z.enum(MIDI_ACTIONS).parse(action);
+  MidiActionSchema.parse(action);
   return MidiMappingSchema.parse(
     Object.fromEntries([
       ...Object.entries(mapping).filter(([entry, target]) => entry !== key && target !== action),

@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   Announcement,
+  LiveCue,
   PerformanceState,
   AudioAnalyzer,
   ResolvedLiveProject,
@@ -27,6 +28,7 @@ interface SceneProps {
   project: ResolvedLiveProject;
   performance?: PerformanceState;
   announcements?: readonly Announcement[];
+  cues?: readonly LiveCue[];
   onReady?: (project: ResolvedLiveProject) => void;
   onFailure?: () => void;
   analyzer: AudioAnalyzer;
@@ -98,6 +100,7 @@ function SceneLayers({
             <LiveScene
               performance={props.performance}
               announcements={props.announcements}
+              cues={props.cues}
               renderScale={props.renderScale}
               project={project}
               analyzer={props.analyzer}
@@ -152,6 +155,7 @@ const LiveScene = memo(function LiveScene({
   ready,
   performance,
   announcements,
+  cues,
   renderScale,
   document,
   report,
@@ -171,7 +175,14 @@ const LiveScene = memo(function LiveScene({
     [readiness, renderScale, document, report],
   );
   useReady(readiness, ready);
-  const resolved = resolveLiveFrame({ project, analyzer, frame, performance, announcements });
+  const resolved = resolveLiveFrame({
+    project,
+    analyzer,
+    frame,
+    performance,
+    announcements,
+    cues,
+  });
   return (
     <RendererProvider bindings={bindings}>
       <FrameProvider frame={resolved}>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  errorMessage,
   rampAt,
+  type CueData,
+  type CueKind,
   type PerformanceEvent,
   type SceneSelection,
   type SessionEvent,
@@ -10,12 +13,33 @@ import { playerWrite, uploadArt } from '../player/save.tsx';
 import type { LiveInput } from './input.ts';
 import type { Report } from '../player/report.ts';
 
-interface JournalProps {
+export interface JournalProps {
   input: LiveInput;
   performance?: () => PerformanceEvent;
   selection: Omit<SceneSelection, 'art'>;
   art: Art;
   report: Report;
+  /**
+   * Called when the journal takes its origin, before it opens. The journal records the performance
+   * from there, so the cues before it leave the stage.
+   */
+  started?: () => void;
+}
+
+/**
+ * Whether the journal wrote an entry: confirmed with its journal sample, or not written with the
+ * reason. The journal stops when an entry fails or its queue is full.
+ */
+export type JournalOutcome =
+  | { journaled: true; sample: number }
+  | { journaled: false; reason: 'queue-full' | 'opening-full' | 'failed'; message: string };
+
+/** A cue fired while the journal opens, journaled at its sample once it has. */
+interface OpeningCue {
+  sample: number;
+  kind: CueKind;
+  data?: CueData;
+  settle: (outcome: JournalOutcome | Promise<JournalOutcome>) => void;
 }
 
 export function SessionJournal({
@@ -30,7 +54,8 @@ export function SessionJournal({
       <summary>Session journal{journal.active ? ' · Recording events' : ''}</summary>
       <p>
         Records credits, cues, announcements and scene settings. Record mixer audio separately.
-        Starting a new input ends this journal.
+        Starting the journal clears the cues on stage, so start it before the set. Starting a new
+        input ends this journal.
       </p>
       <button
         className="sc-button"
@@ -62,28 +87,27 @@ function JournalEntries({ journal }: { journal: JournalRecorder }) {
         className="sc-button"
         disabled={!title.trim()}
         onClick={() =>
-          journal.event({ type: 'credit', sample: journal.sample(), title: title.trim(), artist })
+          void journal.event({
+            type: 'credit',
+            sample: journal.sample(),
+            title: title.trim(),
+            artist,
+          })
         }
       >
         Log track now
       </button>
-      <div>
-        {(['drop', 'breakdown', 'buildup', 'rewind', 'section_end'] as const).map((kind) => (
-          <button
-            className="sc-button"
-            key={kind}
-            onClick={() => journal.event({ type: 'cue', sample: journal.sample(), kind })}
-          >
-            {kind.replace('_', ' ')}
-          </button>
-        ))}
-      </div>
     </fieldset>
   );
 }
 
-/** At most this many ramps made while the journal opens are kept, within the write queue's 32. */
+/**
+ * At most this many ramps and cues made while the journal opens are kept. With the scene and the
+ * ramp at the origin they stay within the write queue's 32.
+ */
 const OPENING_RAMPS = 16;
+const OPENING_CUES = 12;
+const QUEUE_LIMIT = 32;
 
 export class JournalRecorder {
   file: string | null = null;
@@ -95,6 +119,8 @@ export class JournalRecorder {
   origin = 0;
   /** Ramps made while the journal opens, recorded once it has. */
   opening: PerformanceEvent[] = [];
+  /** Cues fired while the journal opens, recorded once it has. */
+  openingCues: OpeningCue[] = [];
   queue = Promise.resolve();
   props: JournalProps;
   changed: () => void;
@@ -112,9 +138,11 @@ export class JournalRecorder {
     if (!audio || this.starting || this.active || this.pending > 0) return;
     this.starting = true;
     this.opening = [];
+    this.openingCues = [];
     this.changed();
     try {
       this.origin = Math.round(audio.capturedTime * audio.sampleRate);
+      this.props.started?.();
       const atOrigin = this.props.performance?.();
       const saved = await playerWrite(
         '/journal/start',
@@ -135,27 +163,47 @@ export class JournalRecorder {
       this.starting = false;
       this.scene(this.props.selection, this.props.art, 0);
       this.initialPerformance(atOrigin);
+      this.recordOpening();
       if (audio !== this.props.input.capture.audio) this.stop();
     } catch (error) {
       this.props.report(String(error));
+      const message = `The journal did not open: ${errorMessage(error)}`;
+      for (const cue of this.openingCues)
+        cue.settle({ journaled: false, reason: 'failed', message });
     } finally {
       this.starting = false;
       this.opening = [];
+      this.openingCues = [];
       this.changed();
     }
   };
-  /** The ramp in progress at the journal's origin, then the ramps made while the journal opened. */
+  /** The ramp in progress at the journal's origin. */
   initialPerformance(ramp: PerformanceEvent | undefined) {
     if (!ramp || !this.audio) return;
     const now = this.origin / this.audio.sampleRate;
-    this.event({
+    void this.event({
       type: 'performance',
       sample: 0,
       from: rampAt(ramp, now),
       to: ramp.to,
       duration: Math.max(0, ramp.at + ramp.duration - now),
     });
-    for (const later of this.opening) this.performance(later);
+  }
+  /** The ramps and cues made while the journal opened, in the order of their samples. */
+  recordOpening() {
+    const ramps = this.opening.map((ramp) => ({
+      sample: this.rampSample(ramp),
+      record: () => this.performance(ramp),
+    }));
+    const cues = this.openingCues.map((cue) => ({
+      sample: cue.sample - this.origin,
+      record: () => cue.settle(this.cue(cue.sample, cue.kind, cue.data)!),
+    }));
+    const entries = [...ramps, ...cues].sort((first, second) => first.sample - second.sample);
+    for (const entry of entries) entry.record();
+  }
+  private rampSample(ramp: PerformanceEvent) {
+    return Math.max(0, Math.round(ramp.at * this.audio!.sampleRate) - this.origin);
   }
   performance = (ramp: PerformanceEvent) => {
     if (this.starting) {
@@ -165,23 +213,44 @@ export class JournalRecorder {
       return;
     }
     if (!this.audio) return;
-    const sample = Math.max(0, Math.round(ramp.at * this.audio.sampleRate) - this.origin);
-    this.event({
+    void this.event({
       type: 'performance',
-      sample,
+      sample: this.rampSample(ramp),
       from: ramp.from,
       to: ramp.to,
       duration: ramp.duration,
     });
   };
-  enqueue(task: () => Promise<void>) {
-    if (this.pending >= 32) {
+  /**
+   * Journals a cue at its capture sample. A cue fired while the journal opens waits for it, up to
+   * `OPENING_CUES` of them. Null when no journal records or opens.
+   */
+  cue = (sample: number, kind: CueKind, data?: CueData): Promise<JournalOutcome> | null => {
+    if (this.starting) return this.holdOpeningCue(sample, kind, data);
+    if (!this.active) return null;
+    const event: SessionEvent = { type: 'cue', sample: Math.max(0, sample - this.origin), kind };
+    if (data !== undefined) event.data = data;
+    return this.event(event);
+  };
+  private holdOpeningCue(sample: number, kind: CueKind, data?: CueData) {
+    if (this.openingCues.length >= OPENING_CUES)
+      return Promise.resolve<JournalOutcome>({
+        journaled: false,
+        reason: 'opening-full',
+        message: `The journal was still opening and already held ${OPENING_CUES} cues, so it did not record cue ${kind}. The cue is on stage; fire cues after the journal shows Recording events.`,
+      });
+    const outcome = Promise.withResolvers<JournalOutcome>();
+    this.openingCues.push({ sample, kind, data, settle: outcome.resolve });
+    return outcome.promise;
+  }
+  enqueue(sample: number, task: () => Promise<void>): Promise<JournalOutcome> {
+    if (this.pending >= QUEUE_LIMIT) {
       this.active = false;
-      this.props.report(
-        'Journal stopped because scene saves fell behind. Wait for pending writes before starting another.',
-      );
+      const message =
+        'Journal stopped because scene saves fell behind. Wait for pending writes before starting another.';
+      this.props.report(message);
       this.changed();
-      return;
+      return Promise.resolve({ journaled: false, reason: 'queue-full', message });
     }
     this.pending++;
     this.queue = this.queue
@@ -198,16 +267,25 @@ export class JournalRecorder {
         this.changed();
       });
     void this.queue.catch(() => {});
+    return this.queue.then(
+      () => ({ journaled: true, sample }),
+      (error: unknown) => ({
+        journaled: false,
+        reason: 'failed',
+        message: `Journal stopped: ${errorMessage(error)}`,
+      }),
+    );
   }
-  event = (event: SessionEvent) => {
-    if (!this.active) return;
+  /** Appends `event`; null when no journal records. */
+  event = (event: SessionEvent): Promise<JournalOutcome> | null => {
+    if (!this.active) return null;
     const journal = this.file;
-    this.enqueue(async () => {
+    return this.enqueue(event.sample, async () => {
       await playerWrite('/journal/append', JSON.stringify({ journal, event }));
     });
   };
   stop = () => {
-    this.event({ type: 'end', sample: this.sample() });
+    void this.event({ type: 'end', sample: this.sample() });
     this.active = false;
     this.changed();
   };
@@ -215,7 +293,7 @@ export class JournalRecorder {
     if (!this.active) return;
     const journal = this.file;
     const uploading = uploadArt(art);
-    this.enqueue(async () => {
+    void this.enqueue(sample, async () => {
       const artwork = await uploading;
       const saved = await playerWrite(
         '/journal/scene',

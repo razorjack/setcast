@@ -4,13 +4,13 @@ import {
   MidiConfigSchema,
   MidiMappingSchema,
   MidiProfileSchema,
-  controlAction,
   controlActionLevel,
   learnMidiMapping,
   midiMessage,
   midiKey,
-  scenePad,
+  parseMidiAction,
 } from './midi.ts';
+import { configurationSchema } from '../diagnostics/configuration-schema.ts';
 import { MidiControlBuffer } from './midi-buffer.ts';
 
 test('MIDI channel decoding rejects malformed bytes, note-off and clock', () => {
@@ -107,10 +107,54 @@ test('mapping replacement and reset discard buffered values and old button edges
   expect(controls.flush(replacement)).toEqual([]);
 });
 
-test('scene actions name their pad from 0; other actions name none', () => {
-  expect(scenePad('scene-1')).toBe(0);
-  expect(scenePad('scene-8')).toBe(7);
-  expect(scenePad('blackout')).toBeNull();
+test('the action classifier names levels, toggles, pads from 0, controls from 1 and cue kinds', () => {
+  expect(parseMidiAction('intensity')).toEqual({ kind: 'level', level: 'intensity' });
+  expect(parseMidiAction('messages')).toEqual({ kind: 'toggle', toggle: 'messages' });
+  expect(parseMidiAction('scene-1')).toEqual({ kind: 'scene', pad: 0 });
+  expect(parseMidiAction('scene-8')).toEqual({ kind: 'scene', pad: 7 });
+  expect(parseMidiAction('control-8')).toEqual({ kind: 'control', control: 8 });
+  expect(parseMidiAction('cue:drop')).toEqual({ kind: 'cue', cue: 'drop' });
+  expect(parseMidiAction('cue:vj:strobe')).toEqual({ kind: 'cue', cue: 'vj:strobe' });
+  expect(() => parseMidiAction('cue:strobe')).toThrow('Validate mappings with MidiMappingSchema');
+});
+
+test('cue actions map like other actions, and each near miss says what to write', () => {
+  const mapping = { 'note:1:40': 'cue:vj:strobe', 'cc:1:64': 'cue:section_end' };
+  expect(MidiMappingSchema.parse(mapping)).toEqual(mapping);
+  const message = (action: unknown) =>
+    MidiMappingSchema.safeParse({ 'note:1:40': action }).error?.issues[0]?.message;
+  expect(message('cue:')).toBe(
+    'MIDI action "cue:": The cue has no kind. Use drop, breakdown, buildup, rewind, section_end, or a namespaced kind with two nonempty parts, <namespace>:<name>, such as vj:strobe.',
+  );
+  expect(message('cue:strobe')).toMatch(
+    /^MIDI action "cue:strobe": Cue kind "strobe" is not built in\..* as in vj:strobe\.$/,
+  );
+  expect(message('cue:drop:x')).toBe(
+    'MIDI action "cue:drop:x": Cue kind "drop:x" uses the built-in kind drop as its namespace. Write drop alone for that cue, or choose a namespace of your own, as in vj:x.',
+  );
+  expect(message('cue:vj:strobe:x')).toMatch(/"vj:strobe:x" is not <namespace>:<name>/);
+  expect(message('cue:note')).toMatch(
+    /annotation kind that a cue cannot carry, because it needs text/,
+  );
+  expect(message('strobe')).toMatch(/^MIDI action "strobe" does not exist\. Choose .*cue:<kind>/);
+  expect(message(7)).toMatch(/^MIDI action must be text; received 7\./);
+});
+
+test('cue actions are triggers: a note fires, a control change fires on its rising edge', () => {
+  const controls = new MidiControlBuffer();
+  const mapping = { 'note:1:40': 'cue:vj:strobe', 'cc:1:64': 'cue:drop' } as const;
+  expect(controls.push(midiMessage([0x90, 40, 100])!, mapping)?.action).toBe('cue:vj:strobe');
+  expect(controls.push(midiMessage([0xb0, 64, 127])!, mapping)?.action).toBe('cue:drop');
+  expect(controls.push(midiMessage([0xb0, 64, 120])!, mapping)).toBeNull();
+  expect(controls.push(midiMessage([0xb0, 64, 0])!, mapping)).toBeNull();
+  expect(controls.push(midiMessage([0xb0, 64, 127])!, mapping)?.action).toBe('cue:drop');
+  expect(controls.flush(mapping)).toEqual([]);
+});
+
+test('the MIDI JSON Schema accepts cue actions by pattern and keeps the closed list', () => {
+  const schema = JSON.stringify(configurationSchema('midi'));
+  expect(schema).toContain('"pattern":"^cue:');
+  expect(schema).toContain('"control-8"');
 });
 
 test('control actions follow a control change and toggle on a note at the same full value', () => {
@@ -137,14 +181,15 @@ test('control actions follow a control change and toggle on a note at the same f
   expect(controls.push(midiMessage([0x90, 60, 127])!, mapping)?.value).toBe(1);
 });
 
-test('control actions name their control from 1 and map without a default', () => {
-  expect(controlAction('control-1')).toBe(1);
-  expect(controlAction('control-8')).toBe(8);
-  expect(controlAction('scene-1')).toBeNull();
-  expect(Object.values(DEFAULT_MIDI).some((action) => controlAction(action) !== null)).toBe(false);
+test('control and cue actions map without a default', () => {
+  expect(
+    Object.values(DEFAULT_MIDI).some((action) =>
+      ['control', 'cue'].includes(parseMidiAction(action).kind),
+    ),
+  ).toBe(false);
   expect(MidiMappingSchema.parse({ 'cc:1:20': 'control-8' })).toEqual({ 'cc:1:20': 'control-8' });
   const invalid = MidiMappingSchema.safeParse({ 'cc:1:20': 'control-9' });
   expect(invalid.error?.issues[0]?.message).toBe(
-    'MIDI action "control-9" does not exist. Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8 or control-1 through control-8.',
+    'MIDI action "control-9" does not exist. Choose intensity, brightness, blackout, branding, messages, scene-1 through scene-8, control-1 through control-8, or cue:<kind> with <kind> one of drop, breakdown, buildup, rewind, section_end or a namespaced kind such as vj:strobe.',
   );
 });
