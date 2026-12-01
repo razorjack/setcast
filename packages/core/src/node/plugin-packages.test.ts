@@ -270,7 +270,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
     await localPackage(join(project, `plugins/${name}`), schema, { name });
   await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toMatchObject({
     message:
-      'Plugin "empty" provides no plugins: its /setcast default export has no visualizers, effects or themes.',
+      'Plugin "empty" provides no plugins: its /setcast default export has no visualizers, effects, themes or importers.',
   });
   await expect(loadPlugins(project, ['./plugins/single'])).rejects.toMatchObject({
     message:
@@ -281,7 +281,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
     'Plugin "unknown" has an invalid /setcast default export: effects[0]: Unknown key "colour". A plugin takes: name, schema, routes, layers, travel, assets, css.',
   );
   await expect(loadPlugins(project, ['./plugins/themes'])).rejects.toThrow(
-    'Unknown key "theme". A definition takes: apiVersion, visualizers, effects, themes.',
+    'Unknown key "theme". A definition takes: apiVersion, visualizers, effects, themes, importers.',
   );
   await expect(loadPlugins(project, ['./plugins/hollow'])).rejects.toThrow(
     'Plugin "hollow" uses the single-plugin definition form (visualizer at the top level)',

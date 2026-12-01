@@ -146,17 +146,13 @@ export async function loadConfigPlugins(
   builtInThemes: Record<string, Theme>,
   options: { dependencies?: Set<string> } & PluginLoadOptions,
 ) {
-  const { plugins, themes, ...catalogs } = await loadPlugins(
-    root,
-    entries,
-    options.dependencies,
-    options,
-  );
+  const loaded = await loadPlugins(root, entries, options.dependencies, options);
+  const catalogs: PluginCatalogs = { visualizers: loaded.visualizers, effects: loaded.effects };
   return {
-    plugins,
+    plugins: loaded.plugins,
     catalogs,
-    themes: themeCatalog(builtInThemes, themes),
-    packageThemes: themeListings(themes),
+    themes: themeCatalog(builtInThemes, loaded.themes),
+    packageThemes: themeListings(loaded.themes),
   };
 }
 

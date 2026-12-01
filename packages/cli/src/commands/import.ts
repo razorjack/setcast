@@ -14,7 +14,7 @@ import {
   type ImportSource,
   type ListedImporter,
 } from '@setcast/core';
-import { CONFIG_FILE } from '@setcast/core/node';
+import { CONFIG_FILE, loadImporters } from '@setcast/core/node';
 import { parseDocument, stringify } from 'yaml';
 import { load } from '../project.ts';
 import { parseCommandArgs } from '../args.ts';
@@ -24,7 +24,9 @@ export const help = `setcast import <tracklist.txt> [--format plain] [--write] [
 
 Parses a tracklist into Setcast tracks and prints them as YAML.
   --write   replace the plays: section of setcast.yaml in <dir> (default: current directory)
-  --format  importer to use (default: auto-detect). Available: ${importers.names().join(', ')}`;
+  --format  importer to use (default: the first that recognizes the file). Built in:
+            ${importers.names().join(', ')}; the importers of the packages in <dir>'s plugins:
+            are offered too, and tried first`;
 
 interface ImportOptions {
   file: string;
@@ -38,11 +40,11 @@ export async function run(argv: string[]): Promise<void> {
 
   intro('import');
   const source = await readTracklist(options.file);
-  const listed = selectImporter(source, builtInImporters(), options.format);
+  const listed = selectImporter(source, await loadImporters(options.dir), options.format);
   const tracks = importPlays(listed, source);
   requireTracks(tracks, options.file);
 
-  showTracks(tracks, listed.importer.name);
+  showTracks(tracks, listed);
 
   if (!options.write) {
     printDraft(tracks, options.file);
@@ -86,10 +88,6 @@ export async function readTracklist(file: string): Promise<ImportSource> {
   }
 }
 
-function builtInImporters(): ListedImporter[] {
-  return importers.names().map((name) => ({ importer: importers.get(name), package: null }));
-}
-
 /** The importer `--format` names, or the first candidate that recognizes the file. */
 function selectImporter(
   source: ImportSource,
@@ -108,12 +106,13 @@ function selectImporter(
 
   throw new SetcastError(
     `No importer recognizes ${source.path}`,
-    `Lines should start with a timecode, e.g. "03:45 Artist - Title". Importers: ${names}.`,
+    `Plain tracklists need lines that start with a timecode, e.g. "03:45 Artist - Title". Choose an importer with --format; importers: ${names}.`,
   );
 }
 
-function showTracks(tracks: ImportedPlay[], importerName: string): void {
-  log.info(`${bold(String(tracks.length))} tracks via ${steel(importerName)} importer`);
+function showTracks(tracks: ImportedPlay[], { importer, package: from }: ListedImporter): void {
+  const origin = from ? ` from ${from}` : '';
+  log.info(`${bold(String(tracks.length))} tracks via ${steel(importer.name)} importer${origin}`);
   log.message(tracks.map(trackLine));
 }
 

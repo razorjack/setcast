@@ -343,24 +343,22 @@ const css = z
   .string({ error: 'css must be a path relative to the package root, such as ./pulse.css.' })
   .optional();
 const pluginError =
-  (kind: string, keys: string[]) =>
+  (kind: string, keys: string[], example = '{ name, schema }') =>
   (issue: { code?: string; keys?: string[]; input?: unknown }): string | undefined => {
     if (issue.code === 'unrecognized_keys')
       return `Unknown key "${issue.keys?.[0]}". A plugin takes: ${keys.join(', ')}.`;
-    if (issue.code === 'invalid_type') {
-      const example = kind === 'theme' ? '{ name, css }' : '{ name, schema }';
+    if (issue.code === 'invalid_type')
       return `Each ${kind} must be an object such as ${example}; received ${received(issue.input)}.`;
-    }
     return undefined;
   };
 
-/** A value as an error message shows it: JSON where it can, its type otherwise. */
 /** The message for a value that is not a list, or none for an error inside the list. */
 function listError(message: string) {
   return (issue: { code?: string; input?: unknown }) =>
     issue.code === 'invalid_type' ? `${message}; received ${received(issue.input)}.` : undefined;
 }
 
+/** A value as an error message shows it: JSON where it can, its type otherwise. */
 function received(value: unknown): string {
   if (typeof value === 'function') return 'a function';
   if (value === undefined) return 'undefined';
@@ -435,9 +433,29 @@ const ThemeDefinitionSchema = z.strictObject(
       })
       .optional(),
   },
-  { error: pluginError('theme', THEME_KEYS) },
+  { error: pluginError('theme', THEME_KEYS, '{ name, css }') },
 );
-const DEFINITION_KEYS = ['apiVersion', 'visualizers', 'effects', 'themes'];
+const pure = (key: string) =>
+  z.custom<(...args: unknown[]) => unknown>((value) => typeof value === 'function', {
+    error: (issue) =>
+      `${key} must be a function of the file, such as (source) => ${key === 'test' ? "source.text.startsWith('#')" : '[{ at: 0, title }]'}; received ${received(issue.input)}.`,
+  });
+const ImporterDefinitionSchema = z.strictObject(
+  {
+    name: pluginName,
+    description: optionalText('description must be text'),
+    test: pure('test'),
+    parse: pure('parse'),
+  },
+  {
+    error: pluginError(
+      'importer',
+      ['name', 'description', 'test', 'parse'],
+      '{ name, test, parse }',
+    ),
+  },
+);
+const DEFINITION_KEYS = ['apiVersion', 'visualizers', 'effects', 'themes', 'importers'];
 const DefinitionSchema = z.strictObject(
   {
     apiVersion: z.literal(1, {
@@ -451,6 +469,9 @@ const DefinitionSchema = z.strictObject(
       .optional(),
     themes: z
       .array(ThemeDefinitionSchema, { error: listError('themes must be a list') })
+      .optional(),
+    importers: z
+      .array(ImporterDefinitionSchema, { error: listError('importers must be a list') })
       .optional(),
   },
   {
@@ -471,13 +492,13 @@ function checkDefinition(definition: unknown, name: string): PackageDefinition {
     const at = issue.path ? `${issue.path}: ` : '';
     throw new SetcastError(
       `Plugin "${name}" has an invalid /setcast default export: ${at}${issue.message}`,
-      'Export { apiVersion: 1, visualizers: [{ name, schema }], effects: [{ name, schema }], themes: [{ name, css }] } with every list optional, building schemas with the zod peer (see docs/plugins.md#the-definition).',
+      'Export { apiVersion: 1, visualizers: [{ name, schema }], effects: [{ name, schema }], themes: [{ name, css }], importers: [{ name, test, parse }] } with every list optional, building schemas with the zod peer (see docs/plugins.md#the-definition).',
     );
   }
-  const { visualizers = [], effects = [], themes = [] } = parsed.data;
-  if (visualizers.length + effects.length + themes.length === 0)
+  const { visualizers = [], effects = [], themes = [], importers = [] } = parsed.data;
+  if (visualizers.length + effects.length + themes.length + importers.length === 0)
     throw new SetcastError(
-      `Plugin "${name}" provides no plugins: its /setcast default export has no visualizers, effects or themes.`,
+      `Plugin "${name}" provides no plugins: its /setcast default export has no visualizers, effects, themes or importers.`,
       'List at least one plugin, such as effects: [{ name: "leak", schema }] or themes: [{ name: "foundry", css: "./theme.css" }].',
     );
   return parsed.data as PackageDefinition;

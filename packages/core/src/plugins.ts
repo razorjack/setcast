@@ -3,6 +3,7 @@ import type { VisualizerSpec, VisualizerConfig, VisualizerInput } from './visual
 import type { EffectConfig, EffectInput } from './effects.ts';
 import type { ModRouteInput } from './modulation.ts';
 import type { TracklistCountsInput } from './mix/tracklist.ts';
+import type { Importer } from './importers/importer.ts';
 
 const packageName = /^(?:@[a-z0-9-][a-z0-9._-]*\/[a-z0-9_-][a-z0-9._-]*|[a-z0-9-][a-z0-9._-]*)$/;
 const packagePath = /^\.\.?\/[^\\]*$/;
@@ -88,12 +89,19 @@ export interface ThemeDefinition {
   tracklist?: TracklistCountsInput | false;
 }
 
+/**
+ * A tracklist importer as its package defines it: `test` and `parse` are pure functions of the
+ * file, run in Node from the isomorphic entry.
+ */
+export type ImporterDefinition = Importer;
+
 /** The default export of a plugin package's isomorphic `./setcast` entry. */
 export interface PackageDefinition {
   apiVersion: 1;
   visualizers?: VisualizerDefinition[];
   effects?: EffectDefinition[];
   themes?: ThemeDefinition[];
+  importers?: ImporterDefinition[];
 }
 
 interface ResolvedPackage {

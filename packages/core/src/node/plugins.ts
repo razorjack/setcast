@@ -8,6 +8,8 @@ import { Registry } from '../registry.ts';
 import { visualizers, type VisualizerSpec } from '../visualizers.ts';
 import { effects, type EffectSpec } from '../effects.ts';
 import { effectNameConflict, effectPluginSpec } from '../effect-plugins.ts';
+import { importers as builtInImporters } from '../importers/index.ts';
+import type { ListedImporter } from '../importers/importer.ts';
 import {
   isPackagePath,
   type EffectDefinition,
@@ -61,6 +63,8 @@ export interface LoadedPlugins extends PluginCatalogs {
   plugins: ResolvedPlugin[];
   /** The themes of the listed packages, in listing order; `themeCatalog` resolves them. */
   themes: PackageTheme[];
+  /** The importers of the listed packages, in listing order. */
+  importers: ListedImporter[];
 }
 
 /**
@@ -77,6 +81,7 @@ export async function loadPlugins(
   const catalogs = builtInCatalogs();
   const plugins: ResolvedPlugin[] = [];
   const themes: PackageTheme[] = [];
+  const importers: ListedImporter[] = [];
   const packages = [
     ...(await readPackages(root, entries, dependencies)),
     ...(await readEffectPackages(root, effectPackages, dependencies)),
@@ -89,9 +94,27 @@ export async function loadPlugins(
     listed.set(loaded.name, loaded);
     definitions.set(definitionKey(loaded.name, loaded.digest), loaded.definition);
     plugins.push(...addPackage(catalogs, loaded, effectsOnly));
-    if (!effectsOnly) themes.push(...packageThemes(loaded));
+    if (effectsOnly) continue;
+    themes.push(...packageThemes(loaded));
+    addImporters(importers, loaded);
   }
-  return { ...catalogs, plugins, themes };
+  return { ...catalogs, plugins, themes, importers };
+}
+
+/** Adds a package's importers; each name differs from the built-ins and every listed importer. */
+function addImporters(listed: ListedImporter[], loaded: PluginPackage) {
+  for (const importer of loaded.definition.importers ?? []) {
+    const other = listed.find((entry) => entry.importer.name === importer.name);
+    const owner = other ? `an importer of "${other.package}"` : 'a built-in importer';
+    if (other || builtInImporters.has(importer.name)) {
+      const names = [...builtInImporters.names(), ...listed.map((entry) => entry.importer.name)];
+      throw new SetcastError(
+        `Plugin "${loaded.name}" provides importer "${importer.name}", which is already ${owner}.`,
+        `Rename the package's importer, or list only one of the packages that provide "${importer.name}". Importers: ${names.join(', ')}.`,
+      );
+    }
+    listed.push({ importer, package: loaded.name });
+  }
 }
 
 function packageThemes(loaded: PluginPackage): PackageTheme[] {
