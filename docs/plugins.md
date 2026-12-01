@@ -296,16 +296,17 @@ recorded `scenes:` and saved scenes, and in the optional Remotion exporter. Each
 own catalog: listing a package in one project does not make its names available to another
 project loaded in the same process.
 
-Check a project and print schemas that include its plugins:
+Check a recorded project, a live directory, and print schemas that include a project's plugins:
 
 ```sh
 setcast validate . --json
-setcast validate . --live --json
+setcast validate ../my-live --live --json
 setcast schema effect --project . > effects.schema.json
 setcast schema visualizer --project . > visualizers.schema.json
 ```
 
-`schema --project` reads the recorded project's `plugins:` and adds the packages' schemas to the
+`validate --live` checks the `live.yaml` of the directory it is given; in a directory without one
+it validates the defaults and checks no plugin. `schema --project` reads the recorded project's `plugins:` and adds the packages' schemas to the
 `project`, `live`, `visualizer` and `effect` schemas. Plain `setcast schema` lists only built-ins.
 Neither command renders or probes media.
 
@@ -320,6 +321,11 @@ detects the change fails and keeps the previous project, rather than pairing new
 with old browser code. A command that starts a fresh process, such as `setcast still`, always
 reads the current files.
 
+In `setcast preview`, switching an effect on or off loads the project again with that selection.
+If the files changed since the shown revision, the switch fails with
+`The project changed while these effects loaded.`; wait for the preview to reload the edited
+project, then switch the effect again.
+
 ## Stored work
 
 `setcast render --resume` and `--cache` reuse earlier work only when nothing that affects the
@@ -333,13 +339,15 @@ may read any field of the project. Stored work is not shared across machines.
 ## Loader errors
 
 Every error names the package, the offending value and what to change. Errors marked _browser_
-appear in the page's console and the export's error output when the drawings are registered; the
-others appear when the project loads, before anything renders.
+appear when the page registers the drawings: an export fails at once with
+`The export page failed to start: …` followed by the message, and `play`, `preview` and `live`
+show it in the page's console. The others appear when the project loads, before anything renders.
 
 | Error | Cause | Fix |
 | --- | --- | --- |
 | `plugins entry "…" is neither an installed package name nor a local package path` | An absolute path, `~`, a backslash, a path without `./` or `../`, a URL or `name@version` | List a package name, or a path that starts with `./` or `../` and uses forward slashes |
-| `plugins contains a repeated entry` | The same entry twice | List each package once |
+| `plugins must be a list of installed package names or ./ and ../ paths` | `plugins:` is not a list | Write a YAML list, such as `plugins: [./plugins/leak]` |
+| `plugins lists "…" more than once` | The same entry twice | List each package once |
 | `plugins lists package "…" twice: as … and as …` | Two entries, such as a path and a name, resolve to packages with the same `name` | Keep one of the entries |
 | `Cannot resolve plugin "…" from …` | An installed package that Node cannot find from the configuration file's directory, or that lacks a `./setcast` or `./setcast/browser` export | Install it in the project; add both exports |
 | `Plugin "…" has no matching package.json with a version` | The resolved entry of an installed package is not inside a package with that `name` and a `version` | Give the package a `package.json` with both |
@@ -348,17 +356,25 @@ others appear when the project loads, before anything renders.
 | `Plugin package … is the project directory or contains it` | The path is `./`, `../` or another ancestor of the configuration file's directory | Keep the package in its own directory, such as `./plugins/leak` |
 | `Plugin package … has no package.json` | A local package directory without `package.json` | Add one with `name`, `type: module` and `exports` |
 | `Plugin package … has no name` / `has an invalid name "…"` | `name` is missing or breaks npm's name rules | Give it an npm package name |
-| `Plugin package … ("…") does not export ./setcast` / `./setcast/browser` | A local package without `exports`, or without one of the two subpaths | Add both subpaths to `exports`, each pointing at a file |
+| `Plugin package … ("…") does not export ./setcast` / `./setcast/browser` | A local package without one of the two subpaths in `exports`, or with a target that does not start with `./` | Add both subpaths to `exports`, each pointing at a file inside the package |
+| `Plugin "…" resolves ./setcast to …, which is outside the package` | A package without `exports`, for which Node found another package of the same name in `node_modules`, or an export that leads outside the package | Add both subpaths to `exports`, each pointing at a file inside the package |
+| `Plugin "…" resolves ./setcast to …, which is not a JavaScript ES module` (or `./setcast/browser`) | An entry file that is `.cjs`, `.ts` or another type, or a `.js` file without `"type": "module"` | Use `.mjs` files, or `.js` files with `"type": "module"` |
 | `… is not valid JSON` | A `package.json` that does not parse | Fix its syntax |
+| `… package.json is null, not a JSON object` (or `an array`, …) | A `package.json` whose value is not an object | Write it as an object with at least `name` |
+| `Plugin "…" cannot load its /setcast definition (…): …` | A syntax error in the definition, or an import of a file that does not exist | Fix the module; relative imports need their extension, such as `./shared.js` |
+| `Plugin file … imports "…", which the Setcast running this command does not provide` | A package imports a peer subpath that Setcast's own `zod`, `react`, `react-dom` or `@setcast/core` does not export, or `react-dom` from its definition in Node. A package's own copy of a peer is never used | Import only the entry points those packages export; keep `react-dom` out of `./setcast` |
 | `Plugin package contains a symbolic link or special file` | A link or device file outside `node_modules` | Ship regular files |
-| `Plugin "…" has an invalid /setcast default export: …` | Wrong field type, missing `apiVersion: 1`, a name that breaks the name rule, a schema that is not built with the host's Zod, or an unknown key in a plugin or at the top level | Match [the definition](#the-definition) |
+| `Plugin "…" has an invalid /setcast default export: …` | Wrong field type, `apiVersion` other than `1`, a plugin that is not an object, an `assets` item that is not a field name, a name that breaks the name rule, a schema that is not built with the host's Zod, or an unknown key in a plugin or at the top level. The message shows the path and the received value | Match [the definition](#the-definition) |
 | `Plugin "…" provides no plugins` | `visualizers` and `effects` are both missing or empty | List at least one plugin |
 | `Plugin "…" uses the single-plugin definition form` | A top-level `visualizer`, `effect` or `assets` key | Rewrite as the hint shows: lists per kind, `assets` inside each plugin |
-| `Plugin "…" gives … the stylesheet "…", which is outside the package` / `which is not a .css file` / `which does not exist` | A `css` path that leaves the package, names another file type or a missing file | Point `css` at a `.css` file inside the package |
+| `Plugin "…" gives … the stylesheet "…", which is outside the package` / `which is not a .css file` / `which does not exist` | A `css` path that leaves the package, lies in its `node_modules`, names another file type or a missing file | Point `css` at a `.css` file inside the package |
+| `Plugin "…" gives … the stylesheet "…", which links to a file outside the package` | The stylesheet is a link | Ship it as a regular file |
+| `Plugin "…" gives … the stylesheet "…", which references url(…), a file that does not exist` / `url(…) outside the package` | A relative `url()` whose file is missing, outside the package or in its `node_modules` | Add the file to the package; `url()` paths are relative to the stylesheet |
 | `Plugin "…" gives … the stylesheet "…", which contains @import` | `@import` in a plugin stylesheet | Copy the imported rules into the stylesheet |
-| `Plugin "…" gives … the stylesheet "…", which contains !important` | `!important` in any spelling, also inside a string | Remove it; raise specificity or set the property inline |
+| `Plugin "…" gives … the stylesheet "…", which contains !important` | `!important` in any spelling, also inside a string or written with CSS escapes | Remove it; raise specificity or set the property inline |
 | `Plugin "…" declares unknown asset field "…" for … "…"` | A field in `assets` that the plugin's schema lacks | Add the field to the schema |
-| `Plugin "…" has an invalid schema for "…"` | A visualizer schema that is not a JSON-compatible object with `name: z.literal(name)` | See [visualizer packages](visualizer-plugins.md) |
+| `Plugin "…" has an invalid schema for "…"` | A visualizer schema that is not an object with `name: z.literal(name)` | See [visualizer packages](visualizer-plugins.md) |
+| `Plugin "…" has a visualizer schema for "…" that JSON Schema cannot represent` | Functions, transforms or other types without a JSON form | Use JSON-compatible Zod types |
 | `Plugin "…" provides visualizer "…", which is already a visualizer` | A built-in, another plugin of the package or another listed package has the name | Rename, or list only one of the packages |
 | `Plugin "…" provides effect "…", but "…" is already an effect` | A built-in, another plugin of the package or another listed package has the name | Rename, or list only one of the packages |
 | `… would own fx-…, a reaction target of "…"` | One effect name is another followed by a hyphen, such as `grain-flicker` | Rename so neither name extends the other |
@@ -370,18 +386,19 @@ others appear when the project loads, before anything renders.
 | `Plugin "…" routes <effect>.routes[i] to "…", outside its own targets` | A route target other than `fx-<name>` or `fx-<name>-<reaction>` with a nonempty reaction | Use the effect's own targets |
 | `Plugin "…" gives <effect>.routes[i] scope: play` | Effects read stage modulation only | Remove `scope` |
 | `Conflicting packages provide … "…": a and b` | The project and a recorded scene use different packages for one plugin name | Use one package everywhere |
-| `Plugin "…" has different contents in the project and one of its scenes` | The project and a recorded scene reach different versions or copies of one package name | Load one copy: install one version, or list the same directory |
+| `Plugin "…" has different contents in the project and one of its scenes: … and …` | The project and a recorded scene reach different versions or copies of one package name; the message names both listings | Load one copy: install one version, or list the same directory |
 | `… in another scene of this project` | An effect name in one scene extends one in another scene | Rename; scenes share one bundle |
 | `Plugin "…" is not in the running browser bundle` | A recalled scene needs a package that preview or live did not bundle at startup | Add it to the root `plugins:` and restart |
-| `… file not found` / `… is not a file inside the project` / `Plugin media must be a nonempty project-relative file path` | A declared media field points outside the project, to a directory or a link, or is empty | Use a regular file inside the project |
+| `… file not found` / `… is not a file inside the project` / `Plugin media must be a nonempty project-relative file path` | A declared media field points to a missing file, a directory or a link, or is empty | Use a regular file inside the project |
+| `… path leaves the project directory: …` / `… requires a project-relative path: …` | A declared media field is absolute or uses `..` to leave the project | Use a path inside the project, relative to its directory |
 | `Unknown effect "…". Available: …` (or `Unknown visualizer`) | The project uses a name its `plugins:` does not provide | Add the package to `plugins:` |
-| `Theme "…" has an invalid default effect: …` | A theme names a package effect the project does not list | Add the package, or set `effects:` in the project |
+| `Theme "…" has an invalid default effect: …` (or `default visualizer`) | A theme names a package effect or visualizer the project does not list | Add the package, or set `effects:` or `visualizer:` in the project |
 | `Unknown effect "…" in the address` | A player or preview URL toggles an effect the project does not load | Choose one of the listed effects |
 | `Plugin "…" changed after it was loaded` | Package files changed while the command ran | Restart the command |
-| _browser_ `Plugin package "…": the default export of /setcast/browser is …, not an object` / `has an unknown key "…"` / `has visualizers that is …` | A missing default export, a function or array, or a key other than `visualizers` and `effects` | Export `{ visualizers: { … }, effects: { … } }` |
+| _browser_ `Plugin package "…": the default export of /setcast/browser is …, not an object` / `has an unknown key "…"` / `has visualizers that is …` | A missing default export (`undefined`; the bundler also warns `IMPORT_IS_UNDEFINED`), a function or array, or a key other than `visualizers` and `effects` | Export `{ visualizers: { … }, effects: { … } }` |
 | _browser_ `Plugin package "…" defines visualizer "…" in /setcast, but /setcast/browser has no visualizers.… drawing` (or `effect`) | A defined plugin without a drawing | Add its drawing to the map |
 | _browser_ `Plugin package "…" draws effect "…" in /setcast/browser, but /setcast defines no effect of that name` (or `visualizer`) | A drawing without a definition | Define the plugin, or remove the drawing |
-| _browser_ `Plugin package "…": visualizers.… in /setcast/browser is …, not a React component` | A visualizer drawing that is not a function, `memo`, `forwardRef` or `lazy` component | Export a component |
+| _browser_ `Plugin package "…": visualizers.… in /setcast/browser is …, not a React component` | A visualizer drawing that is not a function, `memo`, `forwardRef` or `lazy` component, such as an element `<Pulse />` | Export the component itself |
 | _browser_ `Plugin package "…": effects.… in /setcast/browser has none of filter, Under and Over` / `is …, not an object` | An effect drawing that draws nothing or is not an object | Give it at least one of `filter`, `Under` and `Over` |
 | _browser_ `Plugin package "…": effects.… in /setcast/browser has a filter that is …` / `has an Over that is …` | `filter` is not a function, or `Under`/`Over` is not a React component | Export a function or component, or leave the member out |
 | _browser_ `Plugin package "…": effects.… in /setcast/browser has Over layers, but the effect's layers is not true` | Layers without the flag in `./setcast` | Add `layers: true` to the effect |

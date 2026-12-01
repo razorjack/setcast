@@ -163,7 +163,7 @@ Create `my-set/plugins/leak/leak.css`, the stylesheet:
 
 ```css
 /* Each glow covers the frame; its gradient and opacity change every frame and stay inline. */
-.sc-fx-leak-glow {
+.sc-fx-leak .sc-fx-leak-glow {
   inset: 0;
   mix-blend-mode: screen;
 }
@@ -290,7 +290,8 @@ The finished, publishable package is
 - [ ] The README lists the settings, the modulation targets, the classes and the CSS variables.
 
 A minimal `live.yaml` for the live check needs only the package and the effect; everything else
-has defaults. In a new directory beside `my-set`:
+has defaults. In a new directory beside `my-set` (if you moved the package to
+`../house-plugins/leak` above, list `../house-plugins/leak` instead):
 
 ```yaml
 plugins:

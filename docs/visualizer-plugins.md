@@ -86,7 +86,7 @@ export default { visualizers: { pulse: Pulse } };
 ```
 
 List `./plugins/logo-pulse` in `plugins:` and `pulse` in `visualizer:` as at the top of this page,
-then check it with `setcast validate` and look at a frame with `setcast still --at 1:00`. The
+then check it with `setcast validate` and look at a frame with `setcast still --at 0:09` (any time inside the recording). The
 package needs no `node_modules`: `zod`, `react` and `@setcast/core` resolve to the copies of the
 Setcast that runs the command.
 
