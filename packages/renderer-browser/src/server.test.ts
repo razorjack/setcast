@@ -5,6 +5,7 @@ import {
   normalizeMix,
   effectRoutes,
   resolveEffectConfig,
+  ConfigError,
   SetcastError,
   type ResolvedProject,
 } from '@setcast/core';
@@ -76,15 +77,25 @@ test('player serves project, bundles and seekable assets, then releases its port
 test('player resolves each offered theme once, lists the project theme first and reports failures', async () => {
   const load = vi.fn(async (theme?: string, _effects?: readonly string[]) => {
     if (theme === 'broken') throw new SetcastError('Theme CSS is missing', 'Reinstall the theme.');
+    if (theme === 'invalid')
+      throw new ConfigError('portrait.yaml', [
+        { path: 'output.fps', message: 'Use 24, 25, 30 or 60.' },
+      ]);
     return { ...project, theme: theme ?? project.theme };
   });
-  const choices = [{ name: 'pirate', description: 'Paper' }, { name: 'broken' }, { name: 'test' }];
+  const choices = [
+    { name: 'pirate', description: 'Paper' },
+    { name: 'broken' },
+    { name: 'invalid' },
+    { name: 'test' },
+  ];
   const server = await play(project, { projectDir: '.', port: 0, themes: { choices, load } });
   try {
     expect(await (await fetch(server.url + '/themes.json')).json()).toEqual([
       { name: 'test', project: true },
       { name: 'pirate', description: 'Paper', project: false },
       { name: 'broken', project: false },
+      { name: 'invalid', project: false },
     ]);
     for (let request = 0; request < 2; request++) {
       const themed = await fetch(server.url + '/project.json?theme=pirate');
@@ -97,7 +108,7 @@ test('player resolves each offered theme once, lists the project theme first and
     expect(unknown.status).toBe(404);
     expect(await unknown.json()).toEqual({
       message: 'Unknown theme "nope"',
-      hint: 'Choose one of: test, pirate, broken.',
+      hint: 'Choose one of: test, pirate, broken, invalid.',
     });
     const broken = await fetch(server.url + '/project.json?theme=broken');
     expect(broken.status).toBe(500);
@@ -114,6 +125,10 @@ test('player resolves each offered theme once, lists the project theme first and
     expect(load).toHaveBeenCalledTimes(5);
     expect(load).toHaveBeenNthCalledWith(4, 'pirate', ['grain', 'vhs']);
     expect(load).toHaveBeenNthCalledWith(5, undefined, []);
+    const invalid = await fetch(server.url + '/project.json?theme=invalid');
+    expect((await invalid.json()).message).toBe(
+      'portrait.yaml has 1 problem: output.fps: Use 24, 25, 30 or 60.',
+    );
   } finally {
     await server.close();
   }

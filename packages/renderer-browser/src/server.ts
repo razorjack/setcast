@@ -2,7 +2,13 @@ import { projectPlugins, assertPluginSet } from '@setcast/core/node';
 import type { ResolvedPlugin } from '@setcast/core';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { realpath, readFile } from 'node:fs/promises';
-import { effectNames, errorMessage, SetcastError, type SceneProject } from '@setcast/core';
+import {
+  ConfigError,
+  effectNames,
+  errorMessage,
+  SetcastError,
+  type SceneProject,
+} from '@setcast/core';
 import { bundlePlayer } from './bundle.ts';
 import { mediaType, projectAsset, serveAsset } from './assets.ts';
 import { projectCatalog, type ProjectCatalog, type ThemeCatalog } from './catalog.ts';
@@ -278,14 +284,21 @@ async function sendResolved(
   try {
     project = await resolve();
   } catch (error) {
-    const hint = error instanceof SetcastError ? error.hint : undefined;
     response
       .writeHead(unknown ? 404 : 500, { 'Content-Type': 'application/json' })
-      .end(JSON.stringify({ message: errorMessage(error), hint }));
+      .end(JSON.stringify(resolveFailure(error)));
     return;
   }
   if (Buffer.isBuffer(project)) send(request, response, project, 'application/json');
   else sendJson(request, response, project);
+}
+
+/** A configuration's issues belong in the message, because the notice shows message and hint only. */
+function resolveFailure(error: unknown): { message: string; hint?: string } {
+  const hint = error instanceof SetcastError ? error.hint : undefined;
+  if (!(error instanceof ConfigError)) return { message: errorMessage(error), hint };
+  const issues = error.issues.map((issue) => `${issue.path || '(root)'}: ${issue.message}`);
+  return { message: `${error.message}: ${issues.join('; ')}`, hint };
 }
 
 async function sendScenes(
