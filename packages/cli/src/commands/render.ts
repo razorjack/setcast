@@ -37,8 +37,6 @@ import { bold, dim, intro, log, outro, RenderUi, formatPath, steel, warn } from 
 export const help = `setcast render [dir] [--range MM:SS-MM:SS] [--out file.mp4] [--theme name] [--concurrency N] [--bundle] [--config file.yaml]
 
 Renders the project in <dir> (default: current directory) using output.codec and output.file.
-  --config       a YAML file in <dir>, by name only, to read instead of setcast.yaml; give each
-                 variant its own output.file, or it overwrites the other's export
   --renderer  browser (default) or remotion (optional adapter); overrides renderer: in YAML
   --range        render only a slice, e.g. --range 1:00-1:30; its end clips to the set
   --out          output file; defaults to output.file in the configuration
@@ -48,7 +46,9 @@ Renders the project in <dir> (default: current directory) using output.codec and
   --resume       browser only: retain completed chunks and reuse valid checkpoints after interruption
   --cache        browser only: persistent chunk and audio-preparation cache directory (separate from --resume)
   --cache-size   maximum cached payload MiB (default: 2048); requires --cache
-  --bundle       also write the thumbnail (.png for transparency, otherwise .jpg) and description (.txt)`;
+  --bundle       also write the thumbnail (.png for transparency, otherwise .jpg) and description (.txt)
+  --config       a YAML file in <dir>, by name only, to read instead of setcast.yaml; give each
+                 variant its own output.file, or it overwrites the other's export`;
 
 interface RenderCommandOptions {
   dir: string | undefined;

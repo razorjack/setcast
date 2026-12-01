@@ -20,14 +20,14 @@ export const help = `setcast inspect [dir] [--at MM:SS] [--json] [--config file.
 setcast inspect [dir] --appearance [--theme name] [--config file.yaml]
 
 Inspect the finite mix timeline and the origin of each contribution boundary.
-  --config      a YAML file in <dir>, by name only, to read instead of setcast.yaml
   --at          also inspect contributors, focus, sections and upcoming entries at this time
   --json        export the normalized document with materialized IDs (or a query with --at).
                 Document times are integer microseconds, not authoring YAML seconds.
   --appearance  print visualizer, effects, tracklist and panel as the project resolves them
                 now, as YAML to paste into the configuration and extend; a theme's defaults
                 included
-  --theme       with --appearance: resolve with this theme instead of the configuration's theme:`;
+  --theme       with --appearance: resolve with this theme instead of the configuration's theme:
+  --config      a YAML file in <dir>, by name only, to read instead of setcast.yaml`;
 
 export async function run(argv: string[]): Promise<void> {
   const { values, positionals } = parseCommandArgs(

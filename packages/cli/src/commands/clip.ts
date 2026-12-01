@@ -36,14 +36,14 @@ const MAX_SECONDS = 120;
 export const help = `setcast clip [dir] [--at MM:SS] [--seconds 45] [--all] [--out clip.mp4] [--theme name] [--config file.yaml]
 
 Cuts a promo clip around a drop, for socials. The drop lands a third of the way in.
-  --config   a YAML file in <dir>, by name only, to read instead of setcast.yaml
   --renderer  browser (default) or remotion (optional adapter); overrides renderer: in YAML
   --at       the drop to cut around; defaults to the first drop
   --seconds  clip length, ${MIN_SECONDS} to ${MAX_SECONDS}; clips at the set end (default ${DEFAULT_SECONDS})
   --all      one clip per drop
   --out      output file; defaults to output.file stamped with the clip's range
   --theme    a built-in theme, a theme of the project's plugins or a .css file to use instead
-             of the configuration's theme:`;
+             of the configuration's theme:
+  --config   a YAML file in <dir>, by name only, to read instead of setcast.yaml`;
 
 interface ClipOptions {
   dir: string | undefined;
