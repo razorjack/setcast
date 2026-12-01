@@ -1,0 +1,315 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, expect, test } from 'vite-plus/test';
+import { parse } from 'yaml';
+import type { Theme } from '../theme.ts';
+import { loadLiveProject } from './live.ts';
+import { loadPlugins } from './plugins.ts';
+import { loadProject } from './project.ts';
+import { saveScene } from './save-scene.ts';
+import { themeCatalog } from './themes.ts';
+
+const roots: string[] = [];
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
+
+const zod = JSON.stringify(import.meta.resolve('zod'));
+
+async function writeFiles(directory: string, files: Record<string, string>) {
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(dirname(join(directory, name)), { recursive: true });
+    await writeFile(join(directory, name), text);
+  }
+}
+
+/** A built-in table with one theme, as `@setcast/themes` provides them. */
+async function workspace() {
+  const root = await mkdtemp(join(tmpdir(), 'setcast-theme-plugins-'));
+  roots.push(root);
+  const project = join(root, 'project');
+  await writeFiles(root, {
+    'steel/theme.css': '.setcast.theme-steel { --accent: grey; }',
+    'project/master.wav': '',
+  });
+  const steel: Theme = {
+    name: 'steel',
+    description: 'Brushed steel',
+    cssFile: join(root, 'steel/theme.css'),
+    modulation: [{ source: 'bass', target: 'glow', range: [0, 1] }],
+    visualizer: { name: 'radial' },
+    effects: [{ name: 'grain' }],
+    tracklist: { after: 2 },
+  };
+  const themes = { steel };
+  const load = (config: string, options: { theme?: string; effects?: string[] } = {}) =>
+    writeFile(join(project, 'setcast.yaml'), config).then(() =>
+      loadProject(project, { themes, probeDuration: async () => 10, ...options }),
+    );
+  return { root, project, themes, load };
+}
+
+const recorded = (lines: string) =>
+  `audio: master.wav\nplays: [{ at: 0, title: A }]\n${lines.trim()}\n`;
+
+/** A package with only a ./setcast entry, so it can provide themes and importers alone. */
+async function themePackage(directory: string, name: string, themes: string, files = {}) {
+  await writeFiles(directory, {
+    'package.json': JSON.stringify({
+      name,
+      type: 'module',
+      exports: { './setcast': './schema.js' },
+    }),
+    'schema.js': `export default { apiVersion: 1, themes: ${themes} };`,
+    'theme.css': `.theme-${name} { --own: 1; }`,
+    ...files,
+  });
+}
+
+test('a package theme extends a built-in: retargeted CSS, inherited defaults, no browser entry', async () => {
+  const { project, load } = await workspace();
+  await themePackage(
+    join(project, 'plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', description: 'Cast iron', css: './foundry.css', extends: 'steel',
+        modulation: [{ source: 'highs', target: 'glow', range: [0, 2] }] }]`,
+    { 'foundry.css': '.setcast.theme-foundry { --accent: orange; }' },
+  );
+  const loaded = await load(recorded('theme: foundry\nplugins: [./plugins/foundry]'));
+  expect(loaded.project.theme).toBe('foundry');
+  expect(loaded.project.css).toContain(
+    '.setcast.theme-foundry { --accent: grey; }\n.setcast.theme-foundry { --accent: orange; }',
+  );
+  expect(loaded.project.css).not.toContain('theme-steel');
+  expect(loaded.project.visualizers.map((block) => block.name)).toEqual(['radial']);
+  expect(loaded.project.effects.map((block) => block.name)).toEqual(['grain']);
+  expect(loaded.project.tracklist).toEqual({ before: 2, after: 2 });
+  expect(loaded.project.modulation.filter((route) => route.target === 'glow')).toMatchObject([
+    { source: 'bass', range: [0, 1] },
+    { source: 'highs', range: [0, 2] },
+  ]);
+  expect(loaded.project.plugins).toBeUndefined();
+  expect(loaded.packageThemes).toEqual([
+    { name: 'foundry', description: 'Cast iron', package: 'foundry' },
+  ]);
+});
+
+test("a child's defaults replace its parent's, an empty list and false included", async () => {
+  const { project, load } = await workspace();
+  await themePackage(
+    join(project, 'plugins/bare'),
+    'bare',
+    `[{ name: 'bare', css: './theme.css', extends: 'steel', visualizer: [], effects: [], tracklist: false }]`,
+  );
+  const { project: loaded } = await load(recorded('theme: bare\nplugins: [./plugins/bare]'));
+  expect(loaded.visualizers).toEqual([]);
+  expect(loaded.effects).toEqual([]);
+  expect(loaded.tracklist).toBeNull();
+});
+
+test('extends reaches a theme of another package in any listing order, through a chain', async () => {
+  const { project, load } = await workspace();
+  await themePackage(
+    join(project, 'plugins/cinder'),
+    'cinder',
+    `[{ name: 'cinder', css: './theme.css', extends: 'foundry' }]`,
+  );
+  await themePackage(
+    join(project, 'plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', css: './theme.css', extends: 'steel', effects: [] }]`,
+  );
+  const { project: loaded } = await load(
+    recorded('theme: cinder\nplugins: [./plugins/cinder, ./plugins/foundry]'),
+  );
+  expect(loaded.css).toContain(
+    '.setcast.theme-cinder { --accent: grey; }\n.theme-cinder { --own: 1; }\n.theme-cinder { --own: 1; }',
+  );
+  expect(loaded.effects).toEqual([]);
+  expect(loaded.visualizers.map((block) => block.name)).toEqual(['radial']);
+});
+
+test('a cycle, an unknown parent, the reserved name and a taken name are refused', async () => {
+  const { project, themes } = await workspace();
+  const theme = (name: string, extend?: string) => ({
+    package: `pkg-${name}`,
+    cssFile: join(project, 'x.css'),
+    definition: { name, css: './x.css', ...(extend ? { extends: extend } : {}) },
+  });
+  expect(() => themeCatalog(themes, [theme('a', 'b'), theme('b', 'a')])).toThrow(
+    'Theme "b" from pkg-b extends "a", which leads back to it: a extends b extends a.',
+  );
+  expect(() => themeCatalog(themes, [theme('a', 'a')])).toThrow(
+    'Theme "a" from pkg-a extends "a", which leads back to it: a extends a.',
+  );
+  expect(() => themeCatalog(themes, [theme('a', 'nope')])).toThrow(
+    expect.objectContaining({
+      message: 'Theme "a" from pkg-a extends "nope", which is not a theme.',
+      hint: 'Name a built-in theme or a theme of a package listed in plugins:. Themes: steel, a.',
+    }),
+  );
+  expect(() => themeCatalog(themes, [theme('all')])).toThrow(
+    'Plugin "pkg-all" provides theme "all", a name Setcast reserves: setcast still --theme all selects every theme.',
+  );
+  expect(() => themeCatalog(themes, [theme('steel')])).toThrow(
+    'Plugin "pkg-steel" provides theme "steel", which is already a built-in theme.',
+  );
+  expect(() => themeCatalog(themes, [theme('a'), { ...theme('a'), package: 'other' }])).toThrow(
+    'Plugin "other" provides theme "a", which is already a theme of "pkg-a".',
+  );
+});
+
+test('a theme default may name a plugin of another listed package; a missing one names the theme', async () => {
+  const { project, load } = await workspace();
+  await writeFiles(join(project, 'plugins/embers'), {
+    'package.json': JSON.stringify({
+      name: 'embers',
+      type: 'module',
+      exports: { './setcast': './schema.js', './setcast/browser': './browser.js' },
+    }),
+    'schema.js': `import { z } from ${zod};
+      export default { apiVersion: 1, visualizers: [{ name: 'embers', audio: false, schema: z.strictObject({ name: z.literal('embers') }) }] };`,
+    'browser.js': 'export default { visualizers: {} };',
+  });
+  await themePackage(
+    join(project, 'plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', css: './theme.css', visualizer: [{ name: 'embers' }] }]`,
+  );
+  const { project: loaded } = await load(
+    recorded('theme: foundry\nplugins: [./plugins/foundry, ./plugins/embers]'),
+  );
+  expect(loaded.visualizers.map((block) => block.name)).toEqual(['embers']);
+  expect(loaded.plugins?.map((plugin) => plugin.package)).toEqual(['embers']);
+  await expect(
+    load(recorded('theme: foundry\nplugins: [./plugins/foundry]')),
+  ).rejects.toMatchObject({
+    message: expect.stringMatching(
+      /^Theme "foundry" from foundry has an invalid default visualizer: visualizer\[0\]\.name Unknown visualizer "embers"/,
+    ),
+    hint: 'List the plugin package that provides visualizer "embers" in plugins:, or set visualizer: in the project to replace the theme\'s default.',
+  });
+});
+
+test("a theme's stylesheet passes the plugin stylesheet checks, worded for a theme", async () => {
+  const { project } = await workspace();
+  const cases: [string, string, Record<string, string>, string][] = [
+    [
+      'missing',
+      `[{ name: 'missing' }]`,
+      {},
+      "themes[0].css: css must be the path of the theme's stylesheet",
+    ],
+    [
+      'outside',
+      `[{ name: 'outside', css: '../x.css' }]`,
+      {},
+      'gives theme outside the stylesheet "../x.css", which is outside the package.',
+    ],
+    [
+      'loud',
+      `[{ name: 'loud', css: './theme.css' }]`,
+      { 'theme.css': '.a { color: red !important; }' },
+      'gives theme loud the stylesheet "./theme.css", which contains !important.',
+    ],
+    [
+      'imports',
+      `[{ name: 'imports', css: './theme.css' }]`,
+      { 'theme.css': '@import "./b.css";' },
+      'which contains @import.',
+    ],
+    [
+      'extra',
+      `[{ name: 'extra', css: './theme.css', colour: 'red' }]`,
+      {},
+      'themes[0]: Unknown key "colour". A plugin takes: name, description, css, extends, modulation, visualizer, effects, tracklist.',
+    ],
+    [
+      'upper',
+      `[{ name: 'Upper', css: './theme.css' }]`,
+      {},
+      'themes[0].name: Names start with a lowercase letter',
+    ],
+  ];
+  for (const [name, themes, files, message] of cases) {
+    await themePackage(join(project, `plugins/${name}`), name, themes, files);
+    await expect(loadPlugins(project, [`./plugins/${name}`])).rejects.toThrow(message);
+  }
+  await expect(loadPlugins(project, ['./plugins/loud'])).rejects.toMatchObject({
+    hint: "An important declaration in a theme would beat the project's css: file, which must win over the theme. Remove !important; raise specificity instead.",
+  });
+});
+
+test('an invalid route in a package theme names the theme and its package', async () => {
+  const { project, load } = await workspace();
+  await themePackage(
+    join(project, 'plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', css: './theme.css', modulation: [{ source: 'nope', target: 'glow' }] }]`,
+  );
+  await expect(load(recorded('theme: foundry\nplugins: [./plugins/foundry]'))).rejects.toThrow(
+    /^Theme "foundry" from foundry has an invalid modulation route: \[0\]\.source/,
+  );
+});
+
+test('the unknown-theme error lists package themes; --theme selects one', async () => {
+  const { project, load } = await workspace();
+  await themePackage(
+    join(project, 'plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', css: './theme.css' }]`,
+  );
+  await expect(load(recorded('theme: neon\nplugins: [./plugins/foundry]'))).rejects.toMatchObject({
+    hint: expect.stringContaining('Themes: steel, foundry.'),
+  });
+  const chosen = await load(recorded('theme: steel\nplugins: [./plugins/foundry]'), {
+    theme: 'foundry',
+  });
+  expect(chosen.project.theme).toBe('foundry');
+});
+
+test('a live project names a package theme; a scene saved under it loads without the package', async () => {
+  const { project, themes } = await workspace();
+  await themePackage(
+    join(project, 'plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', css: './theme.css', extends: 'steel', visualizer: [] }]`,
+  );
+  await writeFile(join(project, 'live.yaml'), 'theme: foundry\nplugins: [./plugins/foundry]\n');
+  const live = await loadLiveProject(project, { themes });
+  expect(live.project.theme).toBe('foundry');
+  expect(live.packageThemes.map((theme) => theme.name)).toEqual(['foundry']);
+  const saved = await saveScene(project, live.project, { theme: 'foundry', art: 'project' });
+  const written = parse(await readFile(join(project, saved.directory, 'live.yaml'), 'utf8'));
+  expect(written.theme).toBe('./foundry.css');
+  expect(written.plugins).toBeUndefined();
+  await rm(join(project, 'plugins/foundry'), { recursive: true });
+  const restored = await loadLiveProject(join(project, saved.directory));
+  expect(restored.project.theme).toBe('foundry');
+  expect(restored.project.css).toContain('.setcast.theme-foundry { --accent: grey; }');
+  expect(restored.project.css).not.toContain('theme-steel');
+});
+
+test("a scene that loads a root package for its effects gains none of the package's themes", async () => {
+  const { project, themes } = await workspace();
+  await writeFiles(join(project, 'plugins/kit'), {
+    'package.json': JSON.stringify({
+      name: 'kit',
+      type: 'module',
+      exports: { './setcast': './schema.js', './setcast/browser': './browser.js' },
+    }),
+    'schema.js': `import { effectSchema } from ${JSON.stringify(import.meta.resolve('../index.ts'))};
+      export default { apiVersion: 1, effects: [{ name: 'kit-tint', schema: effectSchema('kit-tint', 1, {}) }],
+        themes: [{ name: 'kit', css: './theme.css' }] };`,
+    'browser.js': 'export default { effects: {} };',
+    'theme.css': '.theme-kit {}',
+  });
+  await writeFiles(project, { 'scene/live.yaml': 'theme: kit\n' });
+  await expect(
+    loadLiveProject(join(project, 'scene'), {
+      themes,
+      effectPackages: { from: project, entries: ['./plugins/kit'] },
+    }),
+  ).rejects.toThrow('Unknown theme "kit"');
+});

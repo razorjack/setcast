@@ -39,7 +39,8 @@ Cuts a promo clip around a drop, for socials. The drop lands a third of the way 
   --seconds  clip length, ${MIN_SECONDS} to ${MAX_SECONDS}; clips at the set end (default ${DEFAULT_SECONDS})
   --all      one clip per drop
   --out      output file; defaults to output.file stamped with the clip's range
-  --theme    a built-in theme or a .css file to use instead of setcast.yaml's theme:`;
+  --theme    a built-in theme, a theme of the project's plugins or a .css file to use instead
+             of setcast.yaml's theme:`;
 
 interface ClipOptions {
   dir: string | undefined;

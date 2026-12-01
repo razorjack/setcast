@@ -252,7 +252,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
         effect: { name: 'leak', schema: effectSchema('leak', 1, {}), layers: true } };`,
     unknown: `import { effectSchema } from ${core};
       export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), colour: 'red' }] };`,
-    themes: 'export default { apiVersion: 1, themes: [] };',
+    themes: "export default { apiVersion: 1, theme: { name: 'foundry' } };",
     hollow: 'export default { apiVersion: 1, visualizer: undefined };',
     mixed: `import { effectSchema } from ${core};
       export default { apiVersion: 1, assets: ['image'], effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}) }] };`,
@@ -270,7 +270,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
     await localPackage(join(project, `plugins/${name}`), schema, { name });
   await expect(loadPlugins(project, ['./plugins/empty'])).rejects.toMatchObject({
     message:
-      'Plugin "empty" provides no plugins: its /setcast default export has no visualizers and no effects.',
+      'Plugin "empty" provides no plugins: its /setcast default export has no visualizers, effects or themes.',
   });
   await expect(loadPlugins(project, ['./plugins/single'])).rejects.toMatchObject({
     message:
@@ -281,7 +281,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
     'Plugin "unknown" has an invalid /setcast default export: effects[0]: Unknown key "colour". A plugin takes: name, schema, routes, layers, travel, assets, css.',
   );
   await expect(loadPlugins(project, ['./plugins/themes'])).rejects.toThrow(
-    'Unknown key "themes". A definition takes: apiVersion, visualizers, effects.',
+    'Unknown key "theme". A definition takes: apiVersion, visualizers, effects, themes.',
   );
   await expect(loadPlugins(project, ['./plugins/hollow'])).rejects.toThrow(
     'Plugin "hollow" uses the single-plugin definition form (visualizer at the top level)',

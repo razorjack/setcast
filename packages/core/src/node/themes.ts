@@ -1,6 +1,102 @@
 import { SetcastError } from '../errors.ts';
-import type { Theme } from '../theme.ts';
+import { extendTheme, type Theme } from '../theme.ts';
 import { loadCss } from './css.ts';
+import type { PackageTheme } from './plugins.ts';
+
+/** `setcast still --theme all` selects every theme, so no theme may take the name. */
+const RESERVED_THEME = 'all';
+
+/**
+ * The themes a project can name: the host's built-ins, then its packages' themes in listing order,
+ * each derived theme already extended from its parent. Names, parents and cycles are checked here,
+ * before any CSS is composed.
+ */
+export function themeCatalog(
+  builtIns: Record<string, Theme>,
+  packageThemes: readonly PackageTheme[],
+): Record<string, Theme> {
+  const listed = new Map<string, PackageTheme>();
+  for (const theme of packageThemes) {
+    requireThemeName(theme, builtIns, listed);
+    listed.set(theme.definition.name, theme);
+  }
+  const catalog: Record<string, Theme> = { ...builtIns };
+  const names = [...Object.keys(builtIns), ...listed.keys()];
+  const resolveNamed = (name: string, chain: string[]): Theme => {
+    const known = catalog[name];
+    if (known) return known;
+    const theme = listed.get(name)!;
+    const own = ownTheme(theme);
+    const parentName = theme.definition.extends;
+    if (parentName === undefined) return (catalog[name] = own);
+    requireParent(theme, parentName, chain, names);
+    return (catalog[name] = extendTheme(resolveNamed(parentName, [...chain, name]), own));
+  };
+  for (const name of listed.keys()) resolveNamed(name, []);
+  return catalog;
+}
+
+/** How errors name a theme: with its package when one provides it. */
+export const themeLabel = (theme: Pick<Theme, 'name' | 'package'>): string =>
+  theme.package ? `Theme "${theme.name}" from ${theme.package}` : `Theme "${theme.name}"`;
+
+function ownTheme({ package: packageName, definition, cssFile }: PackageTheme): Theme {
+  const { name, description, modulation = [], visualizer, effects, tracklist } = definition;
+  return {
+    name,
+    description,
+    cssFile,
+    modulation,
+    visualizer,
+    effects,
+    tracklist,
+    package: packageName,
+  };
+}
+
+function requireThemeName(
+  { package: packageName, definition: { name } }: PackageTheme,
+  builtIns: Record<string, Theme>,
+  listed: Map<string, PackageTheme>,
+) {
+  if (name === RESERVED_THEME)
+    throw new SetcastError(
+      `Plugin "${packageName}" provides theme "all", a name Setcast reserves: setcast still --theme all selects every theme.`,
+      'Rename the theme.',
+    );
+  const owner = themeOwner(name, builtIns, listed);
+  if (!owner) return;
+  throw new SetcastError(
+    `Plugin "${packageName}" provides theme "${name}", which is already ${owner}.`,
+    `Rename the package's theme, or list only one of the packages that provide "${name}". Themes: ${[...Object.keys(builtIns), ...listed.keys()].join(', ')}.`,
+  );
+}
+
+function themeOwner(
+  name: string,
+  builtIns: Record<string, Theme>,
+  listed: Map<string, PackageTheme>,
+) {
+  if (Object.hasOwn(builtIns, name)) return 'a built-in theme';
+  const other = listed.get(name);
+  return other ? `a theme of "${other.package}"` : null;
+}
+
+function requireParent(theme: PackageTheme, parent: string, chain: string[], names: string[]) {
+  const { name } = theme.definition;
+  const label = themeLabel({ name, package: theme.package });
+  if (!names.includes(parent))
+    throw new SetcastError(
+      `${label} extends "${parent}", which is not a theme.`,
+      `Name a built-in theme or a theme of a package listed in plugins:. Themes: ${names.join(', ')}.`,
+    );
+  const cycle = [...chain, name];
+  if (cycle.includes(parent))
+    throw new SetcastError(
+      `${label} extends "${parent}", which leads back to it: ${[...cycle.slice(cycle.indexOf(parent)), parent].join(' extends ')}.`,
+      `Remove one extends so the chain ends at a theme without one. Themes: ${names.join(', ')}.`,
+    );
+}
 
 /**
  * A theme's stylesheet with its `url()`s inlined. A derived theme's starts with its parent's

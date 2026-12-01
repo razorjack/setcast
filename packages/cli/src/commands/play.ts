@@ -1,18 +1,19 @@
 import type { ResolvedProject } from '@setcast/core';
-import { readWholeSet, readsWholeSet } from '@setcast/core/node';
+import { readWholeSet, readsWholeSet, type LoadedProject } from '@setcast/core/node';
 import { play, type ThemeCatalog } from '@setcast/renderer-browser';
-import { themes } from '@setcast/themes';
 import { parseCommandArgs, parseNumber } from '../args.ts';
-import { load, withWholeSet } from '../project.ts';
+import { load, themeChoices, withWholeSet } from '../project.ts';
 import { intro, log } from '../ui.ts';
 
 export const help = `setcast play [dir] [--port N] [--theme name]
 
 Play a recorded project in a local browser (prototype).
   --port   localhost port (default 3210)
-  --theme  a built-in theme or .css file instead of setcast.yaml's theme:
+  --theme  a built-in theme, a theme of the project's plugins or a .css file instead of
+           setcast.yaml's theme:
 
-Open the printed URL in current Chrome. The player switches between built-in themes, credits
+Open the printed URL in current Chrome. The player switches between the built-in themes and
+the themes of the project's plugin packages, credits
 with panels or the tracklist, switches effects on and off, and tries other art without changing
 the project. Press ? in the
 player for its keyboard shortcuts. Seeking and missing assets may pause playback while they are
@@ -41,7 +42,7 @@ export async function run(argv: string[]): Promise<void> {
   const server = await play(project, {
     projectDir: loaded.dir,
     port,
-    themes: builtInThemes(loaded.dir, values.theme),
+    themes: themeCatalog(loaded, values.theme),
   });
   log.info(`Open ${server.url} in your browser (Ctrl+C to stop)`);
   try {
@@ -52,13 +53,14 @@ export async function run(argv: string[]): Promise<void> {
 }
 
 /**
- * The player loads each theme and effect selection the first time the viewer chooses it; the
- * server keeps the result. `own` is the `--theme` the player started with.
+ * The built-in themes and the project's package themes. The player loads each theme and effect
+ * selection the first time the viewer chooses it; the server keeps the result. `own` is the
+ * `--theme` the player started with.
  */
-function builtInThemes(dir: string, own: string | undefined): ThemeCatalog {
+function themeCatalog(loaded: LoadedProject, own: string | undefined): ThemeCatalog {
   return {
-    choices: Object.values(themes).map(({ name, description }) => ({ name, description })),
-    load: (theme, effects) => loadSelection(dir, theme ?? own, effects),
+    choices: themeChoices(loaded.packageThemes),
+    load: (theme, effects) => loadSelection(loaded.dir, theme ?? own, effects),
   };
 }
 

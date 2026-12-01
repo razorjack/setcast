@@ -13,6 +13,7 @@ import {
   type EffectDefinition,
   type PackageDefinition,
   type ResolvedPlugin,
+  type ThemeDefinition,
   type VisualizerDefinition,
 } from '../plugins.ts';
 import type { SceneProject } from '../project.ts';
@@ -48,18 +49,34 @@ export interface EffectPackages {
   entries: readonly string[];
 }
 
+/** A theme of a listed package, with its checked stylesheet. */
+export interface PackageTheme {
+  package: string;
+  definition: ThemeDefinition;
+  cssFile: string;
+}
+
+export interface LoadedPlugins extends PluginCatalogs {
+  /** Each visualizer and effect; the browser bundle imports their packages. */
+  plugins: ResolvedPlugin[];
+  /** The themes of the listed packages, in listing order; `themeCatalog` resolves them. */
+  themes: PackageTheme[];
+}
+
 /**
  * Loads the packages of one configuration file, whose directory is `root`, into catalogs seeded
- * with the built-ins, and describes each visualizer and effect they provide.
+ * with the built-ins, and describes each visualizer and effect they provide. Packages loaded only
+ * for their effects add no visualizers and no themes.
  */
 export async function loadPlugins(
   root: string,
   entries: readonly string[] = [],
   dependencies?: Set<string>,
   { effectPackages }: PluginLoadOptions = {},
-): Promise<PluginCatalogs & { plugins: ResolvedPlugin[] }> {
+): Promise<LoadedPlugins> {
   const catalogs = builtInCatalogs();
   const plugins: ResolvedPlugin[] = [];
+  const themes: PackageTheme[] = [];
   const packages = [
     ...(await readPackages(root, entries, dependencies)),
     ...(await readEffectPackages(root, effectPackages, dependencies)),
@@ -72,8 +89,17 @@ export async function loadPlugins(
     listed.set(loaded.name, loaded);
     definitions.set(definitionKey(loaded.name, loaded.digest), loaded.definition);
     plugins.push(...addPackage(catalogs, loaded, effectsOnly));
+    if (!effectsOnly) themes.push(...packageThemes(loaded));
   }
-  return { ...catalogs, plugins };
+  return { ...catalogs, plugins, themes };
+}
+
+function packageThemes(loaded: PluginPackage): PackageTheme[] {
+  return (loaded.definition.themes ?? []).map((definition) => ({
+    package: loaded.name,
+    definition,
+    cssFile: resolve(loaded.root, definition.css),
+  }));
 }
 
 /** The listed packages; two entries may not name one package. */

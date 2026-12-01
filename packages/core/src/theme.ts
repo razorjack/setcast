@@ -27,6 +27,8 @@ export interface Theme {
    * a derived theme turn off its parent's default.
    */
   tracklist?: TracklistCountsInput | false;
+  /** The plugin package that provides the theme, named in its errors; built-ins have none. */
+  package?: string;
   /**
    * The theme this one extends. CSS composition starts from the parent's resolved CSS with its
    * class retargeted to this theme's; `extendTheme` has already merged every other key.

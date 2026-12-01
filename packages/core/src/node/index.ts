@@ -8,7 +8,9 @@ export {
   readConfig,
   type LoadOptions,
   type LoadedProject,
+  type PackageThemeListing,
 } from './project.ts';
+export { themeCatalog } from './themes.ts';
 export { audioDuration, probeAudio } from './media.ts';
 
 export { loadLiveProject, type LoadedLiveProject } from './live.ts';
@@ -57,5 +59,7 @@ export {
   type PluginCatalogs,
   type EffectPackages,
   type PluginLoadOptions,
+  type LoadedPlugins,
+  type PackageTheme,
 } from './plugins.ts';
 export { HOST_PEER } from './host-peers.ts';

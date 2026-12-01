@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import type { VisualizerSpec, VisualizerConfig } from './visualizers.ts';
-import type { EffectConfig } from './effects.ts';
+import type { VisualizerSpec, VisualizerConfig, VisualizerInput } from './visualizers.ts';
+import type { EffectConfig, EffectInput } from './effects.ts';
 import type { ModRouteInput } from './modulation.ts';
+import type { TracklistCountsInput } from './mix/tracklist.ts';
 
 const packageName = /^(?:@[a-z0-9-][a-z0-9._-]*\/[a-z0-9_-][a-z0-9._-]*|[a-z0-9-][a-z0-9._-]*)$/;
 const packagePath = /^\.\.?\/[^\\]*$/;
@@ -68,11 +69,31 @@ export interface EffectDefinition {
   css?: string;
 }
 
+/** A theme as its package defines it; projects use it by name, like a built-in theme. */
+export interface ThemeDefinition {
+  name: string;
+  /** One line on how the theme looks, shown beside its name in the player. */
+  description?: string;
+  /** The theme's stylesheet, relative to the package root. */
+  css: string;
+  /** A built-in theme or a theme of any package the project lists. */
+  extends?: string;
+  /** Default routes, as in `modulation:`, after the parent's. */
+  modulation?: ModRouteInput[];
+  /** Drawn when the project has no `visualizer:` key; otherwise the parent's default applies. */
+  visualizer?: VisualizerInput | VisualizerInput[];
+  /** Applied when the project has no `effects:` key; otherwise the parent's default applies. */
+  effects?: EffectInput | EffectInput[];
+  /** Tracklist counts when the project has no `tracklist:` key; `false` turns a parent's off. */
+  tracklist?: TracklistCountsInput | false;
+}
+
 /** The default export of a plugin package's isomorphic `./setcast` entry. */
 export interface PackageDefinition {
   apiVersion: 1;
   visualizers?: VisualizerDefinition[];
   effects?: EffectDefinition[];
+  themes?: ThemeDefinition[];
 }
 
 interface ResolvedPackage {

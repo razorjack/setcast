@@ -45,6 +45,7 @@ export async function readPluginPackage(
   loaded.set(located.schema, { digest, definition });
   const plugins = [...(definition.visualizers ?? []), ...(definition.effects ?? [])];
   for (const plugin of plugins) await pluginStylesheet(located, plugin);
+  for (const theme of definition.themes ?? []) await pluginStylesheet(located, theme, 'theme');
   const browser = plugins.length ? located.resolve(`${located.name}/setcast/browser`) : null;
   if (browser) await requireModuleFile(located, browser, './setcast/browser');
   return { ...located, entry, digest, definition, browser };
@@ -346,8 +347,10 @@ const pluginError =
   (issue: { code?: string; keys?: string[]; input?: unknown }): string | undefined => {
     if (issue.code === 'unrecognized_keys')
       return `Unknown key "${issue.keys?.[0]}". A plugin takes: ${keys.join(', ')}.`;
-    if (issue.code === 'invalid_type')
-      return `Each ${kind} must be an object such as { name, schema }; received ${received(issue.input)}.`;
+    if (issue.code === 'invalid_type') {
+      const example = kind === 'theme' ? '{ name, css }' : '{ name, schema }';
+      return `Each ${kind} must be an object such as ${example}; received ${received(issue.input)}.`;
+    }
     return undefined;
   };
 
@@ -390,6 +393,51 @@ const EffectDefinitionSchema = z.strictObject(
     error: pluginError('effect', ['name', 'schema', 'routes', 'layers', 'travel', 'assets', 'css']),
   },
 );
+const optionalText = (message: string) =>
+  z.string({ error: (issue) => `${message}; received ${received(issue.input)}.` }).optional();
+const blocks = (key: string) =>
+  z
+    .unknown()
+    .refine((value) => typeof value === 'object' && value !== null, {
+      error: (issue) =>
+        `${key} must be one block such as { name: 'spectrum' } or a list of blocks, as ${key}: in setcast.yaml; received ${received(issue.input)}.`,
+    })
+    .optional();
+const THEME_KEYS = [
+  'name',
+  'description',
+  'css',
+  'extends',
+  'modulation',
+  'visualizer',
+  'effects',
+  'tracklist',
+];
+const ThemeDefinitionSchema = z.strictObject(
+  {
+    name: pluginName,
+    description: optionalText('description must be text'),
+    css: z.string({
+      error: (issue) =>
+        `css must be the path of the theme's stylesheet relative to the package root, such as ./theme.css; received ${received(issue.input)}.`,
+    }),
+    extends: optionalText('extends must name a theme, such as sterile-tech'),
+    modulation: z
+      .array(z.unknown(), { error: listError('modulation must be a list of routes') })
+      .optional(),
+    visualizer: blocks('visualizer'),
+    effects: blocks('effects'),
+    tracklist: z
+      .unknown()
+      .refine((value) => value === false || (typeof value === 'object' && value !== null), {
+        error: (issue) =>
+          `tracklist must be counts such as { before: 1, after: 3 }, or false; received ${received(issue.input)}.`,
+      })
+      .optional(),
+  },
+  { error: pluginError('theme', THEME_KEYS) },
+);
+const DEFINITION_KEYS = ['apiVersion', 'visualizers', 'effects', 'themes'];
 const DefinitionSchema = z.strictObject(
   {
     apiVersion: z.literal(1, {
@@ -401,11 +449,14 @@ const DefinitionSchema = z.strictObject(
     effects: z
       .array(EffectDefinitionSchema, { error: listError('effects must be a list') })
       .optional(),
+    themes: z
+      .array(ThemeDefinitionSchema, { error: listError('themes must be a list') })
+      .optional(),
   },
   {
     error: (issue) => {
       if (issue.code === 'unrecognized_keys')
-        return `Unknown key "${issue.keys[0]}". A definition takes: apiVersion, visualizers, effects.`;
+        return `Unknown key "${issue.keys[0]}". A definition takes: ${DEFINITION_KEYS.join(', ')}.`;
       if (issue.code === 'invalid_type') return 'The default export must be an object.';
       return undefined;
     },
@@ -420,14 +471,14 @@ function checkDefinition(definition: unknown, name: string): PackageDefinition {
     const at = issue.path ? `${issue.path}: ` : '';
     throw new SetcastError(
       `Plugin "${name}" has an invalid /setcast default export: ${at}${issue.message}`,
-      'Export { apiVersion: 1, visualizers: [{ name, schema }], effects: [{ name, schema }] } with either list optional, building schemas with the zod peer (see docs/plugins.md#the-definition).',
+      'Export { apiVersion: 1, visualizers: [{ name, schema }], effects: [{ name, schema }], themes: [{ name, css }] } with every list optional, building schemas with the zod peer (see docs/plugins.md#the-definition).',
     );
   }
-  const { visualizers = [], effects = [] } = parsed.data;
-  if (visualizers.length + effects.length === 0)
+  const { visualizers = [], effects = [], themes = [] } = parsed.data;
+  if (visualizers.length + effects.length + themes.length === 0)
     throw new SetcastError(
-      `Plugin "${name}" provides no plugins: its /setcast default export has no visualizers and no effects.`,
-      'List at least one plugin, such as effects: [{ name: "leak", schema }].',
+      `Plugin "${name}" provides no plugins: its /setcast default export has no visualizers, effects or themes.`,
+      'List at least one plugin, such as effects: [{ name: "leak", schema }] or themes: [{ name: "foundry", css: "./theme.css" }].',
     );
   return parsed.data as PackageDefinition;
 }
@@ -479,13 +530,19 @@ function isPlainJson(value: unknown, enclosing: readonly object[] = []): boolean
   return Object.values(value).every((member) => isPlainJson(member, inside));
 }
 
-/** Checks a plugin's `css`: a regular `.css` file inside the package, without @import or !important. */
+/**
+ * Checks a plugin's `css`: a regular `.css` file inside the package, without @import or
+ * !important. A theme's stylesheet passes the same checks; it is composed into the scene's CSS
+ * instead of being layered.
+ */
 export async function pluginStylesheet(
   located: Pick<LocatedPackage, 'name' | 'root'>,
   plugin: { name: string; css?: string },
+  kind: 'plugin' | 'theme' = 'plugin',
 ): Promise<string | null> {
   if (plugin.css === undefined) return null;
-  const label = `Plugin "${located.name}" gives ${plugin.name} the stylesheet ${JSON.stringify(plugin.css)}`;
+  const owner = kind === 'theme' ? `theme ${plugin.name}` : plugin.name;
+  const label = `Plugin "${located.name}" gives ${owner} the stylesheet ${JSON.stringify(plugin.css)}`;
   const file = resolve(located.root, plugin.css);
   if (isAbsolute(plugin.css) || !insidePackage(located.root, file))
     throw new SetcastError(
@@ -507,7 +564,10 @@ export async function pluginStylesheet(
     );
   const forbidden = stylesheetViolation(text);
   if (forbidden)
-    throw new SetcastError(`${label}, which contains ${forbidden}.`, forbiddenHints[forbidden]);
+    throw new SetcastError(
+      `${label}, which contains ${forbidden}.`,
+      forbiddenHints[kind][forbidden],
+    );
   await requireStylesheetAssets(located.root, file, text, label);
   return file;
 }
@@ -555,11 +615,19 @@ async function requireStylesheetAssets(root: string, file: string, css: string, 
   }
 }
 
-const forbiddenHints: Record<string, string> = {
-  '@import':
-    'Setcast wraps a plugin stylesheet in @layer fallback, where @import cannot work. Copy the imported rules into the stylesheet.',
-  '!important':
-    'An important declaration in a layer would beat the theme and project rules that must win over plugin CSS. Remove !important; raise specificity or set the property inline instead.',
+const forbiddenHints: Record<'plugin' | 'theme', Record<string, string>> = {
+  plugin: {
+    '@import':
+      'Setcast wraps a plugin stylesheet in @layer fallback, where @import cannot work. Copy the imported rules into the stylesheet.',
+    '!important':
+      'An important declaration in a layer would beat the theme and project rules that must win over plugin CSS. Remove !important; raise specificity or set the property inline instead.',
+  },
+  theme: {
+    '@import':
+      "Setcast places a theme's stylesheet after base.css in one composed stylesheet, where @import cannot load. Copy the imported rules into the stylesheet.",
+    '!important':
+      "An important declaration in a theme would beat the project's css: file, which must win over the theme. Remove !important; raise specificity instead.",
+  },
 };
 
 /**

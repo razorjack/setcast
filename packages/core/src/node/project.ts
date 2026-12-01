@@ -1,4 +1,11 @@
-import { builtInCatalogs, loadPlugins, projectPlugins, type PluginCatalogs } from './plugins.ts';
+import {
+  builtInCatalogs,
+  loadPlugins,
+  projectPlugins,
+  type PackageTheme,
+  type PluginCatalogs,
+  type PluginLoadOptions,
+} from './plugins.ts';
 import { pluginAssets, type ResolvedPlugin } from '../plugins.ts';
 import { access, readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -32,7 +39,7 @@ import {
 } from '../effects.ts';
 import type { Registry } from '../registry.ts';
 import { loadCss } from './css.ts';
-import { themeStylesheet } from './themes.ts';
+import { themeCatalog, themeLabel, themeStylesheet } from './themes.ts';
 import { readImageSize } from './image-size.ts';
 import { loadScenes } from './scenes.ts';
 import { toSeconds } from '../time.ts';
@@ -44,7 +51,16 @@ export interface LoadedProject {
   dir: string;
   config: ProjectConfig;
   project: ResolvedProject;
+  /** The themes of the project's plugin packages, which it can name beside the built-ins. */
+  packageThemes: PackageThemeListing[];
   warnings: string[];
+}
+
+/** A package theme as a theme menu lists it. */
+export interface PackageThemeListing {
+  name: string;
+  description?: string;
+  package: string;
 }
 
 export interface LoadOptions {
@@ -52,7 +68,10 @@ export interface LoadOptions {
   dependencies?: Set<string>;
   /** Caller-owned audio probe, called before finite timeline normalization. */
   probeDuration: (audio: string, root: string) => Promise<number>;
-  /** Built-in themes by name. `theme: ./x.css` paths work without any table. */
+  /**
+   * Built-in themes by name. The themes of the project's plugin packages are added to them, and
+   * `theme: ./x.css` paths work without any table.
+   */
   themes?: Record<string, Theme>;
   /** A theme to use instead of the one `setcast.yaml` names, such as the CLI's `--theme`. */
   theme?: string;
@@ -77,10 +96,11 @@ export async function loadProject(
   const root = resolve(dir);
   dependencies.add(join(root, CONFIG_FILE));
   const { config, input } = await readProjectConfig(root);
-  const { plugins, ...catalogs } = await loadPlugins(root, config.plugins, dependencies);
+  const packages = await loadConfigPlugins(root, config.plugins, themes, { dependencies });
+  const { plugins, catalogs, packageThemes } = packages;
   const themeName = themeOverride ?? config.theme;
   trackDependencies(root, config, themeName, dependencies);
-  const theme = await resolveTheme(themeName, root, themes);
+  const theme = await resolveTheme(themeName, root, packages.themes);
 
   await requireAssets(root, config);
   const mix = compileMix(config, await probeDuration(config.audio, root));
@@ -106,6 +126,7 @@ export async function loadProject(
     dir: root,
     config,
     project,
+    packageThemes,
     warnings: [
       ...projectWarnings(config, project, input),
       ...mixWarnings(mix),
@@ -113,6 +134,38 @@ export async function loadProject(
       ...(await brandingWarnings(root, config.branding, config.output)),
     ],
   };
+}
+
+/**
+ * The packages one configuration file lists: their catalogs and plugin records, and every theme the
+ * configuration can name, the built-ins first.
+ */
+export async function loadConfigPlugins(
+  root: string,
+  entries: readonly string[] | undefined,
+  builtInThemes: Record<string, Theme>,
+  options: { dependencies?: Set<string> } & PluginLoadOptions,
+) {
+  const { plugins, themes, ...catalogs } = await loadPlugins(
+    root,
+    entries,
+    options.dependencies,
+    options,
+  );
+  return {
+    plugins,
+    catalogs,
+    themes: themeCatalog(builtInThemes, themes),
+    packageThemes: themeListings(themes),
+  };
+}
+
+function themeListings(themes: readonly PackageTheme[]): PackageThemeListing[] {
+  return themes.map(({ package: packageName, definition: { name, description } }) => ({
+    name,
+    description,
+    package: packageName,
+  }));
 }
 
 function resolveProject(
@@ -456,11 +509,11 @@ export async function resolveTheme(
     const cssFile = await requireFile(root, name, 'theme', configFile);
     return { name: themeName(name), cssFile, modulation: [] };
   }
-  const theme = themes[name];
+  const theme = Object.hasOwn(themes, name) ? themes[name] : undefined;
   if (theme) return theme;
   throw new SetcastError(
     `Unknown theme "${name}"`,
-    `Built-in themes: ${Object.keys(themes).join(', ') || '(none)'}. A path to a .css file (e.g. "./my-theme.css") is also a valid theme.`,
+    `Themes: ${Object.keys(themes).join(', ') || '(none)'}. A theme from a plugin package needs the package in plugins:. A path to a .css file (e.g. "./my-theme.css") is also a valid theme.`,
   );
 }
 
@@ -472,12 +525,12 @@ const themeName = (file: string) =>
     .replace(/[^\w-]+/g, '-');
 
 /** A theme is a plugin: its default patch goes through the same schema as the project's routes. */
-export function themeRoutes({ name, modulation }: Theme): ModRoute[] {
-  const parsed = ModPatchSchema.safeParse(modulation);
+export function themeRoutes(theme: Theme): ModRoute[] {
+  const parsed = ModPatchSchema.safeParse(theme.modulation);
   if (parsed.success) return parsed.data;
   const issue = zodIssues(parsed.error)[0]!;
   throw new SetcastError(
-    `Theme "${name}" has an invalid modulation route: ${issue.path} ${issue.message}`,
+    `${themeLabel(theme)} has an invalid modulation route: ${issue.path} ${issue.message}`,
     "A theme's default patch uses the same route schema as modulation: in setcast.yaml.",
   );
 }
@@ -493,12 +546,7 @@ export function resolveVisualizers(
     return resolveVisualizerConfigs(theme.visualizer ?? {}, catalog);
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
-    const issue = error.issues[0]!;
-    throw new SetcastError(
-      `Theme "${theme.name}" has an invalid default visualizer: ${issue.path} ${issue.message}`,
-      "A theme's default visualizer uses the same blocks as visualizer: in setcast.yaml.",
-      { cause: error },
-    );
+    throw invalidDefault(theme, 'visualizer', error);
   }
 }
 
@@ -522,13 +570,26 @@ function configuredEffects(written: unknown, theme: Theme, catalog: Registry<Eff
     return resolveEffectConfigs(theme.effects ?? [], catalog);
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
-    const issue = error.issues[0]!;
-    throw new SetcastError(
-      `Theme "${theme.name}" has an invalid default effect: ${issue.path} ${issue.message}`,
-      "A theme's default effects use the same blocks as effects: in setcast.yaml.",
-      { cause: error },
-    );
+    throw invalidDefault(theme, 'effect', error);
   }
+}
+
+/**
+ * A theme default the project's catalog rejects. A missing plugin cannot be traced to a package,
+ * because a plugin name does not identify one, so the hint asks for the package to be listed.
+ */
+function invalidDefault(theme: Theme, kind: 'visualizer' | 'effect', error: ConfigError) {
+  const issue = error.issues[0]!;
+  const key = kind === 'visualizer' ? 'visualizer' : 'effects';
+  const missing = new RegExp(`^Unknown ${kind} "([^"]+)"`).exec(issue.message)?.[1];
+  const hint = missing
+    ? `List the plugin package that provides ${kind} "${missing}" in plugins:, or set ${key}: in the project to replace the theme's default.`
+    : `A theme's default ${key} uses the same blocks as ${key}: in setcast.yaml.`;
+  return new SetcastError(
+    `${themeLabel(theme)} has an invalid default ${kind}: ${issue.path} ${issue.message}`,
+    hint,
+    { cause: error },
+  );
 }
 
 /** The project's `tracklist:` over the theme's default, which is reported under the theme's name. */
@@ -541,7 +602,7 @@ function resolveProjectTracklist(
   if (parsed.success) return resolveTracklist(written, parsed.data);
   const issue = zodIssues(parsed.error)[0]!;
   throw new SetcastError(
-    `Theme "${theme.name}" has an invalid default tracklist: ${issue.path} ${issue.message}`,
+    `${themeLabel(theme)} has an invalid default tracklist: ${issue.path} ${issue.message}`,
     "A theme's default tracklist uses the same keys as tracklist: in setcast.yaml.",
   );
 }

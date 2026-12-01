@@ -17,7 +17,8 @@ export const help = `setcast preview [dir] [--port N] [--theme name] [--renderer
 Preview with the configured renderer (default: browser inspector with audible playback).
   --renderer  remotion or browser; overrides setcast.yaml
   --port   localhost port (browser default 3210)
-  --theme  a built-in theme or a .css file to use instead of setcast.yaml's theme:`;
+  --theme  a built-in theme, a theme of the project's plugins or a .css file to use instead
+           of setcast.yaml's theme:`;
 
 interface PreviewCommandOptions {
   dir: string | undefined;

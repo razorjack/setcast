@@ -3,13 +3,15 @@ import { SetcastError } from '@setcast/core';
 import { play, type ThemeCatalog } from '@setcast/renderer-browser';
 import { themes } from '@setcast/themes';
 import { parseCommandArgs, parseNumber } from '../args.ts';
+import { themeChoices } from '../project.ts';
 import { intro, log } from '../ui.ts';
 
 export const help = `setcast live [dir] [--port N] [--theme name]
 
 Visualize a live audio input in a local browser.
   --port   localhost port (default 3210)
-  --theme  a built-in theme or .css file instead of live.yaml's theme
+  --theme  a built-in theme, a theme of live.yaml's plugins or a .css file instead of
+           live.yaml's theme
 
 Reads optional live.yaml in dir (default: current directory). No audio file, tracklist or
 known duration is needed. Choose your interface and its exposed left/right channels in
@@ -37,7 +39,7 @@ export async function run(argv: string[]): Promise<void> {
   const loaded = await loadLiveProject(positionals[0] ?? '.', { themes, theme: values.theme });
   loaded.warnings.forEach((warning) => log.warn(warning));
   const catalog: ThemeCatalog = {
-    choices: Object.values(themes).map(({ name, description }) => ({ name, description })),
+    choices: themeChoices(loaded.packageThemes),
     load: async (theme, effects) => {
       if (effects) {
         throw new SetcastError(

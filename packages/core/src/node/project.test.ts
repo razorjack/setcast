@@ -397,9 +397,9 @@ effects: [{ name: grain }]
     });
   });
 
-  test('unknown theme lists built-ins; missing audio says where it looked', async () => {
+  test('unknown theme lists the themes; missing audio says where it looked', async () => {
     await expect(load('audio: assets/mix.wav\ntheme: neon\n', 'bad-theme')).rejects.toMatchObject({
-      hint: expect.stringContaining('Built-in themes: test'),
+      hint: expect.stringContaining('Themes: test.'),
     });
     await expect(
       load('audio: assets/missing.wav\ntheme: test\n', 'bad-audio'),

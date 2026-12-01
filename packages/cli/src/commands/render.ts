@@ -34,7 +34,8 @@ Renders the project in <dir> (default: current directory) using output.codec and
   --renderer  browser (default) or remotion (optional adapter); overrides renderer: in YAML
   --range        render only a slice, e.g. --range 1:00-1:30; its end clips to the set
   --out          output file; defaults to output.file in setcast.yaml
-  --theme        a built-in theme or a .css file to use instead of setcast.yaml's theme:
+  --theme        a built-in theme, a theme of the project's plugins or a .css file to use
+                 instead of setcast.yaml's theme:
   --concurrency  parallel browser tabs (default: renderer chooses; browser accepts 1–8)
   --resume       browser only: retain completed chunks and reuse valid checkpoints after interruption
   --cache        browser only: persistent chunk and audio-preparation cache directory (separate from --resume)

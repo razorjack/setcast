@@ -6,6 +6,7 @@ import {
   readWholeSet,
   readsWholeSet,
   type LoadedProject,
+  type PackageThemeListing,
   type WholeSetReader,
 } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
@@ -37,6 +38,13 @@ export async function load(
     warn(warning);
   }
   return loaded;
+}
+
+/** The themes a loaded project can name, as a theme menu lists them: built-ins, then its packages'. */
+export function themeChoices(packageThemes: readonly PackageThemeListing[]) {
+  const builtIn = Object.values(themes).map(({ name, description }) => ({ name, description }));
+  const packaged = packageThemes.map(({ name, description }) => ({ name, description }));
+  return [...builtIn, ...packaged];
 }
 
 /**

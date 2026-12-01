@@ -4,7 +4,7 @@ import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
-import { loadPlugins, type EffectPackages } from './plugins.ts';
+import type { EffectPackages } from './plugins.ts';
 import type { VisualizerSpec } from '../visualizers.ts';
 import type { Registry } from '../registry.ts';
 import {
@@ -17,7 +17,9 @@ import {
   resolveEffects,
   resolveVisualizers,
   resolveAppearance,
+  loadConfigPlugins,
   type LoadOptions,
+  type PackageThemeListing,
   type SceneDrawing,
 } from './project.ts';
 
@@ -26,6 +28,8 @@ const LIVE_CONFIG = 'live.yaml';
 export interface LoadedLiveProject {
   dir: string;
   project: ResolvedLiveProject;
+  /** The themes of the live project's plugin packages, which it can name beside the built-ins. */
+  packageThemes: PackageThemeListing[];
   warnings: string[];
 }
 
@@ -45,22 +49,14 @@ export async function loadLiveProject(
   const root = resolve(dir);
   await requireDirectory(root);
   const config = await readLiveConfig(root);
-  const { plugins, ...catalogs } = await loadPlugins(root, config.plugins, options.dependencies, {
-    effectPackages: options.effectPackages,
-  });
-  for (const [index, scene] of (config.sequence?.scenes ?? []).entries())
-    await requireFile(
-      root,
-      `${scene.preset}/live.yaml`,
-      `sequence.scenes[${index}].preset`,
-      LIVE_CONFIG,
-    );
-  const theme = await resolveTheme(
-    options.theme ?? config.theme,
+  const { plugins, catalogs, themes, packageThemes } = await loadConfigPlugins(
     root,
+    config.plugins,
     options.themes ?? {},
-    LIVE_CONFIG,
+    options,
   );
+  await requireSequencePresets(root, config);
+  const theme = await resolveTheme(options.theme ?? config.theme, root, themes, LIVE_CONFIG);
   if (config.background) await requireFile(root, config.background, 'background', LIVE_CONFIG);
   if (config.branding?.logo)
     await requireFile(root, config.branding.logo, 'branding.logo', LIVE_CONFIG);
@@ -85,7 +81,17 @@ export async function loadLiveProject(
   await requirePluginAssets(root, project, options.dependencies, LIVE_CONFIG);
   warnings.push(...liveWarnings(project, config));
   warnings.push(...(await brandingWarnings(root, config.branding, config.output, LIVE_CONFIG)));
-  return { dir: root, project, warnings };
+  return { dir: root, project, packageThemes, warnings };
+}
+
+async function requireSequencePresets(root: string, config: LiveConfig) {
+  for (const [index, scene] of (config.sequence?.scenes ?? []).entries())
+    await requireFile(
+      root,
+      `${scene.preset}/live.yaml`,
+      `sequence.scenes[${index}].preset`,
+      LIVE_CONFIG,
+    );
 }
 
 function resolveLiveProject(
