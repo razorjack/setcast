@@ -759,7 +759,9 @@ and session instructions clearly distinguished from current work. Do not duplica
   validated, copied, rebased and fingerprinted (`pluginAssets`). Package content changes require
   restarting preview or live; scene recalls must fit the running bundle. Keep both installed
   fixtures and the leak example in package-smoke, and disable announcement-only local cache reuse
-  for package visualizers and effects. See `docs/plugins.md`, `docs/visualizer-plugins.md` and
+  whenever any package is listed, because the bundle imports it. One package has one version
+  across a project and its scenes. Preview effect variants match their revision by swapping the
+  effect route block in place (`preview/effect-variant.ts`). See `docs/plugins.md`, `docs/visualizer-plugins.md` and
   `docs/effect-plugins.md`.
 
 
