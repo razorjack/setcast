@@ -120,7 +120,7 @@ function integerFlag(value: unknown, name: string, min: number, max: number) {
 
 async function inputs(config: ReturnType<typeof options>) {
   const dependencies = new Set<string>();
-  const loaded = await load(config.project, config.theme, dependencies);
+  const loaded = await load(config.project, { theme: config.theme, dependencies });
   if (config.at + config.seconds > toSeconds(loaded.project.mix.duration))
     throw new Error('Requested range exceeds the mix duration. Shorten --seconds or change --at.');
   if (loaded.config.output.hardwareAcceleration !== 'disable')
@@ -209,7 +209,7 @@ async function exportArm(
   file: string,
   observers: { onProgress: RenderReport; onRuntime: RuntimeReport },
 ) {
-  const loaded = await load(config.project, config.theme);
+  const loaded = await load(config.project, { theme: config.theme });
   const project = await withWholeSet(loaded);
   const settings = { ...exportSettings(loaded.config.output), ...config.overrides[renderer] };
   const result = await withRenderSession(

@@ -11,25 +11,33 @@ import { dirname, extname, resolve } from 'node:path';
 import { defaultStillTime, toSeconds, formatTime, type ResolvedProject } from '@setcast/core';
 import { WholeSetReader, type LoadedProject } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
-import { parseAt, parseCommandArgs, timeWithinAudio } from '../args.ts';
+import {
+  CONFIG_OPTION,
+  parseAt,
+  parseCommandArgs,
+  parseConfigFlag,
+  timeWithinAudio,
+} from '../args.ts';
 import { stem } from '../paths.ts';
 import { load, themeChoices, withWholeSet } from '../project.ts';
 import { bold, intro, outro, RenderUi, formatPath } from '../ui.ts';
 
-export const help = `setcast still [dir] [--at MM:SS] [--out thumb.jpg] [--theme name|all]
+export const help = `setcast still [dir] [--at MM:SS] [--out thumb.jpg] [--theme name|all] [--config file.yaml]
 
 Renders one frame as an image, ready to upload as the YouTube thumbnail.
+  --config  a YAML file in <dir>, by name only, to read instead of setcast.yaml
   --renderer  browser (default) or remotion (optional adapter); overrides renderer: in YAML
   --at     the moment to grab; defaults to the first drop, or a quarter into the set
   --out    .png, .jpg or .webp; default: output.file with .png for transparency, otherwise .jpg
   --theme  a built-in theme, a theme of the project's plugins or a .css file to use instead
-           of setcast.yaml's theme:; all grabs one still per theme, built-in and from the
+           of the configuration's theme:; all grabs one still per theme, built-in and from the
            project's plugins, named after it (thumb-pirate.jpg)`;
 
 const EVERY_THEME = 'all';
 
 interface StillCommandOptions {
   dir: string | undefined;
+  configFile: string | undefined;
   at: number | undefined;
   out: string | undefined;
   theme: string | undefined;
@@ -41,10 +49,10 @@ type StillPlan = Omit<StillOptions, 'onProgress'> & { at: number };
 export async function run(argv: string[]) {
   const options = parseOptions(argv);
   intro('still');
-  const loaded = await load(
-    options.dir,
-    options.theme === EVERY_THEME ? Object.keys(themes)[0] : options.theme,
-  );
+  const loaded = await load(options.dir, {
+    configFile: options.configFile,
+    theme: options.theme === EVERY_THEME ? Object.keys(themes)[0] : options.theme,
+  });
   await requireRendererFormat(options.renderer ?? loaded.config.renderer, {
     transparent: loaded.project.transparent,
   });
@@ -100,7 +108,7 @@ async function grabEveryTheme(options: StillCommandOptions, loaded: LoadedProjec
 async function planEveryTheme(options: StillCommandOptions, names: string[]) {
   const stills = [];
   for (const theme of names) {
-    const loaded = await load(options.dir, theme);
+    const loaded = await load(options.dir, { configFile: options.configFile, theme });
     stills.push({ theme, loaded, plan: planStill(loaded, options) });
   }
   return stills;
@@ -114,11 +122,13 @@ function parseOptions(argv: string[]): StillCommandOptions {
       out: { type: 'string' },
       theme: { type: 'string' },
       renderer: { type: 'string' },
+      ...CONFIG_OPTION,
     },
     help,
   );
   return {
     dir: positionals[0],
+    configFile: parseConfigFlag(values.config),
     at: values.at ? parseAt(values.at) : undefined,
     out: values.out,
     theme: values.theme,

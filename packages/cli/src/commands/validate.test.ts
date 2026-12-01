@@ -214,3 +214,38 @@ test(
   },
   SPAWNING_TEST_TIMEOUT,
 );
+
+test(
+  'validation reads a configuration variant by name, and --config never reaches live.yaml',
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'setcast-variant-validation-'));
+    try {
+      await copyFile(
+        new URL('../../../core/src/node/fixtures/probe-tone.mp3', import.meta.url),
+        join(root, 'tone.mp3'),
+      );
+      await writeFile(join(root, 'portrait.yaml'), 'audio: tone.mp3\noutput: {fps: 17}');
+      const invalid = run(root, '--config', 'portrait.yaml', '--json');
+      expect(invalid.status).toBe(2);
+      expect(JSON.parse(invalid.stdout)).toMatchObject({
+        documents: [{ file: 'portrait.yaml' }],
+        diagnostics: [{ file: 'portrait.yaml', path: 'output.fps' }],
+      });
+
+      const missing = join(root, 'not-a-project');
+      const live = run(missing, '--config', 'portrait.yaml', '--live', '--json');
+      expect(live.status).toBe(2);
+      expect(live.stdout).toBe('');
+      expect(live.stderr).toContain('--config portrait.yaml selects a recorded configuration');
+      const nested = run(root, '--config', 'variants/portrait.yaml');
+      expect(nested.status).toBe(2);
+      expect(nested.stderr).toContain('has a directory part');
+      const absent = run(root, '--config', 'square.yaml');
+      expect(absent.status).toBe(2);
+      expect(absent.stdout).toContain(`No square.yaml found in ${root}`);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  SPAWNING_TEST_TIMEOUT,
+);

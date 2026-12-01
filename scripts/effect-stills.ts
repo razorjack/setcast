@@ -43,7 +43,7 @@ const projectDir = resolve('examples/demo');
 const outDir = join(projectDir, 'out/effects', values.out ?? values.theme);
 
 await withRenderSession(async () => {
-  const loaded = await load(projectDir, values.theme);
+  const loaded = await load(projectDir, { theme: values.theme });
   const sheets = new Map<string, string[]>();
   const add = (sheet: string, file: string) =>
     sheets.set(sheet, [...(sheets.get(sheet) ?? []), file]);

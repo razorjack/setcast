@@ -17,8 +17,10 @@ import {
 } from '@setcast/core';
 import type { LoadedProject } from '@setcast/core/node';
 import {
+  CONFIG_OPTION,
   parseAt,
   parseCommandArgs,
+  parseConfigFlag,
   parseNumber,
   rangeWithinAudio,
   timeWithinAudio,
@@ -31,19 +33,21 @@ const DEFAULT_SECONDS = 45;
 const MIN_SECONDS = 10;
 const MAX_SECONDS = 120;
 
-export const help = `setcast clip [dir] [--at MM:SS] [--seconds 45] [--all] [--out clip.mp4] [--theme name]
+export const help = `setcast clip [dir] [--at MM:SS] [--seconds 45] [--all] [--out clip.mp4] [--theme name] [--config file.yaml]
 
 Cuts a promo clip around a drop, for socials. The drop lands a third of the way in.
+  --config   a YAML file in <dir>, by name only, to read instead of setcast.yaml
   --renderer  browser (default) or remotion (optional adapter); overrides renderer: in YAML
   --at       the drop to cut around; defaults to the first drop
   --seconds  clip length, ${MIN_SECONDS} to ${MAX_SECONDS}; clips at the set end (default ${DEFAULT_SECONDS})
   --all      one clip per drop
   --out      output file; defaults to output.file stamped with the clip's range
   --theme    a built-in theme, a theme of the project's plugins or a .css file to use instead
-             of setcast.yaml's theme:`;
+             of the configuration's theme:`;
 
 interface ClipOptions {
   dir: string | undefined;
+  configFile: string | undefined;
   center: number | undefined;
   seconds: number;
   all: boolean;
@@ -56,7 +60,7 @@ export async function run(argv: string[]) {
   const options = parseOptions(argv);
   intro('clip');
 
-  const loaded = await load(options.dir, options.theme);
+  const loaded = await load(options.dir, { configFile: options.configFile, theme: options.theme });
   await requireRendererFormat(options.renderer ?? loaded.config.renderer, loaded.config.output);
   if (options.out) requireVideoOutput(options.out, loaded.config.output.codec);
   await withRenderSession(
@@ -67,7 +71,7 @@ export async function run(argv: string[]) {
 
 async function runCommand(options: ClipOptions, loaded: LoadedProject): Promise<void> {
   const duration = toSeconds(loaded.project.mix.duration);
-  const centers = clipCenters(loaded.project.mix.annotations, options).map((center) =>
+  const centers = clipCenters(loaded, options).map((center) =>
     timeWithinAudio(center, duration, '--at'),
   );
   if (centers.length === 0) {
@@ -94,6 +98,7 @@ function parseOptions(argv: string[]): ClipOptions {
       out: { type: 'string' },
       theme: { type: 'string' },
       renderer: { type: 'string' },
+      ...CONFIG_OPTION,
     },
     help,
   );
@@ -112,6 +117,7 @@ function parseOptions(argv: string[]): ClipOptions {
     : DEFAULT_SECONDS;
   return {
     dir: positionals[0],
+    configFile: parseConfigFlag(values.config),
     center: values.at ? parseAt(values.at) : undefined,
     seconds,
     all: values.all ?? false,
@@ -121,17 +127,17 @@ function parseOptions(argv: string[]): ClipOptions {
   };
 }
 
-function clipCenters(events: Annotation[], options: ClipOptions): number[] {
+function clipCenters(loaded: LoadedProject, options: ClipOptions): number[] {
   if (options.center !== undefined) return [options.center];
 
-  const drops = events.filter(isDrop);
+  const drops = loaded.project.mix.annotations.filter(isDrop);
   if (options.all) return drops.map((event) => toSeconds(event.at));
 
   const firstDrop = drops[0];
   if (!firstDrop) {
     throw new SetcastError(
       'No drop to cut around',
-      'Add a mix-scoped drop annotation to setcast.yaml (or run `setcast analyze --write`), or pass --at.',
+      `Add a mix-scoped drop annotation to ${loaded.configFile} (or run \`setcast analyze --write\`), or pass --at.`,
     );
   }
   return [toSeconds(firstDrop.at)];

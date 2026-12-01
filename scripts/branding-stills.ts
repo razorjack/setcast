@@ -59,7 +59,7 @@ await withRenderSession(async () => {
   for (const theme of names) {
     const outDir = join(projectDir, 'out/branding', theme);
     await mkdir(outDir, { recursive: true });
-    const project = await withWholeSet(await load(projectDir, theme));
+    const project = await withWholeSet(await load(projectDir, { theme }));
     const files: string[] = [];
     for (const shot of SHOTS) files.push(await grab(project, shot, outDir));
     tile(

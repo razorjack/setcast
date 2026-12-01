@@ -16,10 +16,10 @@ import {
   type Envelope,
   type DraftAnnotation,
 } from '@setcast/core';
-import { CONFIG_FILE, readEnvelope, type LoadedProject } from '@setcast/core/node';
+import { readEnvelope, type LoadedProject } from '@setcast/core/node';
 import { isSeq, parseDocument, stringify, type Document } from 'yaml';
 import { load } from '../project.ts';
-import { parseCommandArgs } from '../args.ts';
+import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag } from '../args.ts';
 import {
   accent,
   bold,
@@ -34,13 +34,14 @@ import {
   steel,
 } from '../ui.ts';
 
-export const help = `setcast analyze [dir] [--sensitivity 0.5] [--write]
+export const help = `setcast analyze [dir] [--sensitivity 0.5] [--write] [--config file.yaml]
 
 Reads the project audio and drafts drop and breakdown annotations from its bass energy, plus the tempo.
 Drafts retain detected times; review them before accepting with --write.
   --sensitivity  0..1; higher splits the set into more sections (default 0.5)
-  --write        add the drafted annotations, the tempo and its beatOffset to ${CONFIG_FILE}, keeping
-                 what is there
+  --write        add the drafted annotations, the tempo and its beatOffset to the configuration,
+                 keeping what is there
+  --config       a YAML file in <dir>, by name only, to read and write instead of setcast.yaml
 
 Buildups follow musical intent rather than energy, so those stay yours to place.`;
 
@@ -54,6 +55,7 @@ interface AnalyzeOptions {
   dir: string;
   sensitivity: number;
   write: boolean;
+  configFile: string | undefined;
 }
 
 interface AnalysisDraft {
@@ -74,7 +76,7 @@ export async function run(argv: string[]): Promise<void> {
   const options = parseOptions(argv);
 
   intro('analyze');
-  const loaded = await load(options.dir);
+  const loaded = await load(options.dir, { configFile: options.configFile });
   const analysis = await analyzeProject(loaded, options.sensitivity);
 
   showAnalysis(analysis);
@@ -85,12 +87,12 @@ export async function run(argv: string[]): Promise<void> {
 
   const changes = changesFor(loaded, analysis);
   if (!options.write) {
-    printDraft(analysis.annotations, changes);
+    printDraft(analysis.annotations, changes, loaded.configFile!);
     return;
   }
 
   if (changes.annotations.length === 0 && !changes.tempo) {
-    outro(`${CONFIG_FILE} already has all of these.`);
+    outro(`${loaded.configFile} already has all of these.`);
     return;
   }
 
@@ -101,7 +103,7 @@ export async function run(argv: string[]): Promise<void> {
 function parseOptions(argv: string[]): AnalyzeOptions {
   const { values, positionals } = parseCommandArgs(
     argv,
-    { write: { type: 'boolean' }, sensitivity: { type: 'string' } },
+    { write: { type: 'boolean' }, sensitivity: { type: 'string' }, ...CONFIG_OPTION },
     help,
   );
   const sensitivity = values.sensitivity === undefined ? 0.5 : Number(values.sensitivity);
@@ -111,7 +113,12 @@ function parseOptions(argv: string[]): AnalyzeOptions {
       'Higher splits the set into more sections. The default is 0.5.',
     );
   }
-  return { dir: positionals[0] ?? '.', sensitivity, write: values.write ?? false };
+  return {
+    dir: positionals[0] ?? '.',
+    sensitivity,
+    write: values.write ?? false,
+    configFile: parseConfigFlag(values.config),
+  };
 }
 
 async function analyzeProject(loaded: LoadedProject, sensitivity: number): Promise<AnalysisDraft> {
@@ -216,8 +223,12 @@ const newTempo = (stated: number | undefined, detected: number | null): number |
   return Math.round(detected * 10) / 10;
 };
 
-/** The dry run prints every drafted event, not just the ones `setcast.yaml` is missing. */
-function printDraft(annotations: DraftAnnotation[], changes: AnalysisChanges): void {
+/** The dry run prints every drafted event, not just the ones the configuration is missing. */
+function printDraft(
+  annotations: DraftAnnotation[],
+  changes: AnalysisChanges,
+  configFile: string,
+): void {
   const draft: Record<string, unknown> = {};
   if (changes.tempo) {
     draft.bpm = changes.tempo;
@@ -226,11 +237,11 @@ function printDraft(annotations: DraftAnnotation[], changes: AnalysisChanges): v
   draft.annotations = annotations.map(toYaml);
 
   process.stdout.write(`\n${highlightYaml(stringify(draft))}`);
-  outro(`Add the block above to ${CONFIG_FILE}, or re-run with --write.`);
+  outro(`Add the block above to ${configFile}, or re-run with --write.`);
 }
 
 async function updateProject(loaded: LoadedProject, changes: AnalysisChanges): Promise<string> {
-  const path = join(loaded.dir, CONFIG_FILE);
+  const path = join(loaded.dir, loaded.configFile!);
   const doc = parseDocument(await readFile(path, 'utf8'));
 
   if (changes.tempo) {

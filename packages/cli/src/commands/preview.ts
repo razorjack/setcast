@@ -5,23 +5,25 @@ import {
   type PreviewOptions,
   type Renderer,
 } from '../renderer.ts';
-import { parseCommandArgs, parseNumber } from '../args.ts';
+import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag, parseNumber } from '../args.ts';
 import { load, withHardwareEncoding, withWholeSet } from '../project.ts';
 import { watchInputs } from '../watch.ts';
 import { browserPreview } from '../browser-preview.ts';
 import { dim, intro, log, printError } from '../ui.ts';
 import { WholeSetReader } from '@setcast/core/node';
 
-export const help = `setcast preview [dir] [--port N] [--theme name] [--renderer remotion|browser]
+export const help = `setcast preview [dir] [--port N] [--theme name] [--renderer remotion|browser] [--config file.yaml]
 
 Preview with the configured renderer (default: browser inspector with audible playback).
-  --renderer  remotion or browser; overrides setcast.yaml
-  --port   localhost port (browser default 3210)
-  --theme  a built-in theme, a theme of the project's plugins or a .css file to use instead
-           of setcast.yaml's theme:`;
+  --renderer  remotion or browser; overrides renderer: in the configuration
+  --port      localhost port (browser default 3210)
+  --theme     a built-in theme, a theme of the project's plugins or a .css file to use instead
+              of the configuration's theme:
+  --config    a YAML file in <dir>, by name only, to read and watch instead of setcast.yaml`;
 
 interface PreviewCommandOptions {
   dir: string | undefined;
+  configFile: string | undefined;
   port: number | undefined;
   theme: string | undefined;
   renderer: Renderer | undefined;
@@ -32,7 +34,11 @@ export async function run(argv: string[]): Promise<void> {
 
   intro('preview');
   const dependencies = new Set<string>();
-  const initial = await load(options.dir, options.theme, dependencies);
+  const initial = await load(options.dir, {
+    configFile: options.configFile,
+    theme: options.theme,
+    dependencies,
+  });
   await requireRendererFormat(options.renderer ?? initial.config.renderer, initial.config.output);
   if ((options.renderer ?? initial.config.renderer) === 'browser') {
     await browserPreview(initial, dependencies, options);
@@ -53,7 +59,11 @@ export async function run(argv: string[]): Promise<void> {
       watchInputs(
         dependencies,
         async (files) => {
-          const next = await load(dir, options.theme, files);
+          const next = await load(dir, {
+            configFile: options.configFile,
+            theme: options.theme,
+            dependencies: files,
+          });
           await update(await withWholeSet(next, reader));
         },
         printError,
@@ -73,7 +83,12 @@ export async function run(argv: string[]): Promise<void> {
 function parseOptions(argv: string[]): PreviewCommandOptions {
   const { values, positionals } = parseCommandArgs(
     argv,
-    { port: { type: 'string' }, theme: { type: 'string' }, renderer: { type: 'string' } },
+    {
+      port: { type: 'string' },
+      theme: { type: 'string' },
+      renderer: { type: 'string' },
+      ...CONFIG_OPTION,
+    },
     help,
   );
   const port =
@@ -87,6 +102,7 @@ function parseOptions(argv: string[]): PreviewCommandOptions {
         });
   return {
     dir: positionals[0],
+    configFile: parseConfigFlag(values.config),
     port,
     theme: values.theme,
     renderer: parseRendererFlag(values.renderer),

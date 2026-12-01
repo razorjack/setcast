@@ -14,19 +14,28 @@ import { clearSpinnerOnError, spinner, warn } from './ui.ts';
 
 const warned = new Set<string>();
 
+export interface CommandLoadOptions {
+  /** The configuration file in `dir` to read instead of `setcast.yaml`, from `--config`. */
+  configFile?: string;
+  /** A theme to use instead of the one the configuration names. */
+  theme?: string;
+  /** The effects to apply instead of the configuration's selection. */
+  effects?: readonly string[];
+  /** Receives every input path, for reloads. */
+  dependencies?: Set<string>;
+}
+
 /**
- * Loads the project in `dir`; `theme` replaces the one its setcast.yaml names, and `effects` names
- * the effects to apply instead of its selection. A command that loads the project once per theme
- * prints each warning once.
+ * Loads the project in `dir`. A command that loads the project once per theme prints each warning
+ * once.
  */
 export async function load(
   dir = '.',
-  theme?: string,
-  dependencies?: Set<string>,
-  effects?: readonly string[],
+  { configFile, theme, effects, dependencies }: CommandLoadOptions = {},
 ): Promise<LoadedProject> {
   const loaded = await loadProject(resolve(dir), {
     themes,
+    configFile,
     dependencies,
     theme,
     effects,

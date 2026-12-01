@@ -1,17 +1,19 @@
 import type { ResolvedProject } from '@setcast/core';
 import { readWholeSet, readsWholeSet, type LoadedProject } from '@setcast/core/node';
 import { play, type ThemeCatalog } from '@setcast/renderer-browser';
-import { parseCommandArgs, parseNumber } from '../args.ts';
-import { load, themeChoices, withWholeSet } from '../project.ts';
+import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag, parseNumber } from '../args.ts';
+import { load, themeChoices, withWholeSet, type CommandLoadOptions } from '../project.ts';
 import { themes } from '@setcast/themes';
 import { intro, log } from '../ui.ts';
 
-export const help = `setcast play [dir] [--port N] [--theme name]
+export const help = `setcast play [dir] [--port N] [--theme name] [--config file.yaml]
 
 Play a recorded project in a local browser (prototype).
-  --port   localhost port (default 3210)
-  --theme  a built-in theme, a theme of the project's plugins or a .css file instead of
-           setcast.yaml's theme:
+  --port    localhost port (default 3210)
+  --theme   a built-in theme, a theme of the project's plugins or a .css file instead of
+            the configuration's theme:
+  --config  a YAML file in <dir>, by name only, to read instead of setcast.yaml; Save scene
+            starts from it and writes the saved scene's own setcast.yaml
 
 Open the printed URL in current Chrome. The player switches between the built-in themes and
 the themes of the project's plugin packages, credits
@@ -24,9 +26,10 @@ This is recorded-project playback; live audio input and broadcasting are not imp
 export async function run(argv: string[]): Promise<void> {
   const { values, positionals } = parseCommandArgs(
     argv,
-    { port: { type: 'string' }, theme: { type: 'string' } },
+    { port: { type: 'string' }, theme: { type: 'string' }, ...CONFIG_OPTION },
     help,
   );
+  const configFile = parseConfigFlag(values.config);
   const port =
     values.port === undefined
       ? 3210
@@ -37,11 +40,12 @@ export async function run(argv: string[]): Promise<void> {
           hint: 'Use a whole number between 1 and 65535.',
         });
   intro('play');
-  const loaded = await load(positionals[0], values.theme);
+  const loaded = await load(positionals[0], { configFile, theme: values.theme });
   const project = await withWholeSet(loaded);
   log.info('Preparing the browser player');
   const server = await play(project, {
     projectDir: loaded.dir,
+    configFile: loaded.configFile!,
     port,
     themes: themeCatalog(loaded, values.theme),
   });
@@ -61,17 +65,14 @@ export async function run(argv: string[]): Promise<void> {
 function themeCatalog(loaded: LoadedProject, own: string | undefined): ThemeCatalog {
   return {
     choices: themeChoices(loaded.packageThemes),
-    load: (theme, effects) => loadSelection(loaded.dir, theme ?? own, effects),
+    load: (theme, effects) =>
+      loadSelection(loaded.dir, { configFile: loaded.configFile!, theme: theme ?? own, effects }),
     builtIns: themes,
   };
 }
 
-async function loadSelection(
-  dir: string,
-  theme: string | undefined,
-  effects: readonly string[] | undefined,
-): Promise<ResolvedProject> {
-  const { project } = await load(dir, theme, undefined, effects);
+async function loadSelection(dir: string, options: CommandLoadOptions): Promise<ResolvedProject> {
+  const { project } = await load(dir, options);
   if (!readsWholeSet(project)) return project;
   return readWholeSet(project, dir);
 }

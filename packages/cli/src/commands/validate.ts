@@ -1,15 +1,17 @@
 import { SetcastError } from '@setcast/core';
 import { validateProject, type ValidationReport } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
-import { parseCommandArgs } from '../args.ts';
+import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag, rejectLiveConfig } from '../args.ts';
 import { rendererCapabilities, parseRendererFlag } from '../renderer.ts';
 
-export const help = `setcast validate [dir] [--live] [--renderer remotion|browser] [--json]
+export const help = `setcast validate [dir] [--live] [--renderer remotion|browser] [--json] [--config file.yaml]
 
 Validate a project and its directly referenced scenes without launching a renderer.
-  --live  read live.yaml; a missing file uses the same defaults as setcast live
-  --json  print one versioned validation report on stdout, including failures
+  --live      read live.yaml; a missing file uses the same defaults as setcast live
+  --json      print one versioned validation report on stdout, including failures
   --renderer  check recorded export settings against this renderer instead of the YAML selection
+  --config    a YAML file in <dir>, by name only, to validate instead of setcast.yaml;
+              not with --live
 
 Recorded projects probe master duration and validate the finite timeline. Both modes resolve
 configuration, themes, CSS assets and visualizers. Recorded export settings are checked against
@@ -20,10 +22,17 @@ This does not decode whole-set features, test browser media readiness or qualify
 export async function run(argv: string[]): Promise<number> {
   const { values, positionals } = parseCommandArgs(
     argv,
-    { live: { type: 'boolean' }, json: { type: 'boolean' }, renderer: { type: 'string' } },
+    {
+      live: { type: 'boolean' },
+      json: { type: 'boolean' },
+      renderer: { type: 'string' },
+      ...CONFIG_OPTION,
+    },
     help,
   );
   if (positionals.length > 1) throw new SetcastError('validate takes one project directory.', help);
+  rejectLiveConfig(values, help);
+  const configFile = parseConfigFlag(values.config);
   if (values.live && values.renderer !== undefined)
     throw new SetcastError(
       '--renderer applies to recorded export settings, not live output.',
@@ -31,6 +40,7 @@ export async function run(argv: string[]): Promise<number> {
     );
   const report = await validateProject(positionals[0] ?? '.', {
     kind: values.live ? 'live' : 'project',
+    configFile,
     themes,
     renderer: parseRendererFlag(values.renderer),
     rendererCapabilities,

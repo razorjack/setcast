@@ -51,7 +51,7 @@ await withRenderSession(async () => {
   for (const theme of names) {
     const outDir = join(projectDir, 'out/tracklist', theme);
     await mkdir(outDir, { recursive: true });
-    const loaded = await load(projectDir, theme);
+    const loaded = await load(projectDir, { theme });
     const project = await withWholeSet(loaded);
     const files: string[] = [];
     for (const shot of SHOTS) files.push(await grab(project, shot, outDir));

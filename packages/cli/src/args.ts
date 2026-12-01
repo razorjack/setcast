@@ -1,5 +1,5 @@
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
-import { formatTimecode, parseTime, SetcastError } from '@setcast/core';
+import { formatTimecode, parseTime, requireConfigName, SetcastError } from '@setcast/core';
 
 const PARSE_ERRORS = new Set([
   'ERR_PARSE_ARGS_UNKNOWN_OPTION',
@@ -36,6 +36,27 @@ function parseErrorMessage(message: string, help: string): string {
   if (message.startsWith('Unknown option')) return `Unknown option ${subject} for ${command}`;
   if (message.startsWith('Option')) return `Option ${subject} requires a value for ${command}`;
   return `Unexpected argument ${subject} for ${command}`;
+}
+
+/** `--config`, which every command that loads a recorded project takes. */
+export const CONFIG_OPTION = { config: { type: 'string' } } as const;
+
+/**
+ * A `--config` value: the name of a YAML file in the project directory, checked before anything is
+ * read. Whether the file exists is checked where it is read, with the project directory.
+ */
+export function parseConfigFlag(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  return requireConfigName(text, '--config');
+}
+
+/** `--config` selects a recorded configuration, so it cannot apply to live.yaml. */
+export function rejectLiveConfig(values: { config?: string; live?: boolean }, help: string) {
+  if (values.config === undefined || !values.live) return;
+  throw new SetcastError(
+    `--config ${values.config} selects a recorded configuration, but --live reads live.yaml.`,
+    `Drop --config to read live.yaml, or drop --live to read ${values.config}.\n\n${help}`,
+  );
 }
 
 /** A `--at` value: a timecode or seconds. */

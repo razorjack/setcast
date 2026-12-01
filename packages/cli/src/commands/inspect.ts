@@ -6,20 +6,28 @@ import {
   SetcastError,
   type ResolvedProject,
 } from '@setcast/core';
-import { parseAt, parseCommandArgs, timeWithinAudio } from '../args.ts';
+import {
+  CONFIG_OPTION,
+  parseAt,
+  parseCommandArgs,
+  parseConfigFlag,
+  timeWithinAudio,
+} from '../args.ts';
 import { load } from '../project.ts';
 import { highlightYaml } from '../ui.ts';
 
-export const help = `setcast inspect [dir] [--at MM:SS] [--json]
-setcast inspect [dir] --appearance [--theme name]
+export const help = `setcast inspect [dir] [--at MM:SS] [--json] [--config file.yaml]
+setcast inspect [dir] --appearance [--theme name] [--config file.yaml]
 
 Inspect the finite mix timeline and the origin of each contribution boundary.
+  --config      a YAML file in <dir>, by name only, to read instead of setcast.yaml
   --at          also inspect contributors, focus, sections and upcoming entries at this time
   --json        export the normalized document with materialized IDs (or a query with --at).
                 Document times are integer microseconds, not authoring YAML seconds.
   --appearance  print visualizer, effects, tracklist and panel as the project resolves them
-                now, as YAML to paste into setcast.yaml and extend; a theme's defaults included
-  --theme       with --appearance: resolve with this theme instead of setcast.yaml's theme:`;
+                now, as YAML to paste into the configuration and extend; a theme's defaults
+                included
+  --theme       with --appearance: resolve with this theme instead of the configuration's theme:`;
 
 export async function run(argv: string[]): Promise<void> {
   const { values, positionals } = parseCommandArgs(
@@ -29,18 +37,20 @@ export async function run(argv: string[]): Promise<void> {
       json: { type: 'boolean' },
       appearance: { type: 'boolean' },
       theme: { type: 'string' },
+      ...CONFIG_OPTION,
     },
     help,
   );
   requireAppearanceFlags(values);
+  const configFile = parseConfigFlag(values.config);
 
   if (values.appearance) {
-    const { project } = await load(positionals[0], values.theme);
+    const { project } = await load(positionals[0], { configFile, theme: values.theme });
     process.stdout.write(highlightYaml(stringify(printedAppearance(project))));
     return;
   }
 
-  const { project } = await load(positionals[0]);
+  const { project } = await load(positionals[0], { configFile });
   inspectTimeline(project, values);
 }
 

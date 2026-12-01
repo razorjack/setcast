@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,3 +71,42 @@ test('a package importer recognizes its format first; its failures name the impo
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
+
+test('import --write --config replaces the plays of that file only, which must exist', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'setcast-import-variant-'));
+  try {
+    await copyFile(
+      new URL('../../../core/src/node/fixtures/probe-tone.mp3', import.meta.url),
+      join(dir, 'tone.mp3'),
+    );
+    const main = 'audio: tone.mp3\nplays: [{at: 0, title: Main}]\n';
+    await writeFile(join(dir, 'setcast.yaml'), main);
+    await writeFile(
+      join(dir, 'portrait.yaml'),
+      'audio: tone.mp3\noutput: {width: 1080, height: 1920}\n',
+    );
+    await writeFile(join(dir, 'set.txt'), '00:00 Stigma - Thick Lips');
+    const written = run(join(dir, 'set.txt'), dir, '--config', 'portrait.yaml', '--write');
+    expect(written.status).toBe(0);
+    const portrait = await readFile(join(dir, 'portrait.yaml'), 'utf8');
+    expect(portrait).toContain('title: Thick Lips');
+    expect(portrait).toContain('output: {width: 1080, height: 1920}');
+    expect(await readFile(join(dir, 'setcast.yaml'), 'utf8')).toBe(main);
+
+    const absent = run(join(dir, 'set.txt'), dir, '--config', 'square.yaml');
+    expect(absent.status).toBe(2);
+    expect(absent.stderr + absent.stdout).toContain(`No square.yaml found in ${dir}`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test('commands that create or read no recorded project reject --config as an unknown option', () => {
+  for (const command of ['replay', 'live', 'init']) {
+    const result = spawnSync(process.execPath, [cli, command, '--config', 'portrait.yaml'], {
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`Unknown option --config for setcast ${command}`);
+  }
+});

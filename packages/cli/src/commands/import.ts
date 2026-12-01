@@ -17,22 +17,25 @@ import {
 import { CONFIG_FILE, loadImporters } from '@setcast/core/node';
 import { parseDocument, stringify } from 'yaml';
 import { load } from '../project.ts';
-import { parseCommandArgs } from '../args.ts';
+import { CONFIG_OPTION, parseCommandArgs, parseConfigFlag } from '../args.ts';
 import { bold, dim, highlightYaml, intro, log, outro, formatPath, steel } from '../ui.ts';
 
-export const help = `setcast import <tracklist.txt> [--format plain] [--write] [dir]
+export const help = `setcast import <tracklist.txt> [--format plain] [--write] [--config file.yaml] [dir]
 
 Parses a tracklist into Setcast tracks and prints them as YAML.
-  --write   replace the plays: section of setcast.yaml in <dir> (default: current directory)
+  --write   replace the plays: section of the configuration in <dir> (default: current directory)
   --format  importer to use (default: the first that recognizes the file). Built in:
-            ${importers.names().join(', ')}; the importers of the packages in <dir>'s plugins:
-            are offered too, and tried first`;
+            ${importers.names().join(', ')}; the importers of the packages in the configuration's
+            plugins: are offered too, and tried first
+  --config  a YAML file in <dir>, by name only, to read and write instead of setcast.yaml; unlike
+            an absent setcast.yaml, which offers the built-in importers only, it must exist`;
 
 interface ImportOptions {
   file: string;
   dir: string;
   format: string | undefined;
   write: boolean;
+  configFile: string | undefined;
 }
 
 export async function run(argv: string[]): Promise<void> {
@@ -40,18 +43,19 @@ export async function run(argv: string[]): Promise<void> {
 
   intro('import');
   const source = await readTracklist(options.file);
-  const listed = selectImporter(source, await loadImporters(options.dir), options.format);
+  const candidates = await loadImporters(options.dir, { configFile: options.configFile });
+  const listed = selectImporter(source, candidates, options.format);
   const tracks = importPlays(listed, source);
   requireTracks(tracks, options.file);
 
   showTracks(tracks, listed);
 
   if (!options.write) {
-    printDraft(tracks, options.file);
+    printDraft(tracks, options.file, options.configFile ?? CONFIG_FILE);
     return;
   }
 
-  const path = await replaceTracks(options.dir, tracks, options.file);
+  const path = await replaceTracks(options, tracks);
   outro(`Wrote ${tracks.length} tracks to ${formatPath(path)}`);
 }
 
@@ -66,12 +70,18 @@ export function requireTracks(tracks: ImportedPlay[], file: string): void {
 function parseOptions(argv: string[]): ImportOptions {
   const { values, positionals } = parseCommandArgs(
     argv,
-    { write: { type: 'boolean' }, format: { type: 'string' } },
+    { write: { type: 'boolean' }, format: { type: 'string' }, ...CONFIG_OPTION },
     help,
   );
   const [file, dir = '.'] = positionals;
   if (!file) throw new SetcastError('Missing tracklist file', help);
-  return { file, dir, format: values.format, write: values.write ?? false };
+  return {
+    file,
+    dir,
+    format: values.format,
+    write: values.write ?? false,
+    configFile: parseConfigFlag(values.config),
+  };
 }
 
 export async function readTracklist(file: string): Promise<ImportSource> {
@@ -123,18 +133,21 @@ const trackLine = (track: ImportedPlay) => {
   return `${time}  ${artist}${track.title}${label}`;
 };
 
-function printDraft(tracks: ImportedPlay[], file: string): void {
+function printDraft(tracks: ImportedPlay[], file: string, configFile: string): void {
   process.stdout.write(
     `\n${highlightYaml(stringify({ sources: { 'imported-tracklist': importSource(file) }, plays: tracks.map((track) => ({ ...toYaml(track), evidence: ['imported-tracklist'] })) }))}`,
   );
-  outro(`Add the block above to ${CONFIG_FILE}, or re-run with --write.`);
+  outro(`Add the block above to ${configFile}, or re-run with --write.`);
 }
 
 /** Swaps the `plays:` block, leaving every other key of the file as the user wrote it. */
-async function replaceTracks(dir: string, tracks: ImportedPlay[], file: string): Promise<string> {
-  const path = join(resolve(dir), CONFIG_FILE);
-  const doc = parseDocument(await readProjectConfig(path, dir));
-  const loaded = await load(dir);
+async function replaceTracks(
+  { dir, file, configFile = CONFIG_FILE }: ImportOptions,
+  tracks: ImportedPlay[],
+): Promise<string> {
+  const path = join(resolve(dir), configFile);
+  const doc = parseDocument(await readProjectConfig(dir, configFile));
+  const loaded = await load(dir, { configFile });
   const sources = loaded.config.sources;
   let source = 'imported-tracklist';
   for (let suffix = 2; source in sources; suffix++) source = `imported-tracklist-${suffix}`;
@@ -149,14 +162,14 @@ async function replaceTracks(dir: string, tracks: ImportedPlay[], file: string):
   return path;
 }
 
-async function readProjectConfig(path: string, dir: string): Promise<string> {
+async function readProjectConfig(dir: string, configFile: string): Promise<string> {
   try {
-    return await readFile(path, 'utf8');
+    return await readFile(join(resolve(dir), configFile), 'utf8');
   } catch (cause) {
     if (!isEnoent(cause)) throw cause;
     throw new SetcastError(
-      `No ${CONFIG_FILE} found in ${resolve(dir)}`,
-      'Run `setcast init` there first, or drop --write to print the tracks instead.',
+      `No ${configFile} found in ${resolve(dir)}`,
+      'Create it first (`setcast init` scaffolds setcast.yaml), or drop --write to print the tracks instead.',
       { cause },
     );
   }

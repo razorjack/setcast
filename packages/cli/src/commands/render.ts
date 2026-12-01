@@ -22,20 +22,28 @@ import {
   type ProjectConfig,
   type ResolvedProject,
 } from '@setcast/core';
-import { parseCommandArgs, parseNumber, rangeWithinAudio } from '../args.ts';
+import {
+  CONFIG_OPTION,
+  parseCommandArgs,
+  parseConfigFlag,
+  parseNumber,
+  rangeWithinAudio,
+} from '../args.ts';
 import type { LoadedProject } from '@setcast/core/node';
 import { rangeName, stem } from '../paths.ts';
 import { load, withHardwareEncoding, withWholeSet } from '../project.ts';
 import { bold, dim, intro, log, outro, RenderUi, formatPath, steel, warn } from '../ui.ts';
 
-export const help = `setcast render [dir] [--range MM:SS-MM:SS] [--out file.mp4] [--theme name] [--concurrency N] [--bundle]
+export const help = `setcast render [dir] [--range MM:SS-MM:SS] [--out file.mp4] [--theme name] [--concurrency N] [--bundle] [--config file.yaml]
 
 Renders the project in <dir> (default: current directory) using output.codec and output.file.
+  --config       a YAML file in <dir>, by name only, to read instead of setcast.yaml; give each
+                 variant its own output.file, or it overwrites the other's export
   --renderer  browser (default) or remotion (optional adapter); overrides renderer: in YAML
   --range        render only a slice, e.g. --range 1:00-1:30; its end clips to the set
-  --out          output file; defaults to output.file in setcast.yaml
+  --out          output file; defaults to output.file in the configuration
   --theme        a built-in theme, a theme of the project's plugins or a .css file to use
-                 instead of setcast.yaml's theme:
+                 instead of the configuration's theme:
   --concurrency  parallel browser tabs (default: renderer chooses; browser accepts 1–8)
   --resume       browser only: retain completed chunks and reuse valid checkpoints after interruption
   --cache        browser only: persistent chunk and audio-preparation cache directory (separate from --resume)
@@ -44,6 +52,7 @@ Renders the project in <dir> (default: current directory) using output.codec and
 
 interface RenderCommandOptions {
   dir: string | undefined;
+  configFile: string | undefined;
   range: [number, number] | undefined;
   out: string | undefined;
   theme: string | undefined;
@@ -58,7 +67,7 @@ export async function run(argv: string[]) {
   const options = parseOptions(argv);
   intro('render');
   validateOptions(options);
-  const loaded = await load(options.dir, options.theme);
+  const loaded = await load(options.dir, { configFile: options.configFile, theme: options.theme });
   const renderer = options.renderer ?? loaded.config.renderer;
   await requireRendererFormat(renderer, loaded.config.output);
   if (options.resume && renderer !== 'browser')
@@ -137,6 +146,7 @@ function parseOptions(argv: string[]): RenderCommandOptions {
       resume: { type: 'boolean' },
       cache: { type: 'string' },
       'cache-size': { type: 'string' },
+      ...CONFIG_OPTION,
     },
     help,
   );
@@ -150,6 +160,7 @@ function parseOptions(argv: string[]): RenderCommandOptions {
     : undefined;
   return {
     dir: positionals[0],
+    configFile: parseConfigFlag(values.config),
     range,
     out: values.out,
     theme: values.theme,

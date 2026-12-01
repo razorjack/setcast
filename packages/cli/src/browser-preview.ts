@@ -8,8 +8,9 @@ import { log, printError } from './ui.ts';
 export async function browserPreview(
   loaded: LoadedProject,
   dependencies: Set<string>,
-  options: { port?: number; theme?: string },
+  options: { port?: number; theme?: string; configFile?: string },
 ) {
+  const { configFile, theme } = options;
   const { preview } = await import('@setcast/renderer-browser/preview');
   const reader = new WholeSetReader();
   const server = await preview(await withWholeSet(loaded, reader), {
@@ -20,12 +21,12 @@ export async function browserPreview(
       settings: exportSettings(loaded.config.output),
     },
     loadWithEffects: async (effects) =>
-      withWholeSet(await load(loaded.dir, options.theme, undefined, effects), reader),
+      withWholeSet(await load(loaded.dir, { configFile, theme, effects }), reader),
   });
   const stopWatching = watchInputs(
     dependencies,
     async (files) => {
-      const next = await load(loaded.dir, options.theme, files);
+      const next = await load(loaded.dir, { configFile, theme, dependencies: files });
       server.update(await withWholeSet(next, reader), exportSettings(next.config.output));
     },
     (error) => {
