@@ -28,8 +28,13 @@ export class EventReceiver {
   targets: EventTargets;
   private window = 0;
   private readonly abort = new AbortController();
-  /** The outcomes of the ids this window applied or is applying. */
-  private readonly applied = new EventMemory<Promise<EventOutcome>>();
+  /** The ids this window applied, remembered from the moment their outcome settled. */
+  private readonly applied = new EventMemory<true>();
+  /**
+   * The ids still being applied. They wait at most for the journal, whose queue and opening hold
+   * are bounded, so this map stays small and never forgets an id before its outcome is known.
+   */
+  private readonly pending = new Map<string, Promise<EventOutcome>>();
   constructor(targets: EventTargets) {
     this.targets = targets;
   }
@@ -82,13 +87,14 @@ export class EventReceiver {
   receive(event: ExternalEvent): Promise<EventOutcome> {
     const id = event.id;
     if (id === undefined) return this.apply(event);
-    const earlier = this.applied.get(id);
-    if (earlier)
-      return earlier.then((outcome) => (outcome.accepted ? DUPLICATE : this.receive(event)));
+    if (this.applied.get(id)) return Promise.resolve(DUPLICATE);
+    const earlier = this.pending.get(id);
+    if (earlier) return earlier.then(() => this.receive(event));
     const outcome = this.apply(event);
-    this.applied.set(id, outcome);
+    this.pending.set(id, outcome);
     void outcome.then(({ accepted }) => {
-      if (!accepted && this.applied.get(id) === outcome) this.applied.delete(id);
+      this.pending.delete(id);
+      if (accepted) this.applied.set(id, true);
     });
     return outcome;
   }
