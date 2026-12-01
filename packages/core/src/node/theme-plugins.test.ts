@@ -437,6 +437,24 @@ test("a scene's theme-only copy of a package may differ from the root's copy tha
   });
   expect(scene.project.theme).toBe('kit');
   expect(scene.project.plugins?.map((plugin) => plugin.name)).toEqual(['kit-tint']);
+
+  await writeFile(
+    join(project, 'setcast.yaml'),
+    recorded('theme: steel\nplugins: [./plugins/kit]\nscenes: [{ at: 1, preset: scene }]'),
+  );
+  const effects = ['kit-tint'];
+  const { project: root } = await loadProject(project, {
+    themes,
+    effects,
+    probeDuration: async () => 10,
+  });
+  await expect(
+    saveScene(project, root, { theme: root.theme, art: 'project', effects }),
+  ).rejects.toMatchObject({
+    message:
+      'Scene scene lists package "kit" as ./plugins/kit, but the effect "kit-tint" selected for every scene comes from the project\'s copy of it (../plugins/kit from the scene). A saved scene can list only one copy of a package.',
+    hint: 'Switch off effect "kit-tint" before saving, or let the project and the scene use the same copy of "kit".',
+  });
 });
 
 test('a copied scene leaves out a theme-only local package it lists and still names it', async () => {

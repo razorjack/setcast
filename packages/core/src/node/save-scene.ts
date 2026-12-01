@@ -73,6 +73,29 @@ async function writeManifest(output: string, project: SceneProject, sceneInstall
   );
 }
 
+/**
+ * A copied scene lists the root's packages of the selected effects beside its own, and one list
+ * names each package once. A scene that lists another copy of such a package (a copy that provides
+ * only themes or importers) cannot list both.
+ */
+async function requireOneCopy(
+  source: string,
+  written: readonly string[],
+  resolved: SceneProject | undefined,
+  scene: string,
+) {
+  const listed = new Map<string, string>();
+  for (const entry of written) listed.set((await readPluginPackage(source, entry)).name, entry);
+  for (const plugin of resolved?.plugins ?? []) {
+    const own = listed.get(plugin.package);
+    if (own === undefined || written.includes(plugin.entry)) continue;
+    throw new SetcastError(
+      `Scene ${scene} lists package "${plugin.package}" as ${own}, but the ${plugin.kind} "${plugin.name}" selected for every scene comes from the project's copy of it (${plugin.entry} from the scene). A saved scene can list only one copy of a package.`,
+      `Switch off ${plugin.kind} "${plugin.name}" before saving, or let the project and the scene use the same copy of "${plugin.package}".`,
+    );
+  }
+}
+
 /** The installed packages a scene's YAML lists by name. */
 async function sceneInstalls(source: string, written: readonly string[]): Promise<Install[]> {
   const installs = [];
@@ -236,6 +259,7 @@ async function copyScenes(
     const listed = (await sourceConfig(source, 'live.yaml')).plugins;
     const written: string[] = Array.isArray(listed) ? listed : [];
     await requireProjectInstalls(source, join(output, preset), written, entry.preset);
+    if (selection.effects) await requireOneCopy(source, written, resolved, entry.preset);
     installs.push(...(await sceneInstalls(source, written)));
     const packages = [
       ...(await localPackageDirectories(root, resolved?.plugins ?? [])),
