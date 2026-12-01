@@ -178,9 +178,9 @@ function hasEffect(file) {
 function assertEffect(file, state = 'default') {
   const { layer, asset, flood } = effectPixels(file);
   const ink = state === 'default' ? [255, 0, 0] : [255, 255, 0];
-  assert(near(layer, ink), `Effect layer is not ${state} in ${file}: ${layer}`);
-  assert(near(asset, [255, 0, 255]), `Effect asset absent in ${file}: ${asset}`);
-  assert(near(flood, [0, 255, 255]), `Effect filter absent in ${file}: ${flood}`);
+  assert(near(layer, ink), `Effect layer is not ${state} in ${file}: ${layer.join(',')}`);
+  assert(near(asset, [255, 0, 255]), `Effect asset absent in ${file}: ${asset.join(',')}`);
+  assert(near(flood, [0, 255, 255]), `Effect filter absent in ${file}: ${flood.join(',')}`);
 }
 
 function assertMarker(file, width = 320) {
@@ -324,7 +324,7 @@ async function checkLeak() {
   ];
   assert(
     warm[0] > plain[0] + 5 && warm[2] < plain[2],
-    `Leak did not warm the still: ${warm} vs ${plain}`,
+    `Leak did not warm the still: ${warm.join(',')} vs ${plain.join(',')}`,
   );
 
   await writeFile(join(leakDir, 'setcast.yaml'), base);
