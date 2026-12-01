@@ -2,8 +2,8 @@
 // the stage shows measured image art. Per-play backgrounds switch one export between bright art,
 // no art, video art and dark art. One capture page renders those frames in a shuffled order. The
 // probes are an element that exists only on even frames, one outside the frame, an off-frame child
-// of a measured element, a retained element that loses its marker on odd frames and one mounted
-// after a readiness hold resolves. A fresh page and a transparent page check that values never
+// of a measured element, a retained element that loses its marker on odd frames, one mounted
+// after a readiness hold resolves and one that moves from white art onto a checkerboard then. A fresh page and a transparent page check that values never
 // depend on the frame rendered before. Readings are computed values, so inheritance counts.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -27,6 +27,7 @@ const PROBES = [
   '.probe-nested',
   '.probe-toggled',
   '.probe-held',
+  '.probe-moved',
   '.lower-third-credit',
   '.lower-third-countdown',
   '.sc-panel',
@@ -61,7 +62,7 @@ try {
   const samples = await withRenderSession(() => readFrames(project, directory));
   checkSamples(samples);
   process.stdout.write(
-    'Measured elements: PASS (plugin elements measured over image art only, with the values of the art under them; none after no art, video art or transparent output, outside the frame or without the marker; held mounts measured; values independent of frame order)\n',
+    'Measured elements: PASS (plugin elements measured over image art only, with the values of the art under them; none after no art, video art or transparent output, outside the frame or without the marker; held mounts and moves measured; values independent of frame order)\n',
   );
 } finally {
   await rm(directory, { recursive: true, force: true });
@@ -119,13 +120,15 @@ const mark = { 'data-sc-measure': '' };
 function Probe() {
   const { frame } = useFrame();
   const held = useHoldUntil('probe-held', () => new Promise((resolve) => setTimeout(resolve, 100)));
+  const moved = useHoldUntil('probe-moved', () => new Promise((resolve) => setTimeout(resolve, 250)));
   const even = frame % 2 === 0;
   return h('div', { className: 'probe' },
     h('div', { className: 'probe-steady', ...mark }, h('div', { className: 'probe-nested', ...mark })),
     even && h('div', { className: 'probe-even', ...mark }),
     h('div', { className: 'probe-outside', ...mark }),
     h('div', { className: 'probe-toggled', ...(even ? mark : {}) }),
-    held && h('div', { className: 'probe-held', ...mark }));
+    held && h('div', { className: 'probe-held', ...mark }),
+    h('div', { className: moved ? 'probe-moved probe-moved-held' : 'probe-moved', ...mark }));
 }
 export default { visualizers: { probe: Probe } };`,
   );
@@ -137,7 +140,9 @@ export default { visualizers: { probe: Probe } };`,
 .probe .probe-even { left: 400px; }
 .probe .probe-outside { left: 700px; }
 .probe .probe-toggled { left: 40px; top: 140px; }
-.probe .probe-held { left: 180px; top: 140px; }`,
+.probe .probe-held { left: 180px; top: 140px; }
+.probe .probe-moved { left: 40px; top: 240px; }
+.probe .probe-moved-held { left: 400px; }`,
   );
 }
 
@@ -228,6 +233,7 @@ function checkSample({ page, frame, reading }: Sample) {
   const measured = [
     '.probe-steady',
     '.probe-held',
+    '.probe-moved',
     '.lower-third-credit',
     '.lower-third-countdown',
     '.sc-panel',
@@ -241,6 +247,11 @@ function checkSample({ page, frame, reading }: Sample) {
   }
   assert(Number(steady.luma) > 0.9, `${at}: white art measured as ${steady.luma}`);
   assert(Number(steady.detail) < 0.02, `${at}: flat white measured as busy: ${steady.detail}`);
+  const moved = reading['.probe-moved']!;
+  assert(
+    Number(moved.detail) > 0.1,
+    `${at}: the moved plate keeps its old reading: ${moved.detail}`,
+  );
   if (!even) return;
   const checker = reading['.probe-even']!;
   assert(

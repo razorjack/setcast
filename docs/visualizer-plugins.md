@@ -289,10 +289,10 @@ from them on the measured element itself:
 
 Use the values for appearance only, never for size or position: they are measured from the layout
 without them. The stage measures while it renders a frame, after every visualizer has rendered, so
-render a measured element as part of the frame. An element that a component adds or marks later,
-after its own state changes (when a readiness hold resolves, for example), is measured again
-before the frame is captured. A change to a measured element's size or position without such a
-commit, such as an image inside it finishing loading, is measured on the next frame.
+render a measured element as part of the frame. When a component changes the stage's DOM later,
+after its own state changes (when a readiness hold resolves, for example), every measured element
+is measured again before the frame is captured. A change to a measured element's size or position
+without a DOM change, such as an image inside it finishing loading, is measured on the next frame.
 
 Each measured element adds one layout read per frame. On an M1 Pro, timing the stage's
 measurement over 180 frames of a 1080p sterile-tech slice, measuring the five built-in elements

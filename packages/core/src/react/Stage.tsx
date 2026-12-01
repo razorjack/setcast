@@ -206,17 +206,18 @@ const TRANSPARENT_STAGE_CSS = `.sc-stage[data-transparent] { background: transpa
  * The elements whose text a theme may need to keep legible over bright or busy parts of the art:
  * the built-in ones, and any element a plugin marks with `data-sc-measure`.
  */
-const MEASURE_MARK = 'data-sc-measure';
-const MEASURED_ELEMENTS = `.sc-header, .sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist, .sc-brand-identity, .sc-brand-message, [${MEASURE_MARK}]`;
+const MEASURED_ELEMENTS =
+  '.sc-header, .sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist, .sc-brand-identity, .sc-brand-message, [data-sc-measure]';
 const LUMA_BEHIND = '--bg-luma-behind';
 const DETAIL_BEHIND = '--bg-detail-behind';
 
 /**
  * Sets `--bg-luma-behind` and `--bg-detail-behind` on each measured element to the art under its
- * box, every frame, since panels move. A component that adds or marks a measured element after its
- * own state changes, such as when a readiness hold resolves, commits without the stage; the
- * observer measures again for it before the frame is captured. The stage's own pass drops the
- * records of the commit it has just measured, so the observer does not measure it twice.
+ * box, every frame, since panels move. A component that changes the stage's DOM after its own
+ * state changes, such as when a readiness hold resolves, commits without the stage; the observer
+ * measures again after any such change, before the frame is captured. Every pass then drops the
+ * pending records, which its own writes and the commit it has just measured produced, so neither
+ * triggers another pass.
  */
 function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid | null): void {
   const gridRef = useRef(grid);
@@ -231,11 +232,16 @@ function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid 
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const observer = new MutationObserver((records) => {
-      if (!records.some(changesMeasuredElements)) return;
+    const observer = new MutationObserver(() => {
       measured.current = measureArtBehind(stage, gridRef.current, measured.current);
+      observer.takeRecords();
     });
-    observer.observe(stage, { subtree: true, childList: true, attributeFilter: [MEASURE_MARK] });
+    observer.observe(stage, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
     observerRef.current = observer;
     return () => {
       observer.disconnect();
@@ -271,19 +277,6 @@ function measureArtBehind(
     element.style.setProperty(DETAIL_BEHIND, behind?.detail.toFixed(3) ?? 'initial');
   }
   return elements;
-}
-
-/** A marker was added or removed, or a commit added a measured element. */
-function changesMeasuredElements(record: MutationRecord): boolean {
-  if (record.type === 'attributes') return true;
-  return Array.from(record.addedNodes).some(containsMeasuredElement);
-}
-
-/** Checks the node type, not `instanceof Element`, because a projected stage lives in an iframe. */
-function containsMeasuredElement(node: Node): boolean {
-  if (node.nodeType !== Node.ELEMENT_NODE) return false;
-  const element = node as Element;
-  return element.matches(MEASURED_ELEMENTS) || element.querySelector(MEASURED_ELEMENTS) !== null;
 }
 
 /** An element's box in fractions of the stage, which Remotion Studio may show scaled. */
