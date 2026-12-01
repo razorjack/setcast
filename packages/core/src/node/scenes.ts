@@ -1,5 +1,4 @@
 import { pluginAssets } from '../plugins.ts';
-import { rebasePluginEntry } from './plugins.ts';
 import { realpath } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { sceneDirectory } from './copy-scenes.ts';
@@ -33,9 +32,7 @@ export async function loadScenes(
         themes: options.themes,
         dependencies: options.dependencies,
         effects: options.effects,
-        effectPackages: options.effectPackages?.map((plugin) =>
-          rebasePluginEntry(plugin, '.', location),
-        ),
+        effectPackages: options.effectPackages,
       });
       scenes.push({ at: entry.at, scene: rebaseScene(project, entry.preset, location) });
     } catch (error) {

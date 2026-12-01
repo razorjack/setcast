@@ -4,7 +4,7 @@ import { ConfigError, SetcastError, zodIssues } from '../errors.ts';
 import { LiveConfigSchema, type LiveConfig } from '../live/live-config.ts';
 import type { Theme } from '../theme.ts';
 import type { ResolvedLiveProject } from '../project.ts';
-import { loadPlugins } from './plugins.ts';
+import { loadPlugins, type EffectPackages } from './plugins.ts';
 import type { VisualizerSpec } from '../visualizers.ts';
 import type { Registry } from '../registry.ts';
 import {
@@ -33,12 +33,8 @@ export interface LiveLoadOptions extends Pick<
   LoadOptions,
   'themes' | 'theme' | 'effects' | 'dependencies'
 > {
-  /**
-   * Entries, relative to `dir`, of packages whose effects alone load beside live.yaml's `plugins:`,
-   * so `effects` can name them: a recorded project's packages when a viewer switches one of their
-   * effects on for every scene.
-   */
-  effectPackages?: readonly string[];
+  /** The root's packages whose effects a viewer switched on for every recorded scene. */
+  effectPackages?: EffectPackages;
 }
 
 /** Missing live.yaml uses defaults; an existing file is always validated. No audio is probed. */

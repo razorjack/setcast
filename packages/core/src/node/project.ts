@@ -98,7 +98,7 @@ export async function loadProject(
       themes,
       dependencies,
       effects: effectsOverride,
-      effectPackages: selectedEffectPackages(plugins, effectsOverride),
+      effectPackages: { from: root, entries: selectedEffectPackages(plugins, effectsOverride) },
     });
   projectPlugins(project);
   return {

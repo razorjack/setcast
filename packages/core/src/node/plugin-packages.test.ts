@@ -286,6 +286,26 @@ test('an effect selection adds only the effects of a root package to recorded sc
   expect(scene.plugins).toEqual(['../../../plugins/pair']);
 });
 
+test('a selected root effect loads the root copy in a scene that sees another install', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'node_modules/pair'), pair(), { version: '1.0.0' });
+  await localPackage(join(project, 'scenes/a/node_modules/pair'), pair('/* 2 */'), {
+    version: '2.0.0',
+  });
+  await writeFiles(project, {
+    'master.wav': '',
+    'scenes/a/theme.css': '.setcast { color: red; }',
+    'scenes/a/live.yaml': 'theme: ./theme.css\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [pair]\nscenes: [{ at: 1, preset: scenes/a }]\n',
+  });
+  const options = { probeDuration: async () => 10, effects: ['pair-tint'] };
+  const { project: loaded } = await loadProject(project, options);
+  expect(loaded.scenes![0]!.scene.plugins).toEqual([
+    expect.objectContaining({ name: 'pair-tint', version: '1.0.0', entry: 'pair' }),
+  ]);
+});
+
 test('one package reached through two spellings counts once', async () => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));

@@ -52,6 +52,7 @@ export {
   rebasePluginEntry,
   pluginEntries,
   type PluginCatalogs,
+  type EffectPackages,
   type PluginLoadOptions,
 } from './plugins.ts';
 export { HOST_PEER } from './host-peers.ts';

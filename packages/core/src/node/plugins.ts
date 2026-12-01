@@ -1,4 +1,5 @@
-import { posix, resolve } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { SetcastError } from '../errors.ts';
@@ -34,10 +35,16 @@ export interface PluginCatalogs {
 
 export interface PluginLoadOptions {
   /**
-   * Entries of packages whose effects alone the scene loads beside its own `plugins:`: the root's
-   * effect packages when a viewer switches one of their effects on for every recorded scene.
+   * Packages whose effects alone the scene loads beside its own `plugins:`: the root's effect
+   * packages when a viewer switches one of their effects on for every recorded scene. `entries`
+   * resolve from `from`, the root's directory, so a scene never finds another copy of them.
    */
-  effectPackages?: readonly string[];
+  effectPackages?: EffectPackages;
+}
+
+export interface EffectPackages {
+  from: string;
+  entries: readonly string[];
 }
 
 /**
@@ -48,25 +55,28 @@ export async function loadPlugins(
   root: string,
   entries: readonly string[] = [],
   dependencies?: Set<string>,
-  { effectPackages = [] }: PluginLoadOptions = {},
+  { effectPackages }: PluginLoadOptions = {},
 ): Promise<PluginCatalogs & { plugins: ResolvedPlugin[] }> {
   const catalogs = builtInCatalogs();
   const plugins: ResolvedPlugin[] = [];
-  const packages = await readPackages(root, entries, effectPackages, dependencies);
+  const packages = [
+    ...(await readPackages(root, entries, dependencies)),
+    ...(await readEffectPackages(root, effectPackages, dependencies)),
+  ];
+  const listed = new Map<string, PluginPackage>();
   for (const { loaded, effectsOnly } of packages) {
+    const previous = listed.get(loaded.name);
+    if (previous && previous.digest !== loaded.digest) throw differentContents(previous, loaded);
+    if (previous) continue;
+    listed.set(loaded.name, loaded);
     definitions.set(definitionKey(loaded.name, loaded.digest), loaded.definition);
     plugins.push(...addPackage(catalogs, loaded, effectsOnly));
   }
   return { ...catalogs, plugins };
 }
 
-/** The listed packages, then the effect packages that are not already among them. */
-async function readPackages(
-  root: string,
-  entries: readonly string[],
-  effectPackages: readonly string[],
-  dependencies?: Set<string>,
-) {
+/** The listed packages; two entries may not name one package. */
+async function readPackages(root: string, entries: readonly string[], dependencies?: Set<string>) {
   const packages: { loaded: PluginPackage; effectsOnly: boolean }[] = [];
   const byName = new Map<string, PluginPackage>();
   for (const entry of entries) {
@@ -80,13 +90,22 @@ async function readPackages(
     byName.set(loaded.name, loaded);
     packages.push({ loaded, effectsOnly: false });
   }
-  for (const entry of effectPackages) {
-    const loaded = await readPluginPackage(root, entry, dependencies);
-    const previous = byName.get(loaded.name);
-    if (previous && previous.digest !== loaded.digest) throw differentContents(previous, loaded);
-    if (previous) continue;
-    byName.set(loaded.name, loaded);
-    packages.push({ loaded, effectsOnly: true });
+  return packages;
+}
+
+/** The root's effect packages, read from the root, with path entries named from `root`. */
+async function readEffectPackages(
+  root: string,
+  effectPackages: EffectPackages | undefined,
+  dependencies?: Set<string>,
+) {
+  if (!effectPackages) return [];
+  const from = relative(await realpath(root), await realpath(effectPackages.from));
+  const packages = [];
+  for (const entry of effectPackages.entries) {
+    const loaded = await readPluginPackage(effectPackages.from, entry, dependencies);
+    const named = rebasePluginEntry(entry, from.split(sep).join('/'), '.');
+    packages.push({ loaded: { ...loaded, entry: named }, effectsOnly: true });
   }
   return packages;
 }
