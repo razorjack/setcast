@@ -1,10 +1,10 @@
 # Plugin packages
 
-Setcast loads visualizers and effects from plugin packages that a project lists in `plugins:`. A
-**plugin package** (package, for short) is either a directory in or beside your project or an npm
-package you installed. Each package provides one or more **plugins**: visualizers and effects that
-the project then uses like built-ins. A plugin may bring a stylesheet, so it looks right without
-any CSS from the project.
+Setcast loads visualizers, effects, themes and tracklist importers from plugin packages that a
+project lists in `plugins:`. A **plugin package** (package, for short) is either a directory in or
+beside your project or an npm package you installed. Each package provides one or more
+**plugins**: visualizers, effects, themes and importers that the project then uses like built-ins.
+A visualizer or effect may bring a stylesheet, so it looks right without any CSS from the project.
 
 ```yaml
 plugins:
@@ -19,8 +19,9 @@ effects:
 
 This page describes everything packages share: how Setcast finds and trusts them, their layout,
 the definition and the drawings, peers, stylesheets, names, media, scenes and saved scenes,
-restarts, stored work and every error the loader reports. The kind-specific contracts are in
-[visualizer packages](visualizer-plugins.md) and [effect packages](effect-plugins.md); the latter
+[importers](#importers), restarts, stored work and every error the loader reports. The
+kind-specific contracts are in [visualizer packages](visualizer-plugins.md),
+[effect packages](effect-plugins.md) and [theme packages](theme-plugins.md); the effect page
 starts with a tutorial that builds a complete effect as a local package. The **host** is the
 Setcast installation that runs a command, as opposed to the packages it loads.
 
@@ -53,7 +54,7 @@ other executable project dependency and list only packages you trust.
 ## Package layout
 
 A local package directory and an installed package have the same layout: a `package.json` with
-two ESM entry points.
+up to two ESM entry points.
 
 ```json
 {
@@ -66,10 +67,13 @@ two ESM entry points.
 }
 ```
 
-- `./setcast` is the definition: names, configuration schemas, flags and stylesheets. Node imports
-  it without React, a DOM or a renderer, so it must not import any of them.
+- `./setcast` is the definition: names, configuration schemas, flags and stylesheets, and the
+  code of importers. Node imports it without React, a DOM or a renderer, so it must not import any
+  of them.
 - `./setcast/browser` holds the drawings: a React component for each visualizer and an object of
-  drawing functions for each effect. Setcast bundles it into the page that renders frames.
+  drawing functions for each effect. Setcast bundles it into the page that renders frames. A
+  package without visualizers and effects, one that provides only themes and importers, has no
+  `./setcast/browser` entry, and Setcast never looks for one.
 - `name` is required and follows npm's name rules. It identifies the package in errors, in the
   browser registration and in the one-version rule below. Choose a name that no installed package
   the project uses has.
@@ -134,25 +138,28 @@ export default {
     },
   ],
   effects: [{ name: 'leak', schema: effectSchema('leak', 0.5, {}), layers: true, css: './leak.css' }],
+  themes: [{ name: 'foundry', css: './theme.css', extends: 'sterile-tech' }],
+  importers: [{ name: 'history', test: (source) => source.text.startsWith('#'), parse: () => [] }],
 };
 ```
 
 - `apiVersion` is `1`. A future incompatible contract will use a new number, so an old package
   fails with a clear error rather than misbehaving.
-- `visualizers` and `effects` are optional lists, but the definition provides at least one plugin
-  in total. An empty definition is an error.
+- `visualizers`, `effects`, `themes` and `importers` are optional lists, but the definition
+  provides at least one plugin in total. An empty definition is an error.
 - Every plugin may declare `assets`, the configuration fields that hold media paths (see
   [Media](#media)), and `css`, its [stylesheet](#stylesheets).
 - The other fields of a visualizer are described in [visualizer packages](visualizer-plugins.md),
-  those of an effect in [effect packages](effect-plugins.md). An unknown key in a plugin or at the
-  top level is an error that lists the accepted keys.
+  those of an effect in [effect packages](effect-plugins.md), those of a theme in
+  [theme packages](theme-plugins.md) and those of an importer under [Importers](#importers). An
+  unknown key in a plugin or at the top level is an error that lists the accepted keys.
 
 Earlier development builds read a single `visualizer` or `effect` with `assets` beside it. A
 definition that still has one of those top-level keys fails with an error that shows the same
 definition rewritten in the list form.
 
-TypeScript users can import the types `PackageDefinition`, `VisualizerDefinition` and
-`EffectDefinition` from `@setcast/core`.
+TypeScript users can import the types `PackageDefinition`, `VisualizerDefinition`,
+`EffectDefinition`, `ThemeDefinition` and `ImporterDefinition` from `@setcast/core`.
 
 ## The drawings
 
@@ -225,18 +232,93 @@ Several plugins may name the same file; the stage then applies it once per drawn
 ## Names
 
 A plugin name starts with a lowercase letter and uses only lowercase letters, digits and hyphens.
-It is what users write as `name:` in `visualizer:` or `effects:`, and it becomes part of CSS class
-names.
+It is what users write as `name:` in `visualizer:` or `effects:`, as `theme:`, or as
+`setcast import --format`, and a visualizer, effect or theme name becomes part of CSS class names.
 
-Visualizers and effects are separate namespaces: an effect named `bloom` can sit beside the
-built-in `bloom` visualizer. Within each kind, a name must differ from every built-in and from
-every other plugin of the packages the project lists, including the other plugins of the same
-package. Effects have one further rule, explained in [effect names](effect-plugins.md#names): no
-effect name may be another followed by a hyphen, also between two effects of one package.
+Visualizers, effects, themes and importers are separate namespaces: an effect named `bloom` can
+sit beside the built-in `bloom` visualizer. Within each kind, a name must differ from every
+built-in and from every other plugin of the packages the project lists, including the other
+plugins of the same package. Effects have one further rule, explained in
+[effect names](effect-plugins.md#names): no effect name may be another followed by a hyphen, also
+between two effects of one package. The theme name `all` is reserved, because
+`setcast still --theme all` selects every theme.
 
-Community packages use the prefixes `setcast-viz-` for visualizers, `setcast-fx-` for effects and
-`setcast-pack-` for packages of several kinds, so they are easy to find. Setcast does not require
-or detect the prefix.
+Community packages use the prefixes `setcast-viz-` for visualizers, `setcast-fx-` for effects,
+`setcast-theme-` for themes, `setcast-import-` for importers and `setcast-pack-` for packages of
+several kinds, so they are easy to find. Setcast does not require or detect the prefix.
+
+## Themes
+
+A package theme is used like a built-in theme: `theme: foundry`, `--theme foundry`, in the player's
+theme menu and in `setcast still --theme all`. It may extend a built-in theme or a theme of any
+listed package and change only what it declares. [Theme packages](theme-plugins.md) describes the
+definition, `extends`, what a derived theme inherits and how the parent's class is retargeted.
+
+## Importers
+
+An importer turns a tracklist file into `plays:` rows for `setcast import`. A package provides
+importers in `importers`:
+
+```js
+export default {
+  apiVersion: 1,
+  importers: [
+    {
+      name: 'rekordbox-history',
+      description: 'Rekordbox history export (.txt)',
+      test: (source) => source.text.startsWith('#\tArtwork'),
+      parse: (source) => [{ at: 0, title: 'Stigma', artist: 'Noisia' }],
+    },
+  ],
+};
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | The name `--format` selects. It must differ from the built-in importers (`cue`, `plain`) and from every other listed importer |
+| `description` | no | One line on the format |
+| `test` | yes | `(source) => boolean`: whether the file looks like this importer's format |
+| `parse` | yes | `(source) => rows`: the plays the file lists |
+
+`source` is `{ path, bytes, text }`: the path as the user gave it, the file's bytes as a
+`Uint8Array`, and its UTF-8 text. The built-in importers read `source.text`; a binary format reads
+`source.bytes`. `test` and `parse` are pure functions of `source`. They run in Node from the
+isomorphic `./setcast` entry, so they must not import `node:*`, read other files or use the
+network. An importer-only package has no `./setcast/browser` entry.
+
+`parse` returns a list of rows, one per play:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `at` | yes | Seconds from the start of the mix, a finite number of at least 0 |
+| `title` | yes | Nonempty text |
+| `artist` | no | Text |
+| `label` | no | Text: the label or version, shown as the play's label |
+
+Setcast checks the rows before it prints or writes anything. A row with another key, a missing or
+empty `title`, a negative or non-numeric `at`, or a result that is not a list fails with
+`Importer "<name>" from <package> returned an invalid row for <file>: row 2, field at: …`. The
+times are editorial listings: `setcast import` writes each row as a play with `at:` and an
+evidence source naming the file, as it does for the built-in importers.
+
+`setcast import <file> [dir]` reads `plugins:` from `dir`'s `setcast.yaml` when that file exists,
+and offers the packages' importers beside the built-ins. Only `plugins:` is read, so a project
+whose plays are still to be imported, or one without audio yet, works; a directory without
+`setcast.yaml` offers the built-ins alone. `--format <name>` selects an importer by name. Without
+`--format`, Setcast asks the package importers first, in `plugins:` order, then the built-ins, and
+uses the first whose `test` returns true. `--write` replaces the `plays:` list of that
+`setcast.yaml` as for the built-ins.
+
+An error that a package importer throws is reported as
+`Importer "<name>" from <package> failed on <file>: <message>`, with the original error as its
+`cause` (set `SETCAST_DEBUG=1` to print its stack). A package importer that knows what is wrong
+with a file can throw a `SetcastError` from `@setcast/core` with a message and a hint; Setcast
+prints it unchanged.
+
+Library hosts call `importPlays({ importer, package }, source)` and
+`recognizes({ importer, package }, source)` from `@setcast/core`, which apply the same row checks
+and error wrapping, and `loadImporters(dir)` from `@setcast/core/node` for the list
+`setcast import` offers.
 
 ## Media
 
@@ -269,15 +351,21 @@ A recorded project and all its `scenes:` render through one browser bundle, whic
 package once. Therefore:
 
 - **One version per package.** The project and all its scenes must load identical contents for
-  each package name, whether a list names it by path or by package name. Entries that reach the
-  same package with the same contents count once, however they are spelled; the same name with
-  different contents is an error.
-- **A scene lists the packages it uses.** It does not inherit the root's list. One exception: when
-  a viewer switches on an effect of a root package for every scene, in the player or the preview,
-  each recorded scene loads that package beside its own and gains only its effects. The package's
-  visualizers are not added to the scene.
+  each package name that provides a visualizer or an effect, whether a list names it by path or by
+  package name. Entries that reach the same package with the same contents count once, however
+  they are spelled; the same name with different contents is an error. A package that provides
+  only themes and importers never reaches the browser and is exempt.
+- **A scene lists the packages it uses.** It does not inherit the root's list, so a scene that
+  names a package theme lists the theme's package itself. One exception: when a viewer switches on
+  an effect of a root package for every scene, in the player or the preview, each recorded scene
+  loads that package beside its own and gains only its effects. The package's visualizers, themes
+  and importers are not added to the scene.
 
-Saving a scene writes its `plugins:` list with each package once, in the order it was listed. A
+Saving a scene writes its `plugins:` list with each package once, in the order it was listed. It
+lists only packages whose visualizers or effects reach the browser: the scene stores its composed
+CSS and explicit blocks, which already contain everything a theme supplied, so a scene saved under
+a package theme loads without a package that provided only themes and importers (see
+[theme packages](theme-plugins.md#saved-scenes-and-theme-only-packages)). A
 path entry is rewritten so that it names the same directory from the saved scene's directory; in
 a project that lists `./plugins/logo-pulse`, it usually becomes `../plugins/logo-pulse`. The same
 rewriting happens wherever Setcast moves a scene's configuration: recorded scenes copied into a
@@ -292,9 +380,10 @@ package directories where its paths point.
 ## Workflows and restarts
 
 Configured plugins work in `setcast render`, `still`, `clip`, `preview`, `play` and `live`, in
-recorded `scenes:` and saved scenes, and in the optional Remotion exporter. Each project loads its
-own catalog: listing a package in one project does not make its names available to another
-project loaded in the same process.
+recorded `scenes:` and saved scenes, and in the optional Remotion exporter. Package themes appear
+in the theme menus of `play` and `live` and in `still --theme all`; package importers in
+`setcast import`. Each project loads its own catalog: listing a package in one project does not
+make its names available to another project loaded in the same process.
 
 Check a recorded project, a live directory, and print schemas that include a project's plugins:
 
@@ -349,14 +438,14 @@ show it in the page's console. The others appear when the project loads, before 
 | `plugins must be a list of installed package names or ./ and ../ paths` | `plugins:` is not a list | Write a YAML list, such as `plugins: [./plugins/leak]` |
 | `plugins lists "…" more than once` | The same entry twice | List each package once |
 | `plugins lists package "…" twice: as … and as …` | Two entries, such as a path and a name, resolve to packages with the same `name` | Keep one of the entries |
-| `Cannot resolve plugin "…" from …` | An installed package that Node cannot find from the configuration file's directory, or that lacks a `./setcast` or `./setcast/browser` export | Install it in the project; add both exports |
+| `Cannot resolve plugin "…" from …` | An installed package that Node cannot find from the configuration file's directory, or that lacks a `./setcast` export, or a `./setcast/browser` export while it provides visualizers or effects | Install it in the project; add the exports |
 | `Plugin "…" has no matching package.json with a version` | The resolved entry of an installed package is not inside a package with that `name` and a `version` | Give the package a `package.json` with both |
 | `Plugin package … does not exist` | No directory at the path | Create the package directory, or correct the path; it is relative to the listing file's directory |
 | `Plugin package … is not a directory` | The path names a file | List the directory that holds the package's `package.json` |
 | `Plugin package … is the project directory or contains it` | The path is `./`, `../` or another ancestor of the configuration file's directory | Keep the package in its own directory, such as `./plugins/leak` |
 | `Plugin package … has no package.json` | A local package directory without `package.json` | Add one with `name`, `type: module` and `exports` |
 | `Plugin package … has no name` / `has an invalid name "…"` | `name` is missing or breaks npm's name rules | Give it an npm package name |
-| `Plugin package … ("…") does not export ./setcast` / `./setcast/browser` (with `(its exports map it to …)` when `exports` names a target) | A local package without one of the two subpaths in `exports`, or with a target that does not start with `./` | Add both subpaths to `exports`, each pointing at a file inside the package |
+| `Plugin package … ("…") does not export ./setcast` / `./setcast/browser` (with `(its exports map it to …)` when `exports` names a target) | A local package without `./setcast` in `exports`, without `./setcast/browser` while it provides visualizers or effects, or with a target that does not start with `./` | Add the subpaths to `exports`, each pointing at a file inside the package |
 | `Plugin "…" resolves ./setcast to …, which is outside the package (…) or in its node_modules` | A package without `exports`, for which Node found another package of the same name in `node_modules`, or an export that leads outside the package or links into its `node_modules` | Add both subpaths to `exports`, each pointing at a file inside the package |
 | `Plugin "…" resolves ./setcast to …, which is not a JavaScript ES module` (or `./setcast/browser`) | An entry file that is `.cjs`, `.ts` or another type, or a `.js` file whose nearest `package.json` lacks `"type": "module"` (a nested `package.json` in a subdirectory decides for the files below it, as in Node) | Use `.mjs` files, or `.js` files with `"type": "module"` |
 | `… is not valid JSON` | A `package.json` that does not parse | Fix its syntax |
@@ -365,14 +454,14 @@ show it in the page's console. The others appear when the project loads, before 
 | `Plugin "…" cannot load its /setcast definition (…): …` | A syntax error in the definition, an import of a file that does not exist, or a `#` import that the package's `imports` field does not define | Fix the module; relative imports need their extension, such as `./shared.js` |
 | `Plugin file … imports "…", which the Setcast running this command does not provide` | A package imports a peer subpath that Setcast's own `zod`, `react`, `react-dom` or `@setcast/core` does not export, or `react-dom` from its definition in Node. A package's own copy of a peer is never used | Import only the entry points those packages export; keep `react-dom` out of `./setcast` |
 | `Plugin package contains a symbolic link or special file` | A link or device file outside `node_modules` | Ship regular files |
-| `Plugin "…" has an invalid /setcast default export: …` | Wrong field type, `apiVersion` other than `1`, a plugin that is not an object, an `assets` item that is not a field name, a name that breaks the name rule, a schema that is not built with the host's Zod, or an unknown key in a plugin or at the top level. The message shows the path and the received value | Match [the definition](#the-definition) |
-| `Plugin "…" provides no plugins` | `visualizers` and `effects` are both missing or empty | List at least one plugin |
+| `Plugin "…" has an invalid /setcast default export: …` | Wrong field type, `apiVersion` other than `1`, a plugin that is not an object, an `assets` item that is not a field name, a name that breaks the name rule, a schema that is not built with the host's Zod, a theme without `css`, an importer whose `test` or `parse` is not a function, or an unknown key in a plugin or at the top level. The message shows the path and the received value | Match [the definition](#the-definition) |
+| `Plugin "…" provides no plugins` | `visualizers`, `effects`, `themes` and `importers` are all missing or empty | List at least one plugin |
 | `Plugin "…" uses the single-plugin definition form` | A top-level `visualizer`, `effect` or `assets` key | Rewrite as the hint shows: lists per kind, `assets` inside each plugin. When `visualizers` or `effects` already exist, the hint asks you to remove the top-level keys and give each plugin its own `assets` |
-| `Plugin "…" gives … the stylesheet "…", which is outside the package` / `which is not a .css file` / `which does not exist` | A `css` path that leaves the package, lies in its `node_modules`, names another file type or a missing file | Point `css` at a `.css` file inside the package |
+| `Plugin "…" gives … the stylesheet "…", which is outside the package` / `which is not a .css file` / `which does not exist` | A `css` path that leaves the package, lies in its `node_modules`, names another file type or a missing file. For a theme the message says `gives theme …`; the stylesheet errors below apply to themes too | Point `css` at a `.css` file inside the package |
 | `Plugin "…" gives … the stylesheet "…", which links to a file outside the package` | The stylesheet is a link | Ship it as a regular file |
 | `Plugin "…" gives … the stylesheet "…", which references url(…), a file that does not exist` / `url(…) outside the package` / `a directory rather than a file` | A relative `url()` whose file is missing, outside the package, in its `node_modules` or a directory; `url(` inside a comment or a string does not count | Add the file to the package; `url()` paths are relative to the stylesheet |
-| `Plugin "…" gives … the stylesheet "…", which contains @import` | `@import` in a plugin stylesheet | Copy the imported rules into the stylesheet |
-| `Plugin "…" gives … the stylesheet "…", which contains !important` | `!important` in any spelling, also inside a string or written with CSS escapes | Remove it; raise specificity or set the property inline |
+| `Plugin "…" gives … the stylesheet "…", which contains @import` | `@import` in a plugin or theme stylesheet | Copy the imported rules into the stylesheet |
+| `Plugin "…" gives … the stylesheet "…", which contains !important` | `!important` in any spelling, also inside a string or written with CSS escapes; in a theme it would beat the project's `css:` file | Remove it; raise specificity or set the property inline |
 | `Plugin "…" declares unknown asset field "…" for … "…"` | A field in `assets` that the plugin's schema lacks | Add the field to the schema |
 | `Plugin "…" has an invalid schema for "…"` | A visualizer schema that is not an object with `name: z.literal(name)` | See [visualizer packages](visualizer-plugins.md) |
 | `Plugin "…" has a visualizer schema for "…" that JSON Schema cannot represent` | Functions, transforms or other types without a JSON form | Use JSON-compatible Zod types |
@@ -394,7 +483,19 @@ show it in the page's console. The others appear when the project loads, before 
 | `… file not found` / `… is not a file inside the project` / `Plugin media must be a nonempty project-relative file path` | A declared media field points to a missing file, a directory or a link, or is empty | Use a regular file inside the project |
 | `… path leaves the project directory: …` / `… requires a project-relative path: …` | A declared media field is absolute or uses `..` to leave the project | Use a path inside the project, relative to its directory |
 | `Unknown effect "…". Available: …` (or `Unknown visualizer`) | The project uses a name its `plugins:` does not provide | Add the package to `plugins:` |
-| `Theme "…" has an invalid default effect: …` (or `default visualizer`) | A theme names a package effect or visualizer the project does not list | Add the package, or set `effects:` or `visualizer:` in the project |
+| `Theme "…" from … has an invalid default effect: …` (or `default visualizer`; built-in themes have no `from …`) | A theme's default, its own or inherited from its parent, names an effect or visualizer that no listed package provides, or a block that fails its schema | List the package that provides the plugin, or set `effects:` or `visualizer:` in the project |
+| `Theme "…" from … has an invalid modulation route: …` (or `default tracklist`) | A package theme's `modulation` or `tracklist` fails the schema that `modulation:` and `tracklist:` use | Write them like the `setcast.yaml` keys |
+| `Plugin "…" provides theme "all", a name Setcast reserves` | `setcast still --theme all` selects every theme | Rename the theme |
+| `Plugin "…" provides theme "…", which is already a built-in theme` / `a theme of "…"` | Another theme, built in or from a listed package, has the name | Rename, or list only one of the packages |
+| `Theme "…" from … extends "…", which is not a theme` | `extends` names neither a built-in theme nor a theme of a listed package | Name a theme from the hint's list, or list the package that provides the parent |
+| `Theme "…" from … extends "…", which leads back to it: …` | A chain of `extends` that returns to a theme in it | Remove one `extends` |
+| `Theme "…" extends "…", whose stylesheet names its class as "…"` | The parent's stylesheet spells its class other than `.theme-<parent>`, such as `[class~='theme-<parent>']`, which [retargeting](theme-plugins.md#retargeting) cannot follow | Write the parent's class as `.theme-<parent>` |
+| `Unknown theme "…"` | `theme:` or `--theme` names neither a built-in theme, a theme of a listed package nor a `.css` file | Choose a theme from the hint's list; a package theme needs its package in `plugins:` |
+| `Plugin "…" provides importer "…", which is already a built-in importer` / `an importer of "…"` | Another importer has the name | Rename, or list only one of the packages |
+| `Importer "…" from … failed on …: …` | A package importer threw an error that is not a `SetcastError`; the original is the `cause` | Check that the file has the importer's format, choose another with `--format`, or report it to the package author |
+| `Importer "…" from … returned an invalid row for …: row …, field …: …` (or `an invalid result`) | `parse` returned something other than a list of `{ at, title, artist?, label? }` rows | Fix the importer; see [Importers](#importers) |
+| `Unknown importer "…" in --format.` | `--format` names no built-in or listed importer | Choose one of the importers the hint lists |
+| `No importer recognizes …` | No importer's `test` accepts the file | Choose an importer with `--format`, or list the package that reads the format |
 | `Unknown effect "…" in the address` | A player or preview URL toggles an effect the project does not load | Choose one of the listed effects |
 | `Plugin "…" changed after it was loaded` | Package files changed while the command ran | Restart the command |
 | _browser_ `Plugin package "…": the default export of /setcast/browser is …, not an object` / `has an unknown key "…"` / `has visualizers that is …` | A missing default export (`undefined`; the bundler also warns `IMPORT_IS_UNDEFINED`), a function or array, or a key other than `visualizers` and `effects` | Export `{ visualizers: { … }, effects: { … } }` |

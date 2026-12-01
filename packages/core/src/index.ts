@@ -465,10 +465,12 @@ export {
   isPackagePath,
   pluginAssets,
   type EffectDefinition,
+  type ImporterDefinition,
   type PackageDefinition,
   type PluginAsset,
   type ResolvedEffectPlugin,
   type ResolvedPlugin,
   type ResolvedVisualizerPlugin,
+  type ThemeDefinition,
   type VisualizerDefinition,
 } from './plugins.ts';

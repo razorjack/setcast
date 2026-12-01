@@ -39,11 +39,12 @@ flyer to the fluorescent display of a 90s CD deck.
 - **Everything the upload needs.** The YouTube description with chapters from your tracklist, a
   thumbnail, and 45-second promo clips cut around the drops. Render at 9:16 for Shorts and Reels.
 - **Backgrounds that fit the set.** A still image or a looping video, optionally a different one
-  for each track, crossfading at the track change. Themes measure each image and adjust its
+  for each track, which takes over as soon as its track is in focus. Themes measure each image and adjust its
   exposure, so bright art does not wash out a dark theme and dark art does not vanish into a
   textured one. A square cover, or landscape art in a vertical clip, is shown whole over a blurred
   copy of itself, and some themes take their accent colors from the art.
-- **Tracklists you already have.** Import a plain `MM:SS Artist - Title` list or a `.cue` file.
+- **Tracklists you already have.** Import a plain `MM:SS Artist - Title` list or a `.cue` file,
+  or another format through an importer from a plugin package.
 
 ## Themes
 
@@ -51,7 +52,17 @@ Switch themes with one line in `setcast.yaml` (`theme: bristol`), or try one wit
 anything: `setcast still --theme bristol`. `setcast still --theme all` grabs the same moment in
 every theme, one image each, to see which one suits your art. Each theme brings its own
 visualizers and reactions, so the name alone gives you the look as designed. A theme can also be
-a path to your own `.css`.
+a path to your own `.css`, or come from a [plugin package](docs/theme-plugins.md) that you list in
+`plugins:`; a package theme can extend a built-in one and change only what it declares.
+
+`visualizer:`, `effects:`, `tracklist:` and `panel:` in `setcast.yaml` replace the theme's
+defaults. To keep a theme's visualizers and add one more, print what the project draws now and
+paste it into `setcast.yaml`, then append to the list:
+
+```sh
+setcast inspect --appearance                  # the current theme's defaults, as YAML
+setcast inspect --appearance --theme relief   # another theme's
+```
 
 | theme           | look                                                                                     |
 | --------------- | ---------------------------------------------------------------------------------------- |
@@ -275,7 +286,7 @@ SVG sources remain in the repository. After changing them, regenerate the shippe
 | command            | does                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------ |
 | `setcast init`     | scaffolds a project; `--demo` includes a generated demo track                                    |
-| `setcast import`   | turns a tracklist file (plain text or `.cue`) into `plays:` with source evidence; `--write` replaces that list after validation |
+| `setcast import`   | turns a tracklist file (plain text, `.cue`, or a format a plugin package's importer reads) into `plays:` with source evidence; `--write` replaces that list after validation |
 | `setcast analyze`  | reads the audio and drafts mix drop and breakdown annotations plus tempo, without snapping; `--write` accepts and merges them |
 | `setcast preview`  | opens audible playback and the exact-frame inspector; `--renderer remotion` selects optional Studio                                                                 |
 | `setcast play`     | prototype: plays a recorded project in a local browser and switches themes, credits and art while it plays |
@@ -286,7 +297,7 @@ SVG sources remain in the repository. After changing them, regenerate the shippe
 | `setcast doctor` | checks local renderer setup with browser and codec probes; `--renderer`, `--require`, `--json` |
 | `setcast capabilities` | describes adapter support without starting a browser; `--renderer`, `--json` |
 | `setcast schema`   | prints input JSON Schemas for project, live, visualizer and portable setup configuration |
-| `setcast inspect`  | explains contribution origins; `--at` queries a moment, `--json` exports normalized data |
+| `setcast inspect`  | explains contribution origins; `--at` queries a moment, `--json` exports normalized data, `--appearance` prints the resolved visualizers, effects, tracklist and panel as YAML |
 | `setcast chapters` | prints the YouTube description with chapters and warns about anything that would stop YouTube showing them |
 | `setcast replay`   | create a recorded project from a live journal and separately recorded master |
 | `setcast browser-install` | install pinned Chromium for the experimental browser exporter |
@@ -462,10 +473,13 @@ Positions, sizes, timing, styling and live controls are in [Branding and overlay
 
 Themes are CSS. To adjust a built-in theme, set its variables (`--accent`, `--deck-a`,
 `--panel-bg`, `--blur`, `--font-display`, …) or restyle any `.sc-*` class in a `css:` file. To
-write your own, copy a theme's `theme.css` into the project and point `theme:` at it; its `url()`s
-point at `../fonts` and `../textures` in `packages/themes`, so copy what it uses or swap in your
-own. `vp run theme-stills [dir] --at 1:51` renders the same moment in every theme and tiles them
-into `out/themes/contact-*.jpg`, which helps when comparing.
+make a variation you can name and share, put a theme that `extends` a built-in in a local
+[theme package](docs/theme-plugins.md): it inherits the parent's stylesheet, fonts and defaults and
+declares only what changes. To write a theme from scratch, copy a theme's `theme.css` into the
+project and point `theme:` at it; its `url()`s point at `../fonts` and `../textures` in
+`packages/themes`, so copy what it uses or swap in your own. `vp run theme-stills [dir] --at 1:51`
+renders the same moment in every built-in theme and tiles them into `out/themes/contact-*.jpg`,
+which helps when comparing; `setcast still --theme all` includes package themes.
 
 Modulation routes expose audio as `--mod-<target>` variables, so
 `box-shadow: 0 0 calc(var(--mod-panel-glow) * 60px) var(--accent)` reacts to the music with no
@@ -504,8 +518,9 @@ With `backgroundFit: cover`, art of another shape is cropped to the frame. When 
 off center, keep it in frame with `.sc-bg-img { object-position: 70% 50%; }` in your `css:` file.
 
 Vertical output is `output: { width: 1080, height: 1920 }`. The stage is a CSS size container, so
-a theme adapts with `@container (aspect-ratio < 1) { ... }` (sterile-tech does). Plugins
-(visualizers, importers, themes as npm packages) are the escape hatch for the rest.
+a theme adapts with `@container (aspect-ratio < 1) { ... }` (sterile-tech does).
+[Plugin packages](docs/plugins.md), local directories or npm packages that provide visualizers,
+effects, themes and tracklist importers, are the escape hatch for the rest.
 
 ## Excerpts from longer mixes
 

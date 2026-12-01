@@ -4,6 +4,12 @@ Setcast's offline domain is a finite `MixDocument`. The YAML authoring contract 
 validation rules are in [dj-mix-model.md](dj-mix-model.md). This replaces the unreleased
 single-track contract; there are no compatibility aliases.
 
+A theme is a stylesheet that styles the classes, attributes and custom properties below, plus
+defaults for modulation, visualizers, effects and the tracklist. Besides the built-in themes, a
+theme can come from a plugin package and can extend another theme; see
+[theme packages](theme-plugins.md). Visualizers, effects and importers from packages are described
+in [plugin packages](plugins.md).
+
 ## Domain and renderer APIs
 
 `@setcast/core` exports `normalizeMix(authoring, durationSeconds)`,
@@ -362,10 +368,12 @@ Tempo sources use the project's stated tempo. Kinds accepted as timeline sources
 
 ## Importers and inspection
 
-An importer returns `ImportedPlay[]`: `{at: seconds, title, artist?, label?}`. These are
-editorial timestamps, not measured entrance or exit boundaries. The CLI attaches an evidence
-source identifying the imported file. Custom importer callers should likewise attach source
-metadata before normalization. Importing does not assign decks or deduplicate matching titles.
+An importer's `parse(source)` receives `{ path, bytes, text }` and returns `ImportedPlay[]`:
+`{at: seconds, title, artist?, label?}`. These are editorial timestamps, not measured entrance or
+exit boundaries. `importPlays` checks the rows before anything uses them. The CLI attaches an
+evidence source identifying the imported file. Custom importer callers should likewise attach
+source metadata before normalization. Importing does not assign decks or deduplicate matching
+titles. Plugin packages can provide importers; see [importers](plugins.md#importers).
 
 `setcast inspect --json` exports the normalized document with every generated ID materialized.
 `setcast inspect --at 1:23 --json` exports a query instead. Without `--json`, inspection
