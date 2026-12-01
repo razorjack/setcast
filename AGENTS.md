@@ -1770,9 +1770,11 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   about a custom kind with no annotation in the route's scope and an `in:` route whose annotations
   have no `until`; recorded scenes' routes are checked against the project's mix, each warning
   once with the scenes that share it. Remotion now analyzes audio when only a recorded scene reads
-  it; before, such a scene read silence even for feature routes. Built-in `until:` and custom
-  `until:` both target the next strictly later annotation, so annotations closer than `window`
-  never reach 0 at landing. `z.toJSONSchema` drops `examples` metadata; do not rely on it.
+  it; before, such a scene read silence even for feature routes. Every `until:` source, built-in
+  or custom, is 0 on the moment an annotation of its kind lands and then climbs toward the next
+  one at once when that one is within `window`. The live warning covers only routes written in
+  `live.yaml`: theme and effect defaults would make it fire in most live sessions, and a live
+  user cannot change them there. `z.toJSONSchema` drops `examples` metadata; do not rely on it.
 
 ## Not yet decided
 
