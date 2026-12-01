@@ -135,10 +135,19 @@ export class JournalRecorder {
       this.changed();
     }
   };
+  /**
+   * The levels at the journal's origin. A ramp that started while the journal was opening has
+   * not been recorded, so the journal holds its start values and records the ramp where it began.
+   */
   initialPerformance() {
     const ramp = this.props.performance?.();
     if (!ramp || !this.audio) return;
     const now = this.origin / this.audio.sampleRate;
+    if (ramp.at > now) {
+      this.event({ type: 'performance', sample: 0, from: ramp.from, to: ramp.from, duration: 0 });
+      this.performance(ramp);
+      return;
+    }
     this.event({
       type: 'performance',
       sample: 0,
