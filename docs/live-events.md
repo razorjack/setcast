@@ -134,7 +134,7 @@ says what is wrong and what to do.
 | 403 | `{"accepted":false,"reason":"token" or "origin","message":…}` | The token is missing or wrong, or the request came from a web page. |
 | 405 | `{"accepted":false,"reason":"method","message":…}` | The request was not a POST. |
 | 409 | `{"accepted":false,"reason":r,"message":…}` | The event was not applied; `reason` says why (table below). |
-| 503 | `{"accepted":false,"reason":"busy","message":…}` | 32 events already wait for the output window's answer, or the window has stopped reading its event stream. Nothing was delivered. |
+| 503 | `{"accepted":false,"reason":"busy","message":…}` | 32 events already wait for the output window's answer, the window has stopped reading its event stream, or 10,000 ids are remembered. Nothing was delivered. |
 | 504 | `{"accepted":false,"reason":"no-answer","message":…}` | The output window did not answer within 2 seconds, or closed first. The event may have been applied. |
 
 `sample` is the capture sample of the event's arrival, counted from the start of capture; it
@@ -157,9 +157,9 @@ exists with or without a journal. A journal line counts from the journal's `orig
 | `queue-full` | 409 for a credit, 200 for a cue | both | 32 journal writes were pending; the journal stopped. Start a new journal once the writes finish. |
 | `opening-full` | 200 | cue | The journal was opening and already held 12 cues. Fire cues after it shows **Recording events**. |
 | `capture-changed` | 409 for a credit, 200 for a cue | both | Capture restarted after the journal started, so the journal belongs to the old capture. Start a new journal. |
-| `failed` | 409 for a credit, 200 for a cue | both | The journal could not write the line and stopped. Check that the project directory is writable and has free space, then start a new journal. |
+| `failed` | 409 for a credit, 200 for a cue | both | The journal could not write the line and stopped. Check that the project directory is writable and has free space, then start a new journal. If only the server's acknowledgment was lost, the line may be in the stopped journal; check it before you send the credit again. |
 | `unknown-outcome` | 409 | both | A retry of an `id` whose delivery went unanswered by a window that has since closed. See [retries](#retries). |
-| `busy` | 503 | both | 32 events already wait for an answer, or the output window left 1 MiB of its event stream unread. Wait for the responses, or reload a window that hangs, and retry. |
+| `busy` | 503 | both | 32 events already wait for an answer, the output window left 1 MiB of its event stream unread, or an event with a new `id` arrived while 10,000 ids from the last ten minutes are remembered. Wait for the responses, reload a window that hangs, or wait for older ids to expire, and retry. |
 | `no-answer` | 504 | both | No answer within 2 seconds, or the window closed first. Retry with the same `id`. |
 
 Every refusal from the output window (`not-running`, the limits, `no-journal` and the journal
@@ -195,6 +195,12 @@ The server learns that a window closed when the window's event stream closes. Ch
 once when a window closes or reloads, so its unanswered events get a 504 within milliseconds. A
 window whose page hangs keeps its stream open; its events get a 504 after 2 seconds.
 
+When its stream ends while the window stays open, for example because `setcast live` restarted,
+the window shows a notice and subscribes again, after 1 second and then after doubling waits of up
+to 10 seconds. The server counts the new subscription as a new window, so an event left without
+an answer before the loss gets `unknown-outcome` on retry. Events posted while no window is
+subscribed get `no-window`.
+
 ## Retries
 
 Give each event an `id` and retry it with the same `id` after a 504, a 503 or a lost connection.
@@ -216,8 +222,11 @@ Give each event an `id` and retry it with the same `id` after a 504, a 503 or a 
   applied the event. Send the event with a new `id` if it should apply regardless.
 - An event without an `id` cannot be retried safely: a retry after a 504 may apply it twice.
 
-Each memory holds at most 10,000 ids. A source that sends more ids than that within ten minutes
-keeps the guarantee for its most recent 10,000; the oldest are forgotten first.
+The server holds at most 10,000 ids, counting those being delivered, and never forgets one before
+its ten minutes have passed. An event with a new `id` that would exceed the limit gets a 503 and
+is not delivered; its retry succeeds once older ids expire. Events without an `id` are not
+limited. Ten minutes are measured on a monotonic clock, so a change of the computer's clock does
+not shorten them.
 
 At most 32 events wait for the output window's answer at once, counting events that already
 received a 504 and may still be answered late for up to 30 seconds. Further events get a 503
@@ -320,7 +329,7 @@ listener, or a show controller.
 | Late answer | 30 seconds after delivery |
 | Events waiting for an answer | 32 |
 | Unread event stream in the output window | 1 MiB |
-| Remembered ids | 10 minutes, at most 10,000 in each memory |
+| Remembered ids | 10 minutes, at most 10,000 at the server (new ids beyond it get a 503) |
 | Waiting output windows | 4 |
 | Cue kinds and cues per session | 256 kinds, 4096 cues ([cues](live-performance.md#cues)) |
 
