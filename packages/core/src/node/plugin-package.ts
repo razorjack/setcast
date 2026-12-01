@@ -121,6 +121,12 @@ async function installedManifest(entry: string, name: string) {
 
 const npmName = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
 
+/** npm's rules: lowercase, URL-safe, at most 214 characters, and not a reserved name. */
+function validPackageName(name: string): boolean {
+  if (name.length > 214 || !npmName.test(name)) return false;
+  return name !== 'node_modules' && name !== 'favicon.ico';
+}
+
 async function localPackage(root: string, entry: string): Promise<LocatedPackage> {
   const directory = await localDirectory(root, entry);
   const manifest = await readManifest(directory);
@@ -130,7 +136,7 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
       'Add a package.json with "name", "type": "module" and "exports" for ./setcast and ./setcast/browser (see docs/plugins.md).',
     );
   const { name } = manifest;
-  if (typeof name !== 'string' || name.length > 214 || !npmName.test(name))
+  if (typeof name !== 'string' || !validPackageName(name))
     throw new SetcastError(
       `Plugin package ${entry} has ${name === undefined ? 'no name' : `an invalid name ${JSON.stringify(name)}`} in its package.json.`,
       'Give it an npm package name: lowercase letters, digits, hyphens, dots and underscores, optionally under a @scope/, such as "logo-pulse".',
@@ -144,7 +150,7 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
       (cause) =>
         new SetcastError(
           `Plugin package ${entry} ("${name}") does not export .${specifier.slice(name.length)}.`,
-          'Add "exports": { "./setcast": "./schema.js", "./setcast/browser": "./browser.js" } to its package.json, pointing each at an existing file.',
+          'Add "exports": { "./setcast": "./schema.js", "./setcast/browser": "./browser.js" } to its package.json, pointing each at an existing file inside the package with a path that starts with ./.',
           { cause },
         ),
     );
@@ -162,7 +168,7 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
 async function localDirectory(root: string, entry: string): Promise<string> {
   const directory = resolve(root, entry);
   const info = await stat(directory).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
     throw error;
   });
   if (!info)
@@ -186,8 +192,15 @@ async function localDirectory(root: string, entry: string): Promise<string> {
 }
 
 async function readManifest(directory: string): Promise<Record<string, unknown> | null> {
+  const file = join(directory, 'package.json');
   try {
-    return JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+    const manifest: unknown = JSON.parse(await readFile(file, 'utf8'));
+    if (typeof manifest === 'object' && manifest !== null && !Array.isArray(manifest))
+      return manifest as Record<string, unknown>;
+    throw new SetcastError(
+      `${file} is ${jsonKind(manifest)}, not a JSON object.`,
+      'Write package.json as an object with at least "name", such as { "name": "logo-pulse", "type": "module", "exports": { ... } }.',
+    );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     if (error instanceof SyntaxError)
@@ -200,6 +213,19 @@ async function readManifest(directory: string): Promise<Record<string, unknown> 
   }
 }
 
+function jsonKind(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'an array';
+  return typeof value;
+}
+
+const UNRESOLVED_EXPORT = [
+  'MODULE_NOT_FOUND',
+  'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  'ERR_INVALID_PACKAGE_TARGET',
+  'ERR_INVALID_PACKAGE_CONFIG',
+];
+
 function resolveOrExplain(
   require: NodeJS.Require,
   specifier: string,
@@ -209,7 +235,7 @@ function resolveOrExplain(
     return require.resolve(specifier);
   } catch (cause) {
     const code = (cause as NodeJS.ErrnoException).code ?? '';
-    if (!['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(code)) throw cause;
+    if (!UNRESOLVED_EXPORT.includes(code)) throw cause;
     throw explain(cause);
   }
 }
@@ -249,8 +275,28 @@ export function pluginChanged(name: string) {
 }
 
 async function importDefinition(schema: string, name: string): Promise<PackageDefinition> {
-  const module = await import(pathToFileURL(schema).href);
+  const module = await import(pathToFileURL(schema).href).catch((error: unknown) => {
+    throw definitionLoadFailure(error, schema, name);
+  });
   return checkDefinition(module.default, name);
+}
+
+/** Syntax errors and missing modules inside the package, in Setcast's terms; anything else as is. */
+const UNLOADABLE = [
+  'ERR_MODULE_NOT_FOUND',
+  'ERR_UNSUPPORTED_DIR_IMPORT',
+  'ERR_UNKNOWN_FILE_EXTENSION',
+];
+
+function definitionLoadFailure(error: unknown, schema: string, name: string): unknown {
+  const code = (error as NodeJS.ErrnoException).code ?? '';
+  if (error instanceof SetcastError) return error;
+  if (!(error instanceof SyntaxError) && !UNLOADABLE.includes(code)) return error;
+  return new SetcastError(
+    `Plugin "${name}" cannot load its /setcast definition (${schema}): ${(error as Error).message}`,
+    'Fix the module or the import it names. Plugin files are plain JavaScript ES modules; relative imports need their file extension, such as ./shared.js.',
+    { cause: error },
+  );
 }
 
 const pluginName = z.string({ error: 'name must be text.' }).regex(/^[a-z][a-z0-9-]*$/, {

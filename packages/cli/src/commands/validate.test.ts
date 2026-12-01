@@ -188,3 +188,27 @@ test(
   },
   SPAWNING_TEST_TIMEOUT,
 );
+
+test(
+  'a definition that fails to load names the package and the fix',
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'setcast-validate-load-'));
+    try {
+      await peerPackage(join(root, 'plugins/syntax'), 'syntax');
+      await writeFile(join(root, 'plugins/syntax/schema.js'), 'export default {');
+      await peerPackage(join(root, 'plugins/missing'), 'missing');
+      await writeFile(join(root, 'plugins/missing/schema.js'), "import './shared';");
+      for (const name of ['syntax', 'missing']) {
+        await writeFile(join(root, 'live.yaml'), `plugins: [./plugins/${name}]\n`);
+        const result = run(root, '--live');
+        expect(result.status).not.toBe(0);
+        expect(result.stdout + result.stderr).toContain(
+          `Plugin "${name}" cannot load its /setcast definition`,
+        );
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  SPAWNING_TEST_TIMEOUT,
+);

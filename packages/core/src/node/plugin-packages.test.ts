@@ -169,6 +169,33 @@ test('entry files are plain JavaScript ES modules', async () => {
   );
 });
 
+test('a broken package boundary reports the package, the value and the fix', async () => {
+  const { project } = await workspace();
+  await writeFiles(join(project, 'plugins/null'), { 'package.json': 'null' });
+  await expect(loadPlugins(project, ['./plugins/null'])).rejects.toMatchObject({
+    message: expect.stringMatching(/plugins\/null\/package\.json is null, not a JSON object\.$/),
+    hint: expect.stringContaining('"name"'),
+  });
+  await writeFiles(join(project, 'plugins/reserved'), {
+    'package.json': '{"name":"node_modules"}',
+  });
+  await expect(loadPlugins(project, ['./plugins/reserved'])).rejects.toThrow(
+    'has an invalid name "node_modules" in its package.json',
+  );
+  await writeFile(join(project, 'file.js'), '');
+  await expect(loadPlugins(project, ['./file.js/child'])).rejects.toThrow(
+    'Plugin package ./file.js/child does not exist',
+  );
+  await localPackage(join(project, 'plugins/target'), pair(), {
+    name: 'target',
+    exports: { './setcast': '../schema.js', './setcast/browser': './browser.js' },
+  });
+  await expect(loadPlugins(project, ['./plugins/target'])).rejects.toMatchObject({
+    message: 'Plugin package ./plugins/target ("target") does not export ./setcast.',
+    hint: expect.stringContaining('starts with ./'),
+  });
+});
+
 test('two entries of one list may not name the same package', async () => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));
