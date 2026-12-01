@@ -55,8 +55,8 @@ visualizers and reactions, so the name alone gives you the look as designed. A t
 a path to your own `.css`, or come from a [plugin package](docs/theme-plugins.md) that you list in
 `plugins:`; a package theme can extend a built-in one and change only what it declares.
 
-`visualizer:`, `effects:`, `tracklist:` and `panel:` in `setcast.yaml` replace the theme's
-defaults. To keep a theme's visualizers and add one more, print what the project draws now and
+`visualizer:` and `effects:` in `setcast.yaml` replace the theme's default lists, and
+`tracklist:` counts win key by key over the theme's default counts. To keep a theme's visualizers and add one more, print what the project draws now and
 paste it into `setcast.yaml`, then append to the list:
 
 ```sh

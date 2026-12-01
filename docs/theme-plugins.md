@@ -220,9 +220,10 @@ that identity.
 
 ## Seeing a theme's defaults
 
-`visualizer:`, `effects:`, `tracklist:` and `panel:` in a project replace the theme's default
-wholesale. To keep a theme's visualizers and add one, print what the project resolves now and
-paste it:
+`visualizer:` and `effects:` in a project replace the theme's default lists wholesale. A project's
+`tracklist:` counts win key by key over the theme's default counts, so `tracklist: { after: 3 }`
+keeps the theme's `before`; `tracklist: false` turns the theme's default off. To keep a theme's
+visualizers and add one, print what the project resolves now and paste it:
 
 ```sh
 setcast inspect . --appearance
