@@ -147,8 +147,10 @@ export default {
   fails with a clear error rather than misbehaving.
 - `visualizers`, `effects`, `themes` and `importers` are optional lists, but the definition
   provides at least one plugin in total. An empty definition is an error.
-- Every plugin may declare `assets`, the configuration fields that hold media paths (see
-  [Media](#media)), and `css`, its [stylesheet](#stylesheets).
+- Every visualizer and effect may declare `assets`, the configuration fields that hold media paths
+  (see [Media](#media)), and `css`, its [stylesheet](#stylesheets). A theme's `css` is its own
+  stylesheet and is required (see [theme packages](theme-plugins.md#the-stylesheet)); an
+  importer has neither field.
 - The other fields of a visualizer are described in [visualizer packages](visualizer-plugins.md),
   those of an effect in [effect packages](effect-plugins.md), those of a theme in
   [theme packages](theme-plugins.md) and those of an importer under [Importers](#importers). An
