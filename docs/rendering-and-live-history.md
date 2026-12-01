@@ -528,6 +528,32 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed theme and importer packages
+
+Phase 2 of the [extensibility design](extensibility-design.md), commits `9179cd5` through
+`73b489c`. A plugin package's `/setcast` definition can list `themes` and `importers` beside
+visualizers and effects, and a package of only themes and importers has no browser entry and
+never reaches the bundle. A package theme is a stylesheet plus optional modulation, default
+visualizers, effects and tracklist counts; it can `extends` a built-in or another package theme,
+whose stylesheet then names the derived theme's class (`.theme-<parent>` becomes
+`.theme-<child>`). A theme's parents are resolved when a configuration names the theme, so a scene
+saved under a derived theme loads without a theme-only package. Theme stylesheets pass the plugin
+stylesheet checks, and `!important` stays rejected so the project's `css:` file still wins.
+Importers receive the file's path, bytes and text; Setcast validates their rows before
+`setcast import` prints or writes anything, and `setcast import` reads only `plugins:` from
+`setcast.yaml`. `setcast inspect --appearance` prints the resolved `visualizer`, `effects`,
+`tracklist` and `panel` so they can be pasted into `setcast.yaml` unchanged. Docs:
+[theme packages](theme-plugins.md) and the importer section of [plugin packages](plugins.md).
+Fixtures: `scripts/fixtures/local-theme`, `local-theme-only` and `local-importer`.
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `73b489c`: `vp run ready` (801 tests and the smoke
+render), `vp run package-smoke` with and without `--browser` (derived package themes in the
+browser and optional Remotion exporters, a theme-only package, `still --theme all`, the player's
+theme menu, a saved scene under a derived theme reloaded without the theme-only package, and a
+package importer) and `vp run export-acceptance` for both adapters passed. Stills of the derived
+fixture theme beside its parent were read by eye. Linux, Windows, live hardware and Remotion
+Studio with package themes were not tested.
+
 ## Completed plugin packages
 
 Phase 1 of the [extensibility design](extensibility-design.md), commits `3da1ffe` through

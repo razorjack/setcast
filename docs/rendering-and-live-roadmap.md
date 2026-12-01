@@ -190,9 +190,10 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
   deterministic replay or checkpoints before arbitrary seeks and independent export workers.
 - Curved projection, color matching and multi-projector blending follow physical one-projector
   qualification; each needs a separate geometry/calibration/overlap contract.
-- Additional history importers, metadata transports and generative backgrounds need concrete
-  consumers and selected scope. Further plugin kinds (themes, importers, overlays) follow the
-  phases of the [extensibility design](extensibility-design.md).
+- Additional history importers in core, metadata transports and generative backgrounds need
+  concrete consumers and selected scope. Themes and tracklist importers from plugin packages are
+  implemented; overlays and the later phases of the
+  [extensibility design](extensibility-design.md) follow its order.
 - Effect follow-up: MIDI mappings for effects. Toggles in play and preview and plugin packages,
   including packages of several effects and local package directories, are implemented; a
   package scaffolding command is not planned.

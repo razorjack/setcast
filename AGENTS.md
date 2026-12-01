@@ -76,8 +76,10 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
   drawn as layers inside the stage and/or an SVG filter. Not "filter" or "post-process".
 - **plugin package**: what one `plugins:` entry names, an installed npm package or a local
   directory. Short form: package.
-- **plugin**: one visualizer or effect (later theme or importer) that a package provides. Not
+- **plugin**: one visualizer, effect, theme or importer that a package provides. Not
   "contribution" or "extension".
+- **derived theme**: a theme that `extends` a parent theme (`extendTheme`). Its parent's class is
+  **retargeted**: `.theme-<parent>` in the parent's CSS becomes `.theme-<child>`.
 - **host**: the Setcast installation that runs a command, as opposed to the packages it loads.
 
 ## Workflow
@@ -467,6 +469,7 @@ are plain `<img>`/`<video>` with a no-op `hold`, used in tests.
 
 `packages/core/src/registry.ts`: `Registry<T>` (`add`, `get` with a helpful error listing known
 names, `names`). Instances: `importers` and `effects` (`@setcast/core`), `visualizers` (`@setcast/core/react`).
+These hold the built-ins only; a project's package plugins live in per-project catalogs.
 Each plugin kind is a small interface plus a Zod schema for its config. Extension points (roadmap
 list; implemented today: effect, visualizer, theme, tracklist importer):
 
@@ -479,13 +482,13 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
   or a list drawn in order. Visualizers from plugin packages ✓ (`plugins:`,
   `docs/visualizer-plugins.md`)
 - plugin packages: installed npm packages or local directories listed in `plugins:`, each
-  providing any number of visualizers and effects, with peers from the host and a stylesheet
-  per plugin ✓ (`docs/plugins.md`); themes and importers from packages are phase 2 of
-  `docs/extensibility-design.md`
+  providing any number of visualizers, effects, themes and importers, with peers from the host
+  and a stylesheet per visualizer or effect ✓ (`docs/plugins.md`)
 - themes: CSS variables + fonts + default modulation patch + default visualizers + layout
-  (16 built in, listed in the README ✓; a bare `.css` path is also a valid theme)
-- tracklist importers: plain "MM:SS Artist - Title" ✓ (`ID - ID` dubs ✓), `.cue` ✓,
-  Rekordbox/Serato/Traktor history
+  (16 built in, listed in the README ✓; a bare `.css` path is also a valid theme); themes from
+  plugin packages, optionally extending a built-in or package theme ✓ (`docs/theme-plugins.md`)
+- tracklist importers: plain "MM:SS Artist - Title" ✓ (`ID - ID` dubs ✓), `.cue` ✓, importers
+  from plugin packages ✓ (`docs/plugins.md#importers`); Rekordbox/Serato/Traktor history
 - analysis: BPM and drop / breakdown detection → draft mix annotations without automatic snapping
   (`setcast analyze` ✓); downbeat detection is not built
 - background engines: static image ✓, looping video ✓, per-play backgrounds ✓
@@ -769,8 +772,8 @@ and session instructions clearly distinguished from current work. Do not duplica
   with `assets` and `css` inside each plugin; the old single-plugin form fails with an error that
   shows the rewrite. `/setcast/browser` exports a map of drawings by name
   (`{ visualizers: { name: Component }, effects: { name: { filter, Under, Over } } }`) and is not
-  resolved for a package without visualizers or effects, leaving room for phase 2's `themes` and
-  `importers`. The generated browser entry calls `definePlugins` once per package, which checks
+  resolved for a package without visualizers or effects (a package of themes and importers). The
+  generated browser entry calls `definePlugins` once per package, which checks
   the map against the definition. A package's identity is its `package.json` name; one name has
   one digest across a project and its scenes, so two spellings of the same directory count once
   and two directories with one name are an error. `ResolvedPlugin` is a union discriminated by
@@ -828,14 +831,72 @@ and session instructions clearly distinguished from current work. Do not duplica
   because `..` in an entry leaves the real directory, not a link. Local packages (also when
   reached through a link) and `node_modules` are never copied into a scene
   (`copySceneDirectory`'s `packages`), but the media files the scene uses from a package directory
-  are (`sceneMedia`). A scene that finds a package listed by name only in its own `node_modules`
-  cannot be copied (`requireProjectInstalls`), because the copy would load another install or
-  none. The saved scene's `package.json` records every installed package that any written
+  are (`sceneMedia`). A scene whose package listed by name resolves to another file from the
+  copy's destination (its own `node_modules`, or one between it and the project) cannot be copied
+  (`requireProjectInstalls`), because the copy would load another install or none. The saved scene's `package.json` records every installed package that any written
   configuration names. Media of a linked scene's effects come from its authored directory.
 - Browser export fails at once when the page throws while starting (`startPage` in
   `export/session.ts`), so a plugin registration error reaches the CLI with its own message
   instead of a 30 s wait for the driver. The generated entry imports a package's browser module as
   a namespace and passes `.default`, so a missing default export reaches `definePlugins`.
+- Package themes (`themes:` in a definition) are named like built-ins (`theme: foundry`). `loadPlugins`
+  returns `PackageTheme` records; `loadConfigPlugins` in `node/project.ts` builds the project's
+  table with `themeCatalog(builtIns, packageThemes)`. It checks names at once (`all` reserved, no
+  clash with a built-in or another package theme) and a theme's `extends` chain (unknown parent,
+  cycle) only when a configuration names that theme (`find`), before any CSS is composed: a scene
+  saved under a mixed package's theme lists that package but not a theme-only package that holds
+  the parent, and must still load. `find` returns ordinary `Theme`s: `extendTheme` flattens
+  modulation (parent's routes, then the child's), `visualizer`, `effects` and `tracklist` (the child's when defined,
+  `[]` and `false` included), and sets `Theme.parent`, which only `composeCss` follows. Built-in
+  theme tables are plain objects; look names up with `Object.hasOwn`, or `constructor` resolves to
+  `Object.prototype`. `Theme.tracklist` accepts `false` so a child can turn off its parent's
+  default. `Theme.package` names the providing package in errors (`themeLabel`).
+- Retargeting (`retargetThemeClass` in `node/themes.ts`) replaces `.theme-<parent>` not followed
+  by `[\w-]` in the parent's resolved CSS, strings included, and first refuses a bare
+  `theme-<parent>` token (an attribute selector, a string without the dot) because it would keep
+  matching only the parent. CSS escapes in class names are not detected. A theme stylesheet passes
+  every plugin stylesheet check (`pluginStylesheet(..., 'theme')`) except the layer: `!important`
+  stays rejected so the project's `css:` file still wins over the theme. A saved scene stores the
+  composed CSS as `./<theme>.css`, so a scene saved under a derived theme keeps its class and
+  loads without a theme-only package. Theme-only and importer-only packages leave no
+  `ResolvedPlugin` record, are never bundled, are exempt from the one-version rule (`loadPlugins`
+  compares digests only among copies that provide visualizers or effects), are never
+  written to a flattened appearance's `plugins:`, and copies of a scene still leave their local
+  directories out (`localEntryDirectories`, from the scene's written entries). The saved scene's
+  `package.json` still records an installed one that a copied scene's YAML names. Because a scene
+  may hold a theme-only copy of a package whose other copy the root loads for an effect, saving
+  with effects switched on refuses a scene that would then list two copies (`requireOneCopy`). A scene loaded
+  only for root effect packages gains no themes or importers. `themes/src/themes.test.ts` proves
+  every built-in stylesheet can be extended; keep it passing when editing a built-in.
+- A theme default that names a visualizer or effect no listed package provides fails with the
+  existing invalid-default error, now `Theme "<name>" from <package> …`, and a hint to list the
+  package that provides it; a plugin name does not identify its package, so Setcast cannot name
+  one. Package catalogs exist before the defaults are resolved, so defaults may name plugins of any
+  listed package. An inherited invalid default or route names the ancestor that declares it
+  (`declaringTheme` by reference along `Theme.parent`, `routeOwner` by index). The player and live theme menus, `still --theme all` and the `Unknown theme`
+  hint include package themes (`LoadedProject.packageThemes`, `themeChoices` in the CLI); the
+  browser preview has no theme menu, and `init` offers built-ins only. `still --theme all` loads
+  every theme before the first still, so an invalid `extends` writes no partial batch. The
+  player's `ThemeCatalog.builtIns` carries the host's built-in table to scene recall and listing
+  (`savedScene`), because a recalled package theme may extend a built-in.
+- Importers take `source = { path, bytes, text }` (`ImportSource`); built-ins read `text`.
+  `importPlays` and `recognizes` (`importers/importer.ts`) run any `ListedImporter`
+  (`{ importer, package }`, `package: null` for built-ins), validate rows with a strict schema
+  before anything prints or writes, and wrap a package importer's non-`SetcastError` failure as
+  `Importer "<name>" from <package> failed on <file>: …` with the original as `cause`. Rows of the
+  wrong shape and a `test` that returns a non-boolean are bugs in the importer, so they throw a
+  plain `TypeError` with its stack. `at` is limited to safe integer microseconds.
+  `loadImporters(dir)` reads only `plugins:` from `setcast.yaml` (absent file: built-ins only),
+  so `setcast import` works before a project has plays or audio; package importers are tried
+  before the built-ins, in `plugins:` order. Names differ from built-ins and other listed importers.
+- `setcast inspect --appearance [--theme]` prints `visualizer`, `effects`, `tracklist` and `panel`
+  from the resolved project (disabled ones as `false`), never `theme` or `modulation`: resolved
+  routes include theme and effect defaults that pasting would freeze. `appearanceConfig` is the
+  wrong source (it omits tracklist and panel). The CLI test pastes the output, reloads and
+  compares the whole resolved project, then toggles an effect. Pasting is exact only because
+  visualizer and effect plugin schemas reject `transform`, `preprocess`, `catch` and `overwrite`
+  checks, which include `trim` and the case conversions (`rejectValueChanges`); keep that check. Error messages show values through `describeValue`
+  (`errors.ts`), which survives BigInts and circular structures.
 
 
 - Browser H.264 capture is sRGB. Declare full-range BT.601/JPEG matrix separately from BT.709/sRGB
@@ -1694,8 +1755,8 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- Themes, importers and later plugin kinds are designed in `docs/extensibility-design.md`
-  (phases 2 and on) and not yet built.
+- Overlays, custom route sources, live controls, configuration variants and external events are
+  designed in `docs/extensibility-design.md` (phases 3 and on) and not yet built.
 
 ## Code values (binding)
 
