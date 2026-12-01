@@ -115,8 +115,11 @@ transition because the fade owns brightness; a cue records something that happen
 so it is never dropped. Starting the input clears the cues, because the capture clock starts
 again, and so does **Start journal**: a journal records the performance from its start, and a
 section that began before it would show live and be missing from the replay. Start the journal
-before the set. Cues fired while the journal is still opening stay on stage and are journaled once
-it opens, up to 12 of them.
+before the set. **Start journal** clears the cues when you press it, even if the journal then fails
+to open. Cues fired while the journal is still opening stay on stage and are journaled once it
+opens, up to 12 of them, and so is the latest scene that reaches output in that time; a notice names
+any cue beyond the 12. A cue from an input started after **Start journal** is never written to
+that journal, because its samples count from another capture.
 
 A session holds every cue of the last 68 seconds (the 60 second cap of `--since-*` plus 8 seconds of
 lookback), and from before that, the latest cues of each kind, which include the section cue in

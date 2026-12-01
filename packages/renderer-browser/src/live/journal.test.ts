@@ -5,10 +5,13 @@ import { JournalRecorder, type JournalOutcome } from './journal.tsx';
 const levels = { intensity: 1, brightness: 1 };
 const SAMPLE_RATE = 48000;
 const ORIGIN = 48000;
+const capture = { sampleRate: SAMPLE_RATE, capturedTime: 1.25 } as JournalRecorder['audio'];
 
 /** A recorder that opens at sample 48000 and collects the events it would append. */
 function recorder() {
-  const props = {} as ConstructorParameters<typeof JournalRecorder>[0];
+  const props = { input: { capture: { audio: capture } } } as unknown as ConstructorParameters<
+    typeof JournalRecorder
+  >[0];
   const journal = new JournalRecorder(props, () => {});
   const events: SessionEvent[] = [];
   journal.event = (event) => {
@@ -21,7 +24,7 @@ function recorder() {
 
 /** What `start` does once the journal file exists. */
 function open(journal: JournalRecorder, atOrigin: PerformanceEvent) {
-  journal.audio = { sampleRate: SAMPLE_RATE } as JournalRecorder['audio'];
+  journal.audio = capture;
   journal.origin = ORIGIN;
   journal.active = true;
   journal.starting = false;
@@ -69,9 +72,9 @@ test('ramps made while the journal opens are recorded where they began', () => {
 test('cues fired while the journal opens are journaled in sample order with the ramps', async () => {
   const { journal, events } = recorder();
   journal.performance(first);
-  const strobe = journal.cue(ORIGIN + 7200, 'vj:strobe', { hue: 0.5 });
+  const strobe = journal.cue(ORIGIN + 7200, 'vj:strobe', { hue: 0.5 }, capture);
   journal.performance(second);
-  const drop = journal.cue(ORIGIN + 9600, 'drop');
+  const drop = journal.cue(ORIGIN + 9600, 'drop', undefined, capture);
   open(journal, steady);
   expect(events.map((event) => [event.type, event.sample])).toEqual([
     ['performance', 0],
@@ -87,7 +90,9 @@ test('cues fired while the journal opens are journaled in sample order with the 
 
 test('a journal holds 12 cues while it opens and reports each one beyond', async () => {
   const { journal, events } = recorder();
-  const held = Array.from({ length: 13 }, (_, index) => journal.cue(ORIGIN + index, 'rewind'));
+  const held = Array.from({ length: 13 }, (_, index) =>
+    journal.cue(ORIGIN + index, 'rewind', undefined, capture),
+  );
   expect(await held[12]).toMatchObject({ journaled: false, reason: 'opening-full' });
   open(journal, steady);
   expect(events.filter((event) => event.type === 'cue')).toHaveLength(12);
@@ -96,5 +101,33 @@ test('a journal holds 12 cues while it opens and reports each one beyond', async
 test('no journal means no journal outcome', () => {
   const { journal } = recorder();
   journal.starting = false;
-  expect(journal.cue(ORIGIN, 'drop')).toBeNull();
+  expect(journal.cue(ORIGIN, 'drop', undefined, capture)).toBeNull();
+});
+
+test('a cue from a capture started while the journal opens is not journaled', async () => {
+  const { journal, events } = recorder();
+  const restarted = { sampleRate: SAMPLE_RATE } as JournalRecorder['audio'];
+  const before = journal.cue(ORIGIN + 100, 'rewind', undefined, capture);
+  const after = journal.cue(200, 'drop', undefined, restarted);
+  open(journal, steady);
+  expect(events.filter((event) => event.type === 'cue')).toEqual([
+    { type: 'cue', sample: 100, kind: 'rewind' },
+  ]);
+  expect(await before).toEqual({ journaled: true, sample: 100 });
+  expect(await after).toMatchObject({ journaled: false, reason: 'capture-changed' });
+});
+
+test('a scene that reaches output while the journal opens is recorded at its sample', () => {
+  const { journal, events } = recorder();
+  const scenes: number[] = [];
+  const selection = {} as JournalRecorder['props']['selection'];
+  const art = { kind: 'none' } as JournalRecorder['props']['art'];
+  journal.scene(selection, art);
+  journal.performance(second);
+  journal.scene = (_selection, _art, sample) => {
+    scenes.push(Number(sample));
+  };
+  open(journal, steady);
+  expect(scenes).toEqual([12000]);
+  expect(events.map((event) => event.sample)).toEqual([0, 9600]);
 });

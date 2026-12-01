@@ -64,7 +64,16 @@ export class LiveCues {
     }
     this.list = added.cues;
     this.changed();
-    return { accepted: true, sample, journal: journal.cue(sample, kind, data) };
+    const journaled = journal.cue(sample, kind, data, audio);
+    // The recorder reports a full queue and a failed write itself; these two stop no journal.
+    void journaled?.then((outcome) => {
+      if (
+        !outcome.journaled &&
+        (outcome.reason === 'opening-full' || outcome.reason === 'capture-changed')
+      )
+        report(outcome.message);
+    });
+    return { accepted: true, sample, journal: journaled };
   };
 
   clear = () => {
