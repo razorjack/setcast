@@ -1,15 +1,14 @@
-import { projectPlugins, assertPluginSet, sceneEffectCatalog } from '@setcast/core/node';
+import { projectPlugins, assertPluginSet } from '@setcast/core/node';
 import {
   effectNames,
-  resolveEffectConfig,
   SetcastError,
   type ExportSettings,
   type ResolvedProject,
-  type SceneProject,
 } from '@setcast/core';
 import { bundlePlayer } from '../bundle.ts';
 import { canonicalEffects } from '../effect-selection.ts';
 import { serveCapture } from '../server.ts';
+import { requireRevision } from './effect-variant.ts';
 import { PreviewJobs } from './jobs.ts';
 import { PreviewJobApi } from './jobs-http.ts';
 import type { PreviewExportOptions } from './jobs-contract.ts';
@@ -125,66 +124,4 @@ function resolveVariant(
     if (variants.get(key) === loading) variants.delete(key);
   });
   return loading;
-}
-
-/**
- * A variant loads the files as they stand, which can hold an edit the watcher has not published
- * yet. Apart from its effects it must equal the revision it is shown and exported with, and each
- * effect must have the parameters that revision configures, or its defaults.
- */
-function requireRevision(variant: ResolvedProject, project: ResolvedProject): ResolvedProject {
-  const unchanged =
-    JSON.stringify(withoutEffects(variant)) === JSON.stringify(withoutEffects(project));
-  const scenes = variant.scenes ?? [];
-  const configured =
-    selectedFrom(variant, project) &&
-    scenes.every(({ scene }, index) => selectedFrom(scene, project.scenes?.[index]?.scene));
-  if (unchanged && configured) return variant;
-  throw new SetcastError(
-    'The project changed while these effects loaded.',
-    'Wait for the preview to reload the project; it shows the effects again with the new revision.',
-  );
-}
-
-function selectedFrom(variant: SceneProject, published: SceneProject | undefined): boolean {
-  if (!published) return false;
-  const catalog = sceneEffectCatalog(variant);
-  return variant.effects.every((config) => {
-    const own = published.effects.find((entry) => entry.name === config.name);
-    const expected = own ?? resolveEffectConfig({ name: config.name }, 'effects', catalog);
-    return JSON.stringify(config) === JSON.stringify(expected);
-  });
-}
-
-/**
- * Everything an effect selection leaves unchanged: not its routes, nor the whole-set reads, nor
- * the effect packages a recorded scene loads to apply a selected package effect.
- */
-function withoutEffects({ scenes, ...project }: ResolvedProject) {
-  return {
-    ...appearanceWithoutEffects(project),
-    scenes: scenes?.map(({ at, scene }) => ({ at, scene: appearanceWithoutEffects(scene) })),
-  };
-}
-
-function appearanceWithoutEffects<Scene extends Omit<SceneProject, 'scenes'>>({
-  effects: _effects,
-  envelope: _envelope,
-  travel: _travel,
-  modulation,
-  plugins,
-  ...scene
-}: Scene) {
-  const routes = effectDefaultRoutes({ plugins });
-  return {
-    ...scene,
-    modulation: modulation.filter((route) => !routes.has(JSON.stringify(route))),
-    plugins: plugins?.filter((plugin) => plugin.kind !== 'effect'),
-  };
-}
-
-function effectDefaultRoutes(scene: Pick<SceneProject, 'plugins'>) {
-  const catalog = sceneEffectCatalog(scene);
-  const routes = catalog.names().flatMap((name) => catalog.get(name).routes);
-  return new Set(routes.map((route) => JSON.stringify(route)));
 }
