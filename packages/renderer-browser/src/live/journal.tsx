@@ -154,6 +154,7 @@ export class JournalRecorder {
     const audio = this.props.input.capture.audio;
     if (!audio || this.starting || this.active || this.pending > 0) return;
     this.starting = true;
+    this.audio = audio;
     this.opening = [];
     this.openingCues = [];
     this.openingScene = null;
@@ -176,13 +177,12 @@ export class JournalRecorder {
           startedAt: new Date().toISOString(),
         }),
       );
-      this.audio = audio;
       this.file = saved.journal;
       this.queue = Promise.resolve();
       this.failed = false;
       this.active = true;
       this.starting = false;
-      this.scene(selection, art, 0);
+      this.appendScene(selection, art, 0);
       this.initialPerformance(atOrigin);
       this.recordOpening();
       if (audio !== this.props.input.capture.audio) this.stop();
@@ -199,6 +199,13 @@ export class JournalRecorder {
       this.changed();
     }
   };
+  /**
+   * Whether the input still runs the capture this journal counts samples from. A new input starts
+   * its clock again, so its ramps and scenes belong to no journal of the old one.
+   */
+  private ownsCapture() {
+    return this.audio !== null && this.audio === this.props.input.capture.audio;
+  }
   /** The ramp in progress at the journal's origin. */
   initialPerformance(ramp: PerformanceEvent | undefined) {
     if (!ramp || !this.audio) return;
@@ -215,7 +222,7 @@ export class JournalRecorder {
   recordOpening() {
     const entries: { sample: number; record: () => void }[] = [];
     for (const ramp of this.opening)
-      entries.push({ sample: this.rampSample(ramp), record: () => this.performance(ramp) });
+      entries.push({ sample: this.rampSample(ramp), record: () => this.appendRamp(ramp) });
     for (const cue of this.openingCues) {
       const record = () => cue.settle(this.cue(cue.sample, cue.kind, cue.data, cue.audio)!);
       entries.push({ sample: this.journalSample(cue.sample), record });
@@ -223,7 +230,7 @@ export class JournalRecorder {
     const scene = this.openingScene;
     if (scene) {
       const sample = this.journalSample(scene.sample);
-      entries.push({ sample, record: () => this.scene(scene.selection, scene.art, sample) });
+      entries.push({ sample, record: () => this.appendScene(scene.selection, scene.art, sample) });
     }
     entries.sort((first, second) => first.sample - second.sample);
     for (const entry of entries) entry.record();
@@ -236,13 +243,16 @@ export class JournalRecorder {
     return Math.max(0, Math.round(ramp.at * this.audio!.sampleRate) - this.origin);
   }
   performance = (ramp: PerformanceEvent) => {
+    if (!this.ownsCapture()) return;
     if (this.starting) {
       // A later ramp starts from the level of the one it replaces, so dropping the oldest of a
       // long burst keeps every recorded level right and bounds the writes queued at once.
       this.opening = [...this.opening, ramp].slice(-OPENING_RAMPS);
       return;
     }
-    if (!this.audio) return;
+    this.appendRamp(ramp);
+  };
+  private appendRamp(ramp: PerformanceEvent) {
     void this.event({
       type: 'performance',
       sample: this.rampSample(ramp),
@@ -250,7 +260,7 @@ export class JournalRecorder {
       to: ramp.to,
       duration: ramp.duration,
     });
-  };
+  }
   /**
    * Journals a cue at the capture sample that `audio` stamped. A cue fired while the journal opens
    * waits for it, up to `OPENING_CUES` of them. Null when no journal records or opens.
@@ -331,10 +341,14 @@ export class JournalRecorder {
     this.changed();
   };
   scene(selection: JournalProps['selection'], art: Art, sample = this.sample()) {
+    if (!this.ownsCapture()) return;
     if (this.starting) {
       this.holdOpeningScene(selection, art);
       return;
     }
+    this.appendScene(selection, art, sample);
+  }
+  private appendScene(selection: JournalProps['selection'], art: Art, sample: number) {
     if (!this.active) return;
     const journal = this.file;
     const uploading = uploadArt(art);
@@ -352,8 +366,7 @@ export class JournalRecorder {
   }
 
   private holdOpeningScene(selection: JournalProps['selection'], art: Art) {
-    const audio = this.props.input.capture.audio;
-    if (!audio) return;
+    const audio = this.audio!;
     void uploadArt(art);
     this.openingScene = {
       sample: Math.round(audio.capturedTime * audio.sampleRate),

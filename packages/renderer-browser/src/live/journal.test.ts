@@ -7,24 +7,38 @@ const SAMPLE_RATE = 48000;
 const ORIGIN = 48000;
 const capture = { sampleRate: SAMPLE_RATE, capturedTime: 1.25 } as JournalRecorder['audio'];
 
-/** A recorder that opens at sample 48000 and collects the events it would append. */
+/**
+ * A recorder that is opening on `capture` at sample 48000. It collects the events it would append,
+ * the scene writes it would queue and its notices.
+ */
 function recorder() {
-  const props = { input: { capture: { audio: capture } } } as unknown as ConstructorParameters<
-    typeof JournalRecorder
-  >[0];
+  const notices: string[] = [];
+  const input = { capture: { audio: capture } };
+  const props = {
+    input,
+    report: (notice: string) => notices.push(notice),
+  } as unknown as ConstructorParameters<typeof JournalRecorder>[0];
   const journal = new JournalRecorder(props, () => {});
   const events: SessionEvent[] = [];
   journal.event = (event) => {
     events.push(event);
     return Promise.resolve<JournalOutcome>({ journaled: true, sample: event.sample });
   };
+  const scenes: number[] = [];
+  journal.enqueue = (sample) => {
+    scenes.push(sample);
+    return Promise.resolve<JournalOutcome>({ journaled: true, sample });
+  };
+  journal.audio = capture;
   journal.starting = true;
-  return { journal, events };
+  return { journal, events, scenes, notices, input };
 }
+
+const selection = {} as JournalRecorder['props']['selection'];
+const art = { kind: 'none' } as JournalRecorder['props']['art'];
 
 /** What `start` does once the journal file exists. */
 function open(journal: JournalRecorder, atOrigin: PerformanceEvent) {
-  journal.audio = capture;
   journal.origin = ORIGIN;
   journal.active = true;
   journal.starting = false;
@@ -118,16 +132,21 @@ test('a cue from a capture started while the journal opens is not journaled', as
 });
 
 test('a scene that reaches output while the journal opens is recorded at its sample', () => {
-  const { journal, events } = recorder();
-  const scenes: number[] = [];
-  const selection = {} as JournalRecorder['props']['selection'];
-  const art = { kind: 'none' } as JournalRecorder['props']['art'];
+  const { journal, events, scenes } = recorder();
   journal.scene(selection, art);
   journal.performance(second);
-  journal.scene = (_selection, _art, sample) => {
-    scenes.push(Number(sample));
-  };
   open(journal, steady);
   expect(scenes).toEqual([12000]);
   expect(events.map((event) => event.sample)).toEqual([0, 9600]);
+});
+
+test('ramps and scenes from a capture started while the journal opens are not journaled', () => {
+  const { journal, events, scenes, input } = recorder();
+  journal.performance(first);
+  input.capture.audio = { sampleRate: SAMPLE_RATE, capturedTime: 1 } as JournalRecorder['audio'];
+  journal.performance(second);
+  journal.scene(selection, art);
+  open(journal, steady);
+  expect(events.map((event) => event.sample)).toEqual([0, 4800]);
+  expect(scenes).toEqual([]);
 });
