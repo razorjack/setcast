@@ -7,6 +7,7 @@ import {
 } from './plugins.ts';
 import { isPackagePath, pluginAssets } from '../plugins.ts';
 import { copySceneDirectory, sceneDirectory, sceneMedia } from './copy-scenes.ts';
+import { readPluginPackage } from './plugin-package.ts';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
@@ -36,10 +37,10 @@ export async function saveScene(
     const selected = selectedConfig(config, project, selection, basename(output));
     await copyMedia(root, output, selected);
     await copyPluginMedia(root, output, selected, project);
-    await copyScenes(root, output, { config: selected, selection, project });
+    const sceneInstalls = await copyScenes(root, output, { config: selected, selection, project });
     await writeFile(join(output, `${project.theme}.css`), project.css);
     await writeFile(join(output, configName), stringify(selected));
-    await writeManifest(output, project);
+    await writeManifest(output, project, sceneInstalls);
     return { directory: basename(output), config: configName };
   } catch (error) {
     await rm(output, { recursive: true, force: true });
@@ -47,23 +48,40 @@ export async function saveScene(
   }
 }
 
+/** An installed package and its exact version. */
+interface Install {
+  package: string;
+  version: string;
+}
+
 /**
- * The installed packages that the project or any scene lists by name, with their exact versions.
+ * The installed packages that the project or any scene lists by name, with their exact versions:
+ * those with plugin records, and those a copied scene's YAML names (a theme-only package, say).
  * Local packages are referenced by path instead. A package listed both ways is still a dependency.
  */
-async function writeManifest(output: string, project: SceneProject) {
+async function writeManifest(output: string, project: SceneProject, sceneInstalls: Install[]) {
   const scenes = [project, ...(project.scenes ?? []).map(({ scene }) => scene)];
   const installed = scenes
     .flatMap((scene) => scene.plugins ?? [])
     .filter((plugin) => !isPackagePath(plugin.entry));
-  if (!installed.length) return;
-  const dependencies = Object.fromEntries(
-    installed.map((plugin) => [plugin.package, plugin.version]),
-  );
+  const all = [...installed, ...sceneInstalls];
+  if (!all.length) return;
+  const dependencies = Object.fromEntries(all.map((install) => [install.package, install.version]));
   await writeFile(
     join(output, 'package.json'),
     JSON.stringify({ private: true, dependencies }, null, 2) + '\n',
   );
+}
+
+/** The installed packages a scene's YAML lists by name. */
+async function sceneInstalls(source: string, written: readonly string[]): Promise<Install[]> {
+  const installs = [];
+  for (const entry of written) {
+    if (isPackagePath(entry)) continue;
+    const { name, version } = await readPluginPackage(source, entry);
+    installs.push({ package: name, version });
+  }
+  return installs;
 }
 
 async function sourceConfig(root: string, name: string): Promise<YamlConfig> {
@@ -208,17 +226,20 @@ async function copyScenes(
     project,
   }: { config: YamlConfig; selection: SceneSelection; project: SceneProject },
 ) {
-  if (!Array.isArray(config.scenes)) return;
+  if (!Array.isArray(config.scenes)) return [];
   const scenes = [];
+  const installs: Install[] = [];
   for (const [index, entry] of config.scenes.entries()) {
     const source = await sceneDirectory(root, entry.preset);
     const preset = `scenes/${index}`;
     const resolved = project.scenes?.[index]?.scene;
-    const written = (await sourceConfig(source, 'live.yaml')).plugins;
-    if (Array.isArray(written)) await requireProjectInstalls(source, written, entry.preset);
+    const listed = (await sourceConfig(source, 'live.yaml')).plugins;
+    const written: string[] = Array.isArray(listed) ? listed : [];
+    await requireProjectInstalls(source, written, entry.preset);
+    installs.push(...(await sceneInstalls(source, written)));
     const packages = [
       ...(await localPackageDirectories(root, resolved?.plugins ?? [])),
-      ...(await localEntryDirectories(source, Array.isArray(written) ? written : [])),
+      ...(await localEntryDirectories(source, written)),
     ];
     const media = resolved ? sceneMedia(root, resolved) : [];
     await copySceneDirectory(source, join(output, preset), { packages, media });
@@ -231,6 +252,7 @@ async function copyScenes(
     scenes.push({ ...entry, preset });
   }
   config.scenes = scenes;
+  return installs;
 }
 
 /**

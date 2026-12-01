@@ -418,3 +418,31 @@ test('a copied scene leaves out a theme-only local package it lists and still na
   const restored = await loadProject(join(project, saved.directory), options);
   expect(restored.project.scenes?.[0]?.scene.theme).toBe('foundry');
 });
+
+test("a saved scene's manifest records an installed theme-only package that a copied scene names", async () => {
+  const { project, themes } = await workspace();
+  await themePackage(
+    join(project, 'node_modules/slate'),
+    'slate',
+    `[{ name: 'slate', css: './theme.css' }]`,
+    {
+      'package.json': JSON.stringify({
+        name: 'slate',
+        version: '1.2.3',
+        type: 'module',
+        exports: { './setcast': './schema.js' },
+      }),
+    },
+  );
+  await writeFiles(project, {
+    'scenes/a/live.yaml': 'theme: slate\nplugins: [slate]\n',
+    'setcast.yaml': recorded('theme: steel\nscenes: [{ at: 1, preset: scenes/a }]'),
+  });
+  const options = { themes, probeDuration: async () => 10 };
+  const { project: loaded } = await loadProject(project, options);
+  const saved = await saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
+  const manifest = JSON.parse(
+    await readFile(join(project, saved.directory, 'package.json'), 'utf8'),
+  );
+  expect(manifest.dependencies).toEqual({ slate: '1.2.3' });
+});

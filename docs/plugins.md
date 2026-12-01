@@ -374,7 +374,8 @@ replay project and lifts the first one into the replay's `setcast.yaml`.
 
 Local packages are not copied into a saved scene, and neither are installed packages or
 `node_modules`. The saved scene's `package.json` records the exact version of each installed
-package; to use the scene in another project, install the same versions there and keep local
+package that its configurations name, including a theme-only package that a copied recorded
+scene lists; to use the scene in another project, install the same versions there and keep local
 package directories where its paths point.
 
 ## Workflows and restarts
