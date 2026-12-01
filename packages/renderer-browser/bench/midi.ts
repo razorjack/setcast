@@ -29,6 +29,9 @@ const imported: MidiProfile = {
     'note:3:60': 'blackout',
     'note:3:61': 'branding',
     'note:3:62': 'scene-1',
+    'cc:3:20': 'control-1',
+    'note:3:63': 'control-1',
+    'note:3:64': 'control-2',
   },
 };
 const root = await writeFixture('midi', {
@@ -38,6 +41,10 @@ const root = await writeFixture('midi', {
     output: { width: 960, height: 540, fps: 30 },
     visualizer: { name: 'field' },
     branding: { name: 'Controller fixture' },
+    modulation: [
+      { source: 'control:1', target: 'knob', range: [0, 2] },
+      { source: 'control:2', target: 'pad' },
+    ],
     midi: configured,
   }),
 });
@@ -121,6 +128,7 @@ async function controlsAndLearning(page: Page) {
   await page.getByRole('button', { name: 'Restore output', exact: true }).waitFor();
   await page.evaluate(() => window.emitMidi([0x92, 60, 127]));
   await page.getByRole('button', { name: 'Blackout', exact: true }).waitFor();
+  await controlChecks(page);
   await page.getByLabel('MIDI action').selectOption('brightness');
   await page.getByRole('button', { name: 'Learn MIDI', exact: true }).click();
   await page.evaluate(() => window.emitMidi([0xb3, 10, 64]));
@@ -137,6 +145,41 @@ async function controlsAndLearning(page: Page) {
   );
   assert(Number(await page.locator('main').getAttribute('data-frame')) >= before);
   assert.equal((await exportProfile(page)).mapping['cc:4:10'], 'brightness');
+}
+
+/** A control change sets a control; a note at the same full value toggles it. */
+async function controlChecks(page: Page) {
+  assert.deepEqual(await page.locator('.sc-performance-controls label').allInnerTexts(), [
+    'Control 1 · knob\n0%',
+    'Control 2 · pad\n0%',
+  ]);
+  await page.evaluate(() => window.emitMidi([0xb2, 20, 127]));
+  await stageVariable(page, '--mod-knob', '2');
+  assert.equal(await page.getByLabel('Control 1', { exact: true }).inputValue(), '1');
+  await page.evaluate(() => window.emitMidi([0x92, 63, 127]));
+  await stageVariable(page, '--mod-knob', '0');
+  await page.evaluate(() => window.emitMidi([0x92, 64, 127]));
+  await stageVariable(page, '--mod-pad', '1');
+  await page.evaluate(() => window.emitMidi([0x92, 64, 127]));
+  await stageVariable(page, '--mod-pad', '0');
+  await page.evaluate(() => window.emitMidi([0x92, 63, 127]));
+  await stageVariable(page, '--mod-knob', '2');
+  await page.evaluate(() => window.emitMidi([0xb2, 20, 64]));
+  await stageVariable(page, '--mod-knob', String(Math.round((2 * 64 * 10000) / 127) / 10000));
+  await page.getByLabel('MIDI action').selectOption('control-3');
+  await page.getByRole('button', { name: 'Learn MIDI', exact: true }).click();
+  await page.evaluate(() => window.emitMidi([0xb2, 21, 0]));
+  assert.equal((await exportProfile(page)).mapping['cc:3:21'], 'control-3');
+}
+
+async function stageVariable(page: Page, name: string, expected: string) {
+  await page.waitForFunction(
+    ({ name, expected }) =>
+      document
+        .querySelector<HTMLElement>('.sc-live-scene[data-ready="true"] .setcast')
+        ?.style.getPropertyValue(name) === expected,
+    { name, expected },
+  );
 }
 
 async function operatorChecks(page: Page) {
@@ -178,11 +221,21 @@ async function checkFiles() {
   );
   assert(journal.events.some((event) => event.type === 'scene'));
   assert(journal.events.some((event) => event.type === 'performance'));
+  assert(
+    journal.events.some(
+      (event) => event.type === 'performance' && event.to.controls?.[0] === 64 / 127,
+    ),
+    'The journal did not record the control change',
+  );
   assert.equal(journal.events.at(-1)?.type, 'end');
 }
 
 async function browserPersistence() {
-  const project = { ...loaded.project, live: { ...loaded.project.live, midi: undefined } };
+  const project = {
+    ...loaded.project,
+    modulation: [],
+    live: { ...loaded.project.live, midi: undefined },
+  };
   const plain = await play(project, { projectDir: root, port: 0 });
   const context = await browser.newContext();
   try {
@@ -193,6 +246,7 @@ async function browserPersistence() {
     );
     await page.evaluate(() => localStorage.removeItem('setcast-midi-profile-v1'));
     await page.reload();
+    await page.getByText('No route reads a control.', { exact: false }).waitFor();
     await page.getByText('MIDI controls', { exact: true }).click();
     assert.equal((await exportProfile(page)).mapping['cc:5:7'], 'brightness');
     await upload(page, imported);
