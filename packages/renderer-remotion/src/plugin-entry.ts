@@ -57,13 +57,16 @@ export async function pluginCompositionEntry(
   return { entryPoint, webpackOverride: (config) => withHostPeers(config, peers), configFile };
 }
 
-/** For each peer, the directory from which the host's own modules resolve it. */
+/**
+ * For each peer, the directory from which the host's own modules resolve it. A peer the host lacks
+ * still resolves from the adapter, and fails there, so a package's own copy is never bundled.
+ */
 function peerAnchors(): Record<string, string> {
   const core = dirname(fileURLToPath(import.meta.resolve('@setcast/core/package.json')));
   const anchors: Record<string, string> = {};
   for (const peer of PEERS) {
     const anchor = [PACKAGE_ROOT, core].find((directory) => resolvesFrom(directory, peer));
-    if (anchor) anchors[peer] = anchor;
+    anchors[peer] = anchor ?? PACKAGE_ROOT;
   }
   return anchors;
 }

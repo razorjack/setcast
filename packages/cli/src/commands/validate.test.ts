@@ -127,7 +127,7 @@ async function peerPackage(directory: string, name: string, version?: string) {
     JSON.stringify({
       name: 'zod',
       version: '0.0.1',
-      exports: { import: './z.mjs', require: './z.cjs' },
+      exports: { '.': { import: './z.mjs', require: './z.cjs' }, './plugin-only': './z.mjs' },
     }),
   );
   await writeFile(join(fakeZod, 'z.mjs'), "export const z = 'not the host zod';");
@@ -159,6 +159,29 @@ test(
       const result = run(root, '--live', '--json');
       expect(result.stderr).toBe('');
       expect(JSON.parse(result.stdout)).toMatchObject({ valid: true });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  SPAWNING_TEST_TIMEOUT,
+);
+
+test(
+  'a peer import the host cannot resolve fails instead of loading the package copy',
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'setcast-validate-peers-'));
+    try {
+      await peerPackage(join(root, 'plugins/own-zod'), 'own-zod');
+      await writeFile(
+        join(root, 'plugins/own-zod/schema.js'),
+        `import 'zod/plugin-only';\n${peerDefinition('own-zod')}`,
+      );
+      await writeFile(join(root, 'live.yaml'), 'plugins: [./plugins/own-zod]\n');
+      const result = run(root, '--live');
+      expect(result.status).not.toBe(0);
+      expect(result.stdout + result.stderr).toContain(
+        'imports "zod/plugin-only", which the Setcast running this command does not provide',
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }

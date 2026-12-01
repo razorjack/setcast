@@ -1,6 +1,6 @@
 import { HOST_PEER, pluginRegistration } from '@setcast/core/node';
-import type { ResolvedPlugin } from '@setcast/core';
-import { sep } from 'node:path';
+import { SetcastError, type ResolvedPlugin } from '@setcast/core';
+import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'vite';
 
@@ -54,14 +54,18 @@ export async function bundlePlayer(
 
 /**
  * Resolves Setcast's peers, when a file inside a plugin package imports them, as the host's own
- * modules resolve them, so a package needs no `node_modules` and shares the host's copies.
+ * modules resolve them, and only so: a package needs no `node_modules`, shares the host's copies
+ * and never bundles its own.
  */
 function hostPeers(packageRoots: readonly string[]): Plugin {
   const anchors = [
     fileURLToPath(import.meta.url),
     fileURLToPath(import.meta.resolve('@setcast/core')),
   ];
-  const inPackage = (file: string) => packageRoots.some((root) => file.startsWith(root + sep));
+  const inPackage = (importer: string) => {
+    const file = resolve(importer.replace(/[?#].*$/, ''));
+    return packageRoots.some((root) => file.startsWith(root + sep));
+  };
   return {
     name: 'setcast-host-peers',
     enforce: 'pre',
@@ -71,7 +75,10 @@ function hostPeers(packageRoots: readonly string[]): Plugin {
         const resolved = await this.resolve(source, anchor, { ...options, skipSelf: true });
         if (resolved) return resolved;
       }
-      return null;
+      throw new SetcastError(
+        `Plugin file ${importer} imports "${source}", which the Setcast running this command does not provide.`,
+        'Inside a plugin package, @setcast/core, react, react-dom and zod always come from Setcast itself, never from the package. Import only the entry points those packages export.',
+      );
     },
   };
 }

@@ -23,8 +23,7 @@ exports.withHostPeers = function withHostPeers(config, { packageRoots, anchors }
         factory.hooks.beforeResolve.tap('SetcastHostPeers', (data) => {
           const issuer = data.contextInfo && data.contextInfo.issuer;
           if (!issuer || !HOST_PEER.test(data.request) || !inPackage(issuer)) return undefined;
-          const anchor = anchors[packageOf(data.request)];
-          if (anchor) data.context = anchor;
+          data.context = anchors[packageOf(data.request)];
           return undefined;
         });
       });

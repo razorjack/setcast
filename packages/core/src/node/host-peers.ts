@@ -2,6 +2,7 @@ import { createRequire, registerHooks } from 'node:module';
 import { realpathSync } from 'node:fs';
 import { sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { SetcastError } from '../errors.ts';
 
 /**
  * Setcast's peers. Inside a plugin package they always resolve to the host's copies, so a package
@@ -15,8 +16,8 @@ let installed = false;
 
 /**
  * Makes imports and requires of a peer from files inside `root` resolve as if this file imported
- * them. Rewriting `parentURL` redirects an `import` but not a CommonJS `require`, so a require is
- * resolved here with the host's own `require.resolve`.
+ * them, and only so. Rewriting `parentURL` redirects an `import` but not a CommonJS `require`, so a
+ * require is resolved here with the host's own `require.resolve`.
  */
 export function shareHostPeers(root: string) {
   packageRoots.add(realpathSync(root));
@@ -27,6 +28,7 @@ export function shareHostPeers(root: string) {
     resolve(specifier, context, nextResolve) {
       if (!HOST_PEER.test(specifier) || !insidePackage(context.parentURL))
         return nextResolve(specifier, context);
+      const parentURL = context.parentURL!;
       try {
         if (context.conditions?.includes('require'))
           return { url: pathToFileURL(hostRequire.resolve(specifier)).href, shortCircuit: true };
@@ -35,12 +37,20 @@ export function shareHostPeers(root: string) {
           shortCircuit: true,
         };
       } catch (error) {
-        // The host does not provide this peer (react-dom in Node, for example): resolve as usual.
         if (!NOT_FOUND.includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-        return nextResolve(specifier, context);
+        throw unavailablePeer(specifier, parentURL, error);
       }
     },
   });
+}
+
+/** A package's own copy of a peer is never used, so a peer the host lacks is an error. */
+function unavailablePeer(specifier: string, parentURL: string, cause: unknown) {
+  return new SetcastError(
+    `Plugin file ${fileURLToPath(parentURL)} imports "${specifier}", which the Setcast running this command does not provide.`,
+    'Inside a plugin package, @setcast/core, react, react-dom and zod always come from Setcast itself, never from the package. Import only the entry points those packages export, and keep react-dom out of the /setcast definition, which runs in Node.',
+    { cause },
+  );
 }
 
 function insidePackage(parentURL: string | undefined): boolean {
