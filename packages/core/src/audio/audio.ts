@@ -165,6 +165,9 @@ export function logBins(
  * its log-frequency span inside the band. A band wholly inside one bin reads that bin.
  */
 export function bandLevel(bins: readonly number[], lowHz: number, highHz: number): number {
+  if (bins.length === 0) {
+    throw new RangeError('bandLevel() received 0 bins; pass the nonempty AudioFeatures.bins.');
+  }
   if (!(BIN_LOW_HZ <= lowHz && lowHz < highHz && highHz <= BIN_HIGH_HZ)) {
     throw new RangeError(
       `bandLevel() received ${lowHz}-${highHz} Hz; use ${BIN_LOW_HZ} <= lowHz < highHz <= ${BIN_HIGH_HZ} (BIN_LOW_HZ, BIN_HIGH_HZ).`,
@@ -182,8 +185,18 @@ export function bandLevel(bins: readonly number[], lowHz: number, highHz: number
     totalWeight += share;
   }
   // Endpoints closer than float precision in log frequency cover no measurable span.
-  if (totalWeight === 0) return bins[Math.min(bins.length - 1, Math.floor(from))]!;
+  if (totalWeight === 0) return bins[binContaining(lowHz, bins.length)]!;
   return weightedSum / totalWeight;
+}
+
+/** The bin whose edges, computed in Hz as `logBins` computes them, contain `hz`. */
+function binContaining(hz: number, count: number): number {
+  const ratio = BIN_HIGH_HZ / BIN_LOW_HZ;
+  const edge = (index: number) => BIN_LOW_HZ * ratio ** (index / count);
+  let bin = Math.min(count - 1, Math.floor((Math.log(hz / BIN_LOW_HZ) / Math.log(ratio)) * count));
+  while (bin > 0 && hz < edge(bin)) bin--;
+  while (bin < count - 1 && hz >= edge(bin + 1)) bin++;
+  return bin;
 }
 
 /**

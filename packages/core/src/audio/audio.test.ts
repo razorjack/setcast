@@ -145,10 +145,14 @@ describe('bandLevel', () => {
     expect(bandLevel(ramp, ...inside)).toBeCloseTo(5 / BIN_COUNT, 12);
     const full = new Array<number>(BIN_COUNT).fill(1);
     expect(bandLevel(full, 1000, 1000.0000000000001)).toBe(1);
+    const alternating = Array.from({ length: BIN_COUNT }, (_, bin) => bin % 2);
+    expect(edge(43)).toBeGreaterThan(2038.5601252609545);
+    expect(bandLevel(alternating, 2038.5601252609542, 2038.5601252609545)).toBe(0);
   });
 
   test('rejects a band outside the bins or written backwards', () => {
     expect(() => bandLevel(ramp, 20, 90)).toThrow(/bandLevel\(\) received 20-90 Hz; use 30 <=/);
     expect(() => bandLevel(ramp, 90, 40)).toThrow(RangeError);
+    expect(() => bandLevel([], 40, 90)).toThrow('bandLevel() received 0 bins');
   });
 });
