@@ -28,11 +28,11 @@ node packages/cli/bin/setcast.js live examples/live
 │  4nT0kXq3m2V9cG8yJ1dP6sR5wZ7aB0eH2fK4lM6nQ8u
 ```
 
-Open the address in Chrome and press **Start input**. Then, in another terminal, put the token
-in a variable and fire a drop:
+Open the address in Chrome and press **Start input**. Then, in another terminal, paste the token
+that your run printed when asked, and fire a drop:
 
 ```sh
-export SETCAST_TOKEN=4nT0kXq3m2V9cG8yJ1dP6sR5wZ7aB0eH2fK4lM6nQ8u
+read -r -p 'Token: ' SETCAST_TOKEN && export SETCAST_TOKEN
 curl -s http://127.0.0.1:3210/events \
   -H "X-Setcast-Token: $SETCAST_TOKEN" \
   -d '{"type":"cue","kind":"drop","id":"drop-1"}'
@@ -43,9 +43,10 @@ curl -s http://127.0.0.1:3210/events \
 ```
 
 `sample` is the capture sample at which the output window received the cue. `journaled` is false
-because no journal records; press **Start journal** in the output window and the response also
-carries `journalSample`, the sample in the journal line. Sending the same request again answers
-`{"accepted":true,"duplicate":true}` without firing the cue a second time.
+because no journal records. Sending the same request again answers
+`{"accepted":true,"duplicate":true}` without firing the cue a second time. Press **Start journal**
+in the output window and send a cue with a new id, such as `drop-2`: its response also carries
+`journalSample`, the sample in the journal line.
 
 ## The token
 
