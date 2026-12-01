@@ -269,6 +269,8 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
       export default { apiVersion: 1, visualizers: [{ name: 'shift', schema: z.strictObject({ name: z.literal('shift'), bars: z.number().transform((bars) => bars * 2) }) }] };`,
     forgiving: `import { z } from ${zod};
       export default { apiVersion: 1, visualizers: [{ name: 'forgive', schema: z.strictObject({ name: z.literal('forgive'), bars: z.number().catch(32) }) }] };`,
+    rewriting: `import { z } from ${zod};
+      export default { apiVersion: 1, visualizers: [{ name: 'rewrite', schema: z.strictObject({ name: z.literal('rewrite'), label: z.string().overwrite((label) => label + '!') }) }] };`,
   };
   for (const [name, schema] of Object.entries(definitions))
     await localPackage(join(project, `plugins/${name}`), schema, { name });
@@ -317,6 +319,9 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
   );
   await expect(loadPlugins(project, ['./plugins/forgiving'])).rejects.toThrow(
     'Plugin "forgiving" has a visualizer schema for "forgive" that JSON Schema cannot represent: catch cannot appear in a visualizer schema',
+  );
+  await expect(loadPlugins(project, ['./plugins/rewriting'])).rejects.toThrow(
+    'that JSON Schema cannot represent: overwrite (also trim, toLowerCase and toUpperCase) cannot appear in a visualizer schema',
   );
 });
 

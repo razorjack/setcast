@@ -345,7 +345,7 @@ namespace: an effect may share a name with a visualizer.
 Any Zod schema that meets these requirements is accepted; `effectSchema` meets the first two.
 
 - It is a JSON-compatible object schema with `name: z.literal(<effect name>)`, without
-  transforms. Setcast generates editor JSON Schemas from it (`setcast schema effect --project`),
+  transforms, `catch` or value-changing checks such as `overwrite` and `trim`. Setcast generates editor JSON Schemas from it (`setcast schema effect --project`),
   and the browser receives the parsed entry as JSON.
 - Parsing `{ name }` alone succeeds, keeps `name` and gives a finite `amount` from 0 to 1. Themes
   name default effects and the player switches effects on with the name alone, so every other

@@ -71,10 +71,11 @@ function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
 }
 
 /**
- * Rejects `transform` (also inside `preprocess`) and `catch` anywhere in a plugin's schema. JSON
- * Schema conversion accepts both in some positions, but they change a value as it parses, so a
- * saved scene or `inspect --appearance` output that writes the parsed entry back would change it
- * again on the next load, and `catch` would turn an invalid value into a valid one without an error.
+ * Rejects `transform` (also inside `preprocess`), `catch` and `overwrite` checks (`trim`,
+ * `toLowerCase` and `toUpperCase` among them) anywhere in a plugin's schema. JSON Schema conversion
+ * accepts them in some positions, but they change a value as it parses, so a saved scene or
+ * `inspect --appearance` output that writes the parsed entry back could change it again on the
+ * next load, and `catch` would turn an invalid value into a valid one without an error.
  */
 export function rejectValueChanges(schema: z.ZodType, kind: 'visualizer' | 'effect') {
   const seen = new Set<unknown>();
@@ -82,9 +83,10 @@ export function rejectValueChanges(schema: z.ZodType, kind: 'visualizer' | 'effe
     if (seen.has(node) || !isSchema(node)) return;
     seen.add(node);
     const { def } = node._zod;
-    if (def.type === 'transform' || def.type === 'catch')
+    const change = valueChange(def);
+    if (change)
       throw new Error(
-        `${def.type === 'catch' ? 'catch' : 'Transforms'} cannot appear in ${kind === 'effect' ? 'an effect' : 'a visualizer'} schema`,
+        `${change} cannot appear in ${kind === 'effect' ? 'an effect' : 'a visualizer'} schema`,
       );
     for (const member of Object.values(def)) {
       if (Array.isArray(member)) member.forEach(visit);
@@ -95,7 +97,14 @@ export function rejectValueChanges(schema: z.ZodType, kind: 'visualizer' | 'effe
   visit(schema);
 }
 
-function isSchema(node: unknown): node is { _zod: { def: { type: string } } } {
+function valueChange(def: { type?: string; check?: string }): string | null {
+  if (def.type === 'transform') return 'Transforms';
+  if (def.type === 'catch') return 'catch';
+  if (def.check === 'overwrite') return 'overwrite (also trim, toLowerCase and toUpperCase)';
+  return null;
+}
+
+function isSchema(node: unknown): node is { _zod: { def: { type?: string; check?: string } } } {
   return typeof node === 'object' && node !== null && '_zod' in node;
 }
 

@@ -469,14 +469,14 @@ show it in the page's console. The others appear when the project loads, before 
 | `Plugin "…" gives … the stylesheet "…", which contains !important` | `!important` in any spelling, also inside a string or written with CSS escapes; in a theme it would beat the project's `css:` file | Remove it; raise specificity or set the property inline |
 | `Plugin "…" declares unknown asset field "…" for … "…"` | A field in `assets` that the plugin's schema lacks | Add the field to the schema |
 | `Plugin "…" has an invalid schema for "…"` | A visualizer schema that is not an object with `name: z.literal(name)` | See [visualizer packages](visualizer-plugins.md) |
-| `Plugin "…" has a visualizer schema for "…" that JSON Schema cannot represent` | Functions, transforms, `preprocess`, `catch` or other types without a JSON form | Use JSON-compatible Zod types |
+| `Plugin "…" has a visualizer schema for "…" that JSON Schema cannot represent` | Functions, transforms, `preprocess`, `catch`, `overwrite` (also `trim`, `toLowerCase`, `toUpperCase`) or other types without a JSON form | Use JSON-compatible Zod types |
 | `Plugin "…" provides visualizer "…", which is already a visualizer` | A built-in, another plugin of the package or another listed package has the name | Rename, or list only one of the packages |
 | `Plugin "…" provides effect "…", but "…" is already an effect` | A built-in, another plugin of the package or another listed package has the name | Rename, or list only one of the packages |
 | `… would own fx-…, a reaction target of "…"` | One effect name is another followed by a hyphen, such as `grain-flicker` | Rename so neither name extends the other |
 | `Plugin "…" has an effect schema without name: z.literal('…')` | The schema does not fix `name` to the effect's name | Use `effectSchema(name, …)` |
 | `… does not parse { name: … } to an amount from 0 to 1` | A required setting without a default, or a default `amount` that is missing, not finite or outside 0..1 | Give `amount` a default from 0 to 1; give every other setting a default or make it optional |
 | `… whose scope does not accept exactly frame and art` | `scope` is not an enum of exactly `frame` and `art` | Use `EffectScopeSchema`, or remove `scope` |
-| `… that JSON Schema cannot represent` / `is not an object schema` | Transforms, `preprocess`, `catch`, functions or a non-object effect schema | Use JSON-compatible Zod types in an object |
+| `… that JSON Schema cannot represent` / `is not an object schema` | Transforms, `preprocess`, `catch`, `overwrite` (also `trim`, `toLowerCase`, `toUpperCase`), functions or a non-object effect schema | Use JSON-compatible Zod types in an object |
 | `Plugin "…" has an invalid route at <effect>.routes[i]… (got …)` | A default route that fails the route schema | Write it like a `modulation:` route |
 | `Plugin "…" routes <effect>.routes[i] to "…", outside its own targets` | A route target other than `fx-<name>` or `fx-<name>-<reaction>` with a nonempty reaction | Use the effect's own targets |
 | `Plugin "…" gives <effect>.routes[i] scope: play` | Effects read stage modulation only | Remove `scope` |
