@@ -149,7 +149,7 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
       specifier,
       (cause) =>
         new SetcastError(
-          `Plugin package ${entry} ("${name}") does not export .${specifier.slice(name.length)}.`,
+          `Plugin package ${entry} ("${name}") does not export ${exportTarget(manifest.exports, `.${specifier.slice(name.length)}`)}.`,
           'Add "exports": { "./setcast": "./schema.js", "./setcast/browser": "./browser.js" } to its package.json, pointing each at an existing file inside the package with a path that starts with ./.',
           { cause },
         ),
@@ -161,6 +161,14 @@ async function localPackage(root: string, entry: string): Promise<LocatedPackage
     schema: resolveExport(`${name}/setcast`),
     resolve: resolveExport,
   };
+}
+
+/** The subpath, and the target package.json gives it when there is one, for an error message. */
+function exportTarget(exports: unknown, subpath: string): string {
+  if (typeof exports !== 'object' || exports === null || !Object.hasOwn(exports, subpath))
+    return subpath;
+  const target = (exports as Record<string, unknown>)[subpath];
+  return `${subpath} (its exports map it to ${JSON.stringify(target) ?? String(target)})`;
 }
 
 /** The directory a path entry names; it must be a directory that does not contain the project. */
@@ -201,7 +209,14 @@ async function readManifest(directory: string): Promise<Record<string, unknown> 
       'Write package.json as an object with at least "name", such as { "name": "logo-pulse", "type": "module", "exports": { ... } }.',
     );
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return null;
+    if (code === 'EISDIR')
+      throw new SetcastError(
+        `${file} is a directory, not a file.`,
+        'Replace the directory with a package.json file that holds at least "name".',
+        { cause: error },
+      );
     if (error instanceof SyntaxError)
       throw new SetcastError(
         `${join(directory, 'package.json')} is not valid JSON: ${error.message}`,
@@ -285,6 +300,7 @@ const UNLOADABLE = [
   'ERR_MODULE_NOT_FOUND',
   'ERR_UNSUPPORTED_DIR_IMPORT',
   'ERR_UNKNOWN_FILE_EXTENSION',
+  'ERR_PACKAGE_IMPORT_NOT_DEFINED',
 ];
 
 function definitionLoadFailure(error: unknown, schema: string, name: string): unknown {
@@ -316,7 +332,7 @@ const assets = z
         error: (issue) =>
           `assets lists top-level config field names, such as image; received ${received(issue.input)}.`,
       }),
-    { error: 'assets must be a list of config field names, such as ["image"].' },
+    { error: listError('assets must be a list of config field names, such as ["image"]') },
   )
   .refine((fields) => !fields.includes('name') && new Set(fields).size === fields.length, {
     error: 'assets lists each media field once and never name.',
@@ -336,6 +352,12 @@ const pluginError =
   };
 
 /** A value as an error message shows it: JSON where it can, its type otherwise. */
+/** The message for a value that is not a list, or none for an error inside the list. */
+function listError(message: string) {
+  return (issue: { code?: string; input?: unknown }) =>
+    issue.code === 'invalid_type' ? `${message}; received ${received(issue.input)}.` : undefined;
+}
+
 function received(value: unknown): string {
   if (typeof value === 'function') return 'a function';
   if (value === undefined) return 'undefined';
@@ -356,7 +378,9 @@ const EffectDefinitionSchema = z.strictObject(
   {
     name: pluginName,
     schema: zodSchema,
-    routes: z.array(z.unknown(), { error: 'routes must be a list of routes.' }).optional(),
+    routes: z
+      .array(z.unknown(), { error: listError('routes must be a list of routes') })
+      .optional(),
     layers: flag('layers'),
     travel: flag('travel'),
     assets,
@@ -372,9 +396,11 @@ const DefinitionSchema = z.strictObject(
       error: (issue) => `apiVersion must be 1; received ${received(issue.input)}.`,
     }),
     visualizers: z
-      .array(VisualizerDefinitionSchema, { error: 'visualizers must be a list.' })
+      .array(VisualizerDefinitionSchema, { error: listError('visualizers must be a list') })
       .optional(),
-    effects: z.array(EffectDefinitionSchema, { error: 'effects must be a list.' }).optional(),
+    effects: z
+      .array(EffectDefinitionSchema, { error: listError('effects must be a list') })
+      .optional(),
   },
   {
     error: (issue) => {

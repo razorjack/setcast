@@ -198,7 +198,9 @@ test(
       await writeFile(join(root, 'plugins/syntax/schema.js'), 'export default {');
       await peerPackage(join(root, 'plugins/missing'), 'missing');
       await writeFile(join(root, 'plugins/missing/schema.js'), "import './shared';");
-      for (const name of ['syntax', 'missing']) {
+      await peerPackage(join(root, 'plugins/hash'), 'hash');
+      await writeFile(join(root, 'plugins/hash/schema.js'), "import '#shared';");
+      for (const name of ['syntax', 'missing', 'hash']) {
         await writeFile(join(root, 'live.yaml'), `plugins: [./plugins/${name}]\n`);
         const result = run(root, '--live');
         expect(result.status).not.toBe(0);

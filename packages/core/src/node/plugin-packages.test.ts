@@ -224,8 +224,13 @@ test('a broken package boundary reports the package, the value and the fix', asy
     exports: { './setcast': '../schema.js', './setcast/browser': './browser.js' },
   });
   await expect(loadPlugins(project, ['./plugins/target'])).rejects.toMatchObject({
-    message: 'Plugin package ./plugins/target ("target") does not export ./setcast.',
+    message:
+      'Plugin package ./plugins/target ("target") does not export ./setcast (its exports map it to "../schema.js").',
     hint: expect.stringContaining('starts with ./'),
+  });
+  await mkdir(join(project, 'plugins/folder/package.json'), { recursive: true });
+  await expect(loadPlugins(project, ['./plugins/folder'])).rejects.toMatchObject({
+    message: expect.stringMatching(/plugins\/folder\/package\.json is a directory, not a file\.$/),
   });
 });
 
@@ -255,6 +260,7 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
       export default { apiVersion: 1, effect: { name: 'leak', routes } };`,
     version: 'export default { apiVersion: 2, effects: [] };',
     number: 'export default { apiVersion: 1, visualizers: [3] };',
+    map: 'export default { apiVersion: 1, effects: {} };',
     fields: `import { effectSchema } from ${core};
       export default { apiVersion: 1, effects: [{ name: 'leak', schema: effectSchema('leak', 1, {}), assets: [7] }] };`,
     callable: `import { z } from ${zod};
@@ -292,6 +298,9 @@ test('a definition lists plugins per kind; the single-plugin form shows its rewr
   );
   await expect(loadPlugins(project, ['./plugins/number'])).rejects.toThrow(
     'visualizers[0]: Each visualizer must be an object such as { name, schema }; received 3.',
+  );
+  await expect(loadPlugins(project, ['./plugins/map'])).rejects.toThrow(
+    'effects: effects must be a list; received {}.',
   );
   await expect(loadPlugins(project, ['./plugins/fields'])).rejects.toThrow(
     'assets lists top-level config field names, such as image; received 7.',
