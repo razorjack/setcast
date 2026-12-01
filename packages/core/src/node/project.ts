@@ -410,7 +410,7 @@ function customKindWarnings(
   const rest = `the route rests at range[0] (${route.range[0]})`;
   if (matching.length === 0)
     return [
-      `modulation route "${route.target}" reads ${route.source}, but no ${scoped} annotation in the mix has kind ${kind}, so ${rest}. Add one to annotations: (for example ${exampleAnnotation(kind, route.scope, span)}) or correct the kind.`,
+      `modulation route "${route.target}" reads ${route.source}, but no ${scoped} annotation in the mix has kind ${kind}, so ${rest}. Add one to annotations: (${exampleAnnotation(kind, route.scope, span)}) or correct the kind.`,
     ];
   if (
     span &&
@@ -422,11 +422,13 @@ function customKindWarnings(
   return [];
 }
 
-/** An annotation, written as YAML, that would move a route on `kind`. */
+/** An annotation that would move a route on `kind`, as YAML, and what the user replaces in it. */
 function exampleAnnotation(kind: string, scope: ModRoute['scope'], span: boolean): string {
   const until = span ? ', until: 1:30' : '';
-  const plays = scope === 'play' ? ', scope: {plays: [<play id>]}' : '';
-  return `{at: 1:00${until}, kind: ${kind}${plays}, data: {}}`;
+  const written = `kind: ${JSON.stringify(kind)}, data: {}`;
+  if (scope === 'play')
+    return `for example {at: 1:00${until}, ${written}, scope: {plays: [first]}}, with your own times and play id`;
+  return `for example {at: 1:00${until}, ${written}}, with your own times`;
 }
 
 /**
