@@ -12,6 +12,11 @@ import { downloadJson } from './diagnostics.tsx';
 import type { Report } from '../player/report.ts';
 
 const storageKey = 'setcast-midi-profile-v1';
+/**
+ * The largest MIDI profile file that imports: room for the largest profile Setcast exports, 256
+ * mappings to 100-character cue kinds, each character written as a six-byte JSON escape.
+ */
+export const MAX_PROFILE_BYTES = 256 * 1024;
 export function readMidiProfile(storage: Pick<Storage, 'getItem'>): {
   config: MidiConfig;
   source: string;
@@ -84,8 +89,10 @@ export function useMidiProfile(initial: MidiConfig | undefined, report: Report) 
 
 async function importProfile(file: File, report: Report, apply: (config: MidiConfig) => boolean) {
   try {
-    if (file.size > 65536)
-      throw new Error('MIDI profile exceeds 64 KiB. Import an exported mapping profile.');
+    if (file.size > MAX_PROFILE_BYTES)
+      throw new Error(
+        `${file.name} is ${file.size} bytes; a MIDI profile is at most ${MAX_PROFILE_BYTES}. Import a profile exported by Setcast.`,
+      );
     const profile = MidiProfileSchema.safeParse(JSON.parse(await file.text()));
     if (!profile.success)
       throw new Error(

@@ -68,8 +68,9 @@ cannot arrive after an import or reset.
 **Mapping list** shows the current channel, note/CC and action. **Export MIDI profile** downloads
 the complete current mapping, even before connecting a device. **Import MIDI profile** validates
 the complete file before applying it; invalid, unsupported-version or oversized files retain
-the current mapping. Imports are limited to 64 KiB. **Reset MIDI mappings** restores built-in
-defaults, including branding/message notes 45 and 46.
+the current mapping. Imports are limited to 256 KiB, which holds the largest profile Setcast
+exports. **Reset MIDI mappings** restores built-in defaults, including branding/message notes 45
+and 46.
 
 Startup and persistence follow these rules:
 
