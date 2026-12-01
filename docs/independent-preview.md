@@ -101,7 +101,9 @@ quality. Local reference images remain in the browser and are never uploaded.
 
 ## Project edits and recovery
 
-The CLI watches resolved project inputs, including YAML, theme/CSS and media. Valid edits publish
+The CLI watches resolved project inputs, including YAML, theme/CSS and media. With
+`setcast preview --config portrait.yaml` it reads and watches that configuration instead of
+`setcast.yaml`, and its exports and effect selections resolve from the same file. Valid edits publish
 one new project revision and recreate its frame driver at the selected frame, clamped to the new
 duration. Playback pauses on reload; the old audio element is stopped and removed. Volume and playback mode survive in-page
 reloads and retries. Invalid edits display their errors and retain the last valid

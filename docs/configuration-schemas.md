@@ -45,9 +45,18 @@ Visualizer alternatives come from the core registry, including per-visualizer bo
 keys. Omitted `name` means spectrum, exactly as runtime dispatch does. An omitted `visualizer`
 uses the theme default; an empty list disables visualizers. The CLI includes the visualizers in
 its installed build. Effect alternatives come from the effect registry the same way; every effect
-entry names itself. `setcast schema <kind> --project <dir>` additionally loads the recorded
-project's `plugins:` and adds their visualizer and effect schemas to the `project`, `live`,
-`visualizer` and `effect` schemas. The schema API also accepts explicit catalogs
+entry names itself. `setcast schema <kind> --project <dir>` additionally loads the `plugins:` of
+that project's `setcast.yaml` and adds their visualizer and effect schemas to the `project`,
+`live`, `visualizer` and `effect` schemas. `--config portrait.yaml` reads that recorded
+configuration in `<dir>` instead, and `--live` reads `live.yaml` (a missing `live.yaml` lists no
+packages, as in `setcast live`). `--config` and `--live` together are a usage error, and either
+without `--project` is one too:
+
+```sh
+setcast schema project --project path/to/project --config portrait.yaml > portrait.schema.json
+setcast schema live --project path/to/live-project --live > live.schema.json
+```
+ The schema API also accepts explicit catalogs
 (`configurationSchema(kind, { visualizers, effects })`) or uses schemas registered by an embedding
 host. See [plugin packages](plugins.md).
 
@@ -72,6 +81,7 @@ setcast validate path/to/recorded-project
 setcast validate path/to/live-project --live
 setcast validate path/to/project --json > validation.json
 setcast validate path/to/recorded-project --renderer browser
+setcast validate path/to/recorded-project --config portrait.yaml
 ```
 
 Validation uses the same project loaders as playback/export. Recorded mode probes master duration
@@ -81,6 +91,12 @@ or the root live sequence's presets, deduplicating repeated directories. Scene w
 It does not inspect unreferenced scene-bank entries or recursively activate a recalled scene's own
 sequence settings. A missing `live.yaml` uses defaults, as `setcast live` does, and the report states
 that explicitly. A missing `setcast.yaml` fails.
+
+`--config portrait.yaml` validates that recorded configuration in the project directory instead of
+`setcast.yaml`. The value is a file name without a directory part, ending in `.yaml` or `.yml`;
+any other value, and a file that does not exist, fails with exit code 2. The report's document
+`file` and its diagnostics name the selected file. `--config` selects a recorded configuration,
+so `--config` with `--live` is a usage error, reported before any file is read.
 
 Recorded CLI validation also checks export settings against the selected adapter's declared
 capabilities. `--renderer browser` overrides the YAML selection for this check without writing it.
@@ -140,7 +156,8 @@ const report = await validateProject('/projects/session', { kind: 'live', themes
 ```
 
 `ValidationReport`, `ValidationOptions`, `ValidationKind`, `ValidationDocument` and
-`ValidationDiagnostic` are exported types from core/node. Supply the host's theme catalog;
+`ValidationDiagnostic` are exported types from core/node. `configFile: 'portrait.yaml'` selects a
+recorded configuration as `--config` does; with `kind: 'live'` it throws. Supply the host's theme catalog;
 CSS-path themes work without a catalog. Recorded validation uses core's media probe unless a
 host supplies `probeDuration(audio, root)`. Invalid API options are programmer errors; project
 loading failures become diagnostics. Report version 1 is separate from project configuration

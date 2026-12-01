@@ -312,6 +312,27 @@ Browser is the default for exports and preview. `--renderer remotion` selects th
 `setcast.yaml`, e.g. `setcast still --theme bristol --out bristol.jpg`. Run
 `setcast <command> --help` for every option.
 
+One project can have several configurations, for example a 16:9 video and a 9:16 vertical cut of
+the same set. Copy `setcast.yaml` to `portrait.yaml` in the same directory and change its output:
+
+```yaml
+# portrait.yaml – the same plays, annotations and theme as setcast.yaml
+output: { width: 1080, height: 1920, fps: 30, file: out/set-portrait.mp4 }
+```
+
+```sh
+setcast render                          # setcast.yaml: 1920×1080 into out/set.mp4
+setcast render --config portrait.yaml   # the vertical cut into out/set-portrait.mp4
+```
+
+`--config` takes the name of a YAML file in the project directory, without a directory part,
+because the file's paths are relative to that directory. `render`, `still`, `clip`, `preview`,
+`play`, `validate`, `inspect`, `chapters`, `analyze`, `import` and `schema --project` accept it;
+`analyze --write` and `import --write` write to the selected file. Give each variant its own
+`output.file`, or the two exports overwrite each other. Themes position credits for portrait
+frames themselves (`@container (aspect-ratio < 1)`), so a variant usually changes only `output`.
+To render from a script instead, see [library use](docs/library.md).
+
 Try `setcast play path/to/project`, then open the printed localhost URL in current Chrome.
 The player uses the project's audio, artwork, theme, CSS overrides and visualizers. Its dock
 switches to any built-in theme, credits tracks with panels, the tracklist or both, and tries an

@@ -41,6 +41,11 @@ of two forms:
   served, so it may live anywhere. The directory must not be the project directory or one of its
   ancestors, because Setcast hashes the whole package directory.
 
+A configuration variant selected with `--config` sits in the project directory, so its entries
+resolve from that directory exactly as the entries of `setcast.yaml` do. Recorded `scenes:` and
+saved scenes resolve their own entries from their own directories, whichever configuration lists
+them.
+
 Absolute paths, `~`, backslashes, paths without a leading `./` or `../`, URLs and `name@version`
 are rejected. Setcast does not search a global installation, discover packages by naming
 convention, download packages or run an installer. Each package appears once in a list: two
@@ -305,7 +310,8 @@ configuration error. The times are editorial listings: `setcast import` writes e
 evidence source naming the file, as it does for the built-in importers.
 
 `setcast import <file> [dir]` reads `plugins:` from `dir`'s `setcast.yaml` when that file exists,
-and offers the packages' importers beside the built-ins. To print the draft, Setcast reads only
+and offers the packages' importers beside the built-ins. `--config portrait.yaml` reads, and with
+`--write` writes, that file instead; a file named with `--config` must exist. To print the draft, Setcast reads only
 `plugins:`, so a `setcast.yaml` whose plays are still to be imported, or one without audio yet,
 works; a directory without `setcast.yaml` offers the built-ins alone. `--format <name>` selects an
 importer by name. Without `--format`, Setcast asks the package importers first, in `plugins:`

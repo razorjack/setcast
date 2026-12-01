@@ -12,7 +12,9 @@ Setcast does not discover packages automatically or provide a hosted configurati
 ## Configuration before code
 
 A recorded project uses `setcast.yaml`; live input uses `live.yaml`. Assets belong inside the
-project directory. A custom `theme: ./theme.css`, appended `css: ./overrides.css`, visualizer
+project directory. A recorded project can hold variants beside `setcast.yaml`, such as
+`portrait.yaml` for a 9:16 cut; commands that load a recorded project select one with
+`--config portrait.yaml`, and its paths resolve from the project directory as before. A custom `theme: ./theme.css`, appended `css: ./overrides.css`, visualizer
 blocks and modulation routes cover most appearance changes without JavaScript.
 
 Generate editor schemas from the installed version and validate a project before opening output:
@@ -86,6 +88,11 @@ profile; explicit export preserves changes made during that session.
 | `@setcast/core/node` | Project loading, asset resolution, validation, analysis and scene persistence |
 | `@setcast/renderer-remotion` | Remotion-specific rendering and readiness bindings |
 | `@setcast/renderer-browser` | Recorded/live players, independent preview and offline export |
+
+A script loads and renders a project through these entry points and the renderer adapter's
+`/export` entry; [library use](library.md) has a complete example and lists what the CLI otherwise
+does for it. `loadProject` reads `setcast.yaml`, another file in the project directory
+(`configFile`) or a configuration object (`config`).
 
 Only the Remotion adapter imports Remotion. Core, themes and visualizer code use Setcast-owned
 contracts. Pure APIs do not open a browser or select a device. Node loaders return resolved data;

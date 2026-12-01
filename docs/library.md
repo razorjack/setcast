@@ -38,7 +38,7 @@ From an installed project, copy `render.mjs` next to your `node_modules` and run
 The example imports only package entry points:
 
 ```js
-import { exportSettings, parseTime, toSeconds } from '@setcast/core';
+import { exportSettings, parseTime } from '@setcast/core';
 import { loadProject, probeAudio, readWholeSet, readsWholeSet } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
 import { render, withRenderSession } from '@setcast/renderer-browser/export';
@@ -189,6 +189,7 @@ nothing for them to work on:
 rewriting what is already there. A script with its own detector uses the same merge:
 
 ```js
+import { toSeconds } from '@setcast/core';
 import { mergeDraftAnnotations } from '@setcast/core/node';
 
 const { file, changes } = await mergeDraftAnnotations(
