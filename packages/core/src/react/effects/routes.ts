@@ -1,5 +1,5 @@
 import type { MixDocument } from '../../mix/mix-schema.ts';
-import { Timeline } from '../../mix/timeline.ts';
+import { emptyMixState, Timeline, type MixState } from '../../mix/timeline.ts';
 import { liveMixState } from '../../live/cues.ts';
 import { modulationAt } from '../../modulation.ts';
 import type { RenderFrame } from '../frame.tsx';
@@ -23,18 +23,25 @@ export function timelineOf(document: MixDocument): Timeline {
  */
 export function routeAt(frame: RenderFrame, target: string, time: number): number | undefined {
   const { project } = frame.composition;
-  const moment = Math.max(0, time);
-  const mix = project.mix
-    ? timelineOf(project.mix).at(moment)
-    : liveMixState(moment, frame.composition.cues);
   const context = {
-    time: moment,
+    time: Math.max(0, time),
     fps: frame.fps,
-    mix,
+    mix: mixAt(frame, time),
     analyzer: frame.analyzer,
     bpm: project.bpm,
     beatOffset: project.beatOffset,
     controls: frame.composition.performance?.controls,
   };
   return modulationAt(project.modulation, target, context);
+}
+
+/**
+ * The mix at `time`. Before the start nothing has happened, so a lookback from the first frames
+ * does not see an annotation or cue at time zero, live or in a replay.
+ */
+function mixAt(frame: RenderFrame, time: number): MixState {
+  const { project, cues } = frame.composition;
+  if (time < 0) return emptyMixState(0);
+  if (project.mix) return timelineOf(project.mix).at(time);
+  return liveMixState(time, cues);
 }

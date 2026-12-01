@@ -99,3 +99,23 @@ test('a live drop cue starts a glitch burst, and an earlier-moment route sees cu
   expect(routeAt(liveFrame(66), 'fx-glitch', 2.1)).toBeCloseTo(0.9);
   expect(routeAt(liveFrame(66), 'fx-glitch', 1.9)).toBe(0);
 });
+
+test('a lookback before the start sees no drop at time zero, in a recorded mix or live', () => {
+  const modulation = [ModRouteSchema.parse({ source: 'since:drop', target: 'lock', window: 1 })];
+  const atZero = normalizeMix(
+    { plays: [{ id: 'a', title: 'A', at: 0 }], annotations: [{ kind: 'drop', at: 0 }] },
+    30,
+  );
+  const cues = [{ at: 0, kind: 'drop' as const }];
+  for (const mix of [atZero, null]) {
+    const first = {
+      frame: 0,
+      fps: FPS,
+      timeSeconds: 0,
+      analyzer,
+      composition: { project: { mix, modulation, bpm: null, beatOffset: 0 }, cues },
+    } as unknown as RenderFrame;
+    expect(routeAt(first, 'lock', 0)).toBe(1);
+    expect(routeAt(first, 'lock', -0.05)).toBe(0);
+  }
+});
