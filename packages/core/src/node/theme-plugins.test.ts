@@ -368,6 +368,32 @@ test("a scene that loads a root package for its effects gains none of the packag
   ).rejects.toThrow('Unknown theme "kit"');
 });
 
+test("a scene's theme-only copy of a package may differ from the root's copy that provides effects", async () => {
+  const { project, themes } = await workspace();
+  await writeFiles(join(project, 'plugins/kit'), {
+    'package.json': JSON.stringify({
+      name: 'kit',
+      type: 'module',
+      exports: { './setcast': './schema.js', './setcast/browser': './browser.js' },
+    }),
+    'schema.js': `import { effectSchema } from ${JSON.stringify(import.meta.resolve('../index.ts'))};
+      export default { apiVersion: 1, effects: [{ name: 'kit-tint', schema: effectSchema('kit-tint', 1, {}) }] };`,
+    'browser.js': 'export default { effects: {} };',
+  });
+  await themePackage(
+    join(project, 'scene/plugins/kit'),
+    'kit',
+    `[{ name: 'kit', css: './theme.css' }]`,
+  );
+  await writeFiles(project, { 'scene/live.yaml': 'theme: kit\nplugins: [./plugins/kit]\n' });
+  const scene = await loadLiveProject(join(project, 'scene'), {
+    themes,
+    effectPackages: { from: project, entries: ['./plugins/kit'] },
+  });
+  expect(scene.project.theme).toBe('kit');
+  expect(scene.project.plugins?.map((plugin) => plugin.name)).toEqual(['kit-tint']);
+});
+
 test('a copied scene leaves out a theme-only local package it lists and still names it', async () => {
   const { project, themes } = await workspace();
   await themePackage(

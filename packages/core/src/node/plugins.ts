@@ -86,19 +86,36 @@ export async function loadPlugins(
     ...(await readPackages(root, entries, dependencies)),
     ...(await readEffectPackages(root, effectPackages, dependencies)),
   ];
-  const listed = new Map<string, PluginPackage>();
+  const read = new Set<string>();
+  const bundled = new Map<string, PluginPackage>();
   for (const { loaded, effectsOnly } of packages) {
-    const previous = listed.get(loaded.name);
-    if (previous && previous.digest !== loaded.digest) throw differentContents(previous, loaded);
-    if (previous) continue;
-    listed.set(loaded.name, loaded);
-    definitions.set(definitionKey(loaded.name, loaded.digest), loaded.definition);
+    const key = definitionKey(loaded.name, loaded.digest);
+    if (read.has(key)) continue;
+    read.add(key);
+    if (bundlesPlugins(loaded, effectsOnly)) requireOneBundledVersion(bundled, loaded);
+    definitions.set(key, loaded.definition);
     plugins.push(...addPackage(catalogs, loaded, effectsOnly));
     if (effectsOnly) continue;
     themes.push(...packageThemes(loaded));
     addImporters(importers, loaded);
   }
   return { ...catalogs, plugins, themes, importers };
+}
+
+/** Whether the browser bundle imports the package: for its visualizers or its effects. */
+function bundlesPlugins({ definition }: PluginPackage, effectsOnly: boolean): boolean {
+  if (definition.effects?.length) return true;
+  return !effectsOnly && Boolean(definition.visualizers?.length);
+}
+
+/**
+ * One bundle imports each package once. A copy that provides only themes and importers is never
+ * bundled, so it may differ from the copy that is.
+ */
+function requireOneBundledVersion(bundled: Map<string, PluginPackage>, loaded: PluginPackage) {
+  const previous = bundled.get(loaded.name);
+  if (previous) throw differentContents(previous, loaded);
+  bundled.set(loaded.name, loaded);
 }
 
 /** Adds a package's importers; each name differs from the built-ins and every listed importer. */
