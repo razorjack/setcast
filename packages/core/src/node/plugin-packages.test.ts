@@ -306,10 +306,14 @@ test('a plugin stylesheet is a .css file inside the package without @import or !
       '.a { background: url(../../theme.css); }',
       'references url(../../theme.css) outside the package',
     ],
+    directoryurl: [
+      '.a { background: url(./images); }',
+      'references url(./images), a directory rather than a file',
+    ],
   };
   for (const [name, [text, message]] of Object.entries(urls)) {
     await localPackage(join(project, `plugins/${name}`), pair(", css: './pulse.css'"), { name });
-    await writeFiles(join(project, `plugins/${name}`), { 'pulse.css': text });
+    await writeFiles(join(project, `plugins/${name}`), { 'pulse.css': text, 'images/a.png': '' });
     await expect(loadPlugins(project, [`./plugins/${name}`])).rejects.toThrow(message);
   }
   await localPackage(join(project, 'plugins/linked'), pair(", css: './node_modules/linked.css'"), {

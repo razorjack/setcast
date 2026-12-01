@@ -521,6 +521,11 @@ async function requireStylesheetAssets(root: string, file: string, css: string, 
         `${label}, which references url(${reference}) outside the package (${real}).`,
         'Keep fonts and images a plugin stylesheet uses inside the package, outside node_modules.',
       );
+    if (!(await stat(real)).isFile())
+      throw new SetcastError(
+        `${label}, which references url(${reference}), a directory rather than a file (${real}).`,
+        'Point url() at a font or image file inside the package.',
+      );
   }
 }
 

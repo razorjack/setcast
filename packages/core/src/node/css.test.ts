@@ -14,7 +14,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-test('inlines file URLs without resolving comments, fragments, or schemes', async () => {
+test('inlines file URLs without resolving comments, strings, fragments, or schemes', async () => {
   await mkdir(join(dir, 'fonts'));
   await writeFile(join(dir, 'fonts/x.woff2'), 'font');
   await writeFile(join(dir, 'fonts/cover (final).png'), 'image');
@@ -24,6 +24,7 @@ test('inlines file URLs without resolving comments, fragments, or schemes', asyn
     file,
     [
       '/* url(missing.png) */',
+      '.quote::after { content: "url(missing.png)" }',
       '@font-face { src: url(fonts/x.woff2) }',
       '.art { background: URL("fonts/cover (final).png?v=2#cover") }',
       '.clip { clip-path: url(#shape) }',
@@ -40,6 +41,7 @@ test('inlines file URLs without resolving comments, fragments, or schemes', asyn
   expect(css).toContain('url("data:image/svg+xml;base64,PHN2Zy8+#grain")');
   expect(css).toContain('url(blob:example)');
   expect(css).toContain('data:image/svg+xml,<svg viewBox=(0)></svg>');
+  expect(css).toContain('content: "url(missing.png)"');
 });
 
 test('names a missing file referenced by the stylesheet', async () => {

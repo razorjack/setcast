@@ -14,8 +14,12 @@ const MIME: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
-const URL_RE = /url\(\s*(?:(['"])(.*?)\1|([^)]*?))\s*\)/gi;
-const COMMENT = /\/\*[\s\S]*?\*\//g;
+/**
+ * A comment, a `url()` or a string, whichever starts first, so a `url(` inside a comment or a
+ * string such as `content: "url(x)"` is not a reference. Groups: url quote, quoted url, bare url.
+ */
+const TOKEN_RE =
+  /\/\*[\s\S]*?\*\/|url\(\s*(?:(['"])(.*?)\1|([^)'"]*?))\s*\)|(["'])(?:\\[\s\S]|(?!\4)[^\\\n])*\4/gi;
 /** A scheme, a protocol-relative or absolute path, or a fragment: nothing on disk to inline. */
 const ELSEWHERE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i;
 
@@ -44,7 +48,8 @@ export async function loadCss(file: string, dependencies?: Set<string>): Promise
     }
   }
 
-  return css.replace(URL_RE, (match, _quote, quoted: string, bare: string) => {
+  return css.replace(TOKEN_RE, (match, _quote, quoted?: string, bare?: string) => {
+    if (quoted === undefined && bare === undefined) return match;
     const uri = inlined.get(urlValue(quoted, bare));
     return uri ? `url("${uri}")` : match;
   });
@@ -58,11 +63,10 @@ export function cssAssets(file: string, css: string): { reference: string; path:
   }));
 }
 
-/** Each distinct `url()` that names a file next to the stylesheet. Commented-out ones don't count. */
+/** Each distinct `url()` that names a file next to the stylesheet, outside comments and strings. */
 function localReferences(css: string): Set<string> {
-  const references = [...css.replace(COMMENT, '').matchAll(URL_RE)].map((match) =>
-    urlValue(match[2], match[3]),
-  );
+  const urls = [...css.matchAll(TOKEN_RE)].filter((match) => match[2] ?? match[3]);
+  const references = urls.map((match) => urlValue(match[2], match[3]));
   return new Set(references.filter((reference) => !ELSEWHERE.test(reference)));
 }
 
