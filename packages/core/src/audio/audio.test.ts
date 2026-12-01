@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vite-plus/test';
 import {
+  BIN_COUNT,
+  BIN_HIGH_HZ,
+  BIN_LOW_HZ,
   bandEnergy,
+  bandLevel,
   historyTimes,
   logBins,
   PEAK_FALL_SECONDS,
@@ -114,5 +118,35 @@ describe('peakHold', () => {
 
   test('keeps each level to its own peak', () => {
     expect(peakHold([0.1, 0.8], [{ age: 0.2, levels: [0.6, 0.3] }], 1)).toEqual([0.6, 0.8]);
+  });
+});
+
+describe('bandLevel', () => {
+  /** The log-frequency edge of bin `index`, in Hz. */
+  const edge = (index: number) => BIN_LOW_HZ * (BIN_HIGH_HZ / BIN_LOW_HZ) ** (index / BIN_COUNT);
+  const ramp = Array.from({ length: BIN_COUNT }, (_, bin) => bin / BIN_COUNT);
+
+  test('is the mean of the bins a band covers exactly', () => {
+    expect(bandLevel(ramp, edge(2), edge(4))).toBeCloseTo((2 + 3) / 2 / BIN_COUNT, 12);
+    expect(bandLevel(ramp, BIN_LOW_HZ, BIN_HIGH_HZ)).toBeCloseTo(
+      ramp.reduce((sum, level) => sum + level, 0) / BIN_COUNT,
+      12,
+    );
+  });
+
+  test('weights a partly covered bin by the share of its log span inside the band', () => {
+    const halfway = Math.sqrt(edge(3) * edge(4));
+    const expected = (2 / BIN_COUNT + 0.5 * (3 / BIN_COUNT)) / 1.5;
+    expect(bandLevel(ramp, edge(2), halfway)).toBeCloseTo(expected, 12);
+  });
+
+  test('a band narrower than one bin reads that bin', () => {
+    const inside = [edge(5) * 1.01, edge(6) * 0.99] as const;
+    expect(bandLevel(ramp, ...inside)).toBeCloseTo(5 / BIN_COUNT, 12);
+  });
+
+  test('rejects a band outside the bins or written backwards', () => {
+    expect(() => bandLevel(ramp, 20, 90)).toThrow(/bandLevel\(\) received 20-90 Hz; use 30 <=/);
+    expect(() => bandLevel(ramp, 90, 40)).toThrow(RangeError);
   });
 });

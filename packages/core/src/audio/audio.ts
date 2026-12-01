@@ -69,6 +69,9 @@ export function historyTimes(time: number, seconds: number, count: number): numb
 }
 
 export const BIN_COUNT = 64;
+/** `AudioFeatures.bins` cover this range in Hz, each bin an equal share of it in log frequency. */
+export const BIN_LOW_HZ = 30;
+export const BIN_HIGH_HZ = 16000;
 /** Seconds of waveform in `AudioFeatures.wave`: one frame's worth at 30 fps. */
 export const WAVE_SECONDS = 1 / 30;
 export const WAVE_POINTS = 512;
@@ -138,7 +141,13 @@ export interface LogBinsOptions {
  */
 export function logBins(
   spectrum: Spectrum,
-  { count = BIN_COUNT, lo = 30, hi = 16000, tilt = 0.7, gain = 14 }: LogBinsOptions = {},
+  {
+    count = BIN_COUNT,
+    lo = BIN_LOW_HZ,
+    hi = BIN_HIGH_HZ,
+    tilt = 0.7,
+    gain = 14,
+  }: LogBinsOptions = {},
 ): number[] {
   const ratio = hi / lo;
   const bins = new Array<number>(count);
@@ -149,6 +158,30 @@ export function logBins(
     bins[bin] = softLimit(bandEnergy(spectrum, startHz, endHz) * (centreHz / 100) ** tilt, gain);
   }
   return bins;
+}
+
+/**
+ * The level of `bins` between `lowHz` and `highHz`: their mean, each bin weighted by the share of
+ * its log-frequency span inside the band. A band narrower than a bin reads that bin.
+ */
+export function bandLevel(bins: readonly number[], lowHz: number, highHz: number): number {
+  if (!(BIN_LOW_HZ <= lowHz && lowHz < highHz && highHz <= BIN_HIGH_HZ)) {
+    throw new RangeError(
+      `bandLevel() received ${lowHz}-${highHz} Hz; use ${BIN_LOW_HZ} <= lowHz < highHz <= ${BIN_HIGH_HZ} (BIN_LOW_HZ, BIN_HIGH_HZ).`,
+    );
+  }
+  const binSpan = Math.log(BIN_HIGH_HZ / BIN_LOW_HZ) / bins.length;
+  const from = Math.log(lowHz / BIN_LOW_HZ) / binSpan;
+  const to = Math.log(highHz / BIN_LOW_HZ) / binSpan;
+  const last = Math.min(bins.length, Math.ceil(to));
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (let bin = Math.floor(from); bin < last; bin++) {
+    const share = Math.min(bin + 1, to) - Math.max(bin, from);
+    weightedSum += share * bins[bin]!;
+    totalWeight += share;
+  }
+  return totalWeight > 0 ? weightedSum / totalWeight : 0;
 }
 
 /**
