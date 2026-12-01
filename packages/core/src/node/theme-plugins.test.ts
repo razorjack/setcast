@@ -130,32 +130,39 @@ test('extends reaches a theme of another package in any listing order, through a
   expect(loaded.visualizers.map((block) => block.name)).toEqual(['radial']);
 });
 
-test('a cycle, an unknown parent, the reserved name and a taken name are refused', async () => {
+test('a cycle and an unknown parent fail when the theme is named; a reserved or taken name at once', async () => {
   const { project, themes } = await workspace();
   const theme = (name: string, extend?: string) => ({
     package: `pkg-${name}`,
     cssFile: join(project, 'x.css'),
     definition: { name, css: './x.css', ...(extend ? { extends: extend } : {}) },
   });
-  expect(() => themeCatalog(themes, [theme('a', 'b'), theme('b', 'a')])).toThrow(
-    'Theme "b" from pkg-b extends "a", which leads back to it: a extends b extends a.',
+  const find = (themeList: ReturnType<typeof theme>[], name: string) =>
+    themeCatalog(themes, themeList).find(name);
+  expect(() => find([theme('a', 'b'), theme('b', 'a')], 'b')).toThrow(
+    'Theme "a" from pkg-a extends "b", which leads back to it: b extends a extends b.',
   );
-  expect(() => themeCatalog(themes, [theme('a', 'a')])).toThrow(
+  expect(() => find([theme('a', 'a')], 'a')).toThrow(
     'Theme "a" from pkg-a extends "a", which leads back to it: a extends a.',
   );
-  expect(themeCatalog(themes, [theme('constructor')]).constructor).toMatchObject({
+  expect(find([theme('constructor')], 'constructor')).toMatchObject({
     name: 'constructor',
     package: 'pkg-constructor',
   });
-  expect(() => themeCatalog(themes, [theme('a', 'toString')])).toThrow(
+  expect(find([theme('a')], 'toString')).toBeUndefined();
+  expect(() => find([theme('a', 'toString')], 'a')).toThrow(
     'Theme "a" from pkg-a extends "toString", which is not a theme.',
   );
-  expect(() => themeCatalog(themes, [theme('a', 'nope')])).toThrow(
+  expect(() => find([theme('a', 'nope')], 'a')).toThrow(
     expect.objectContaining({
       message: 'Theme "a" from pkg-a extends "nope", which is not a theme.',
       hint: 'Name a built-in theme or a theme of a package listed in plugins:. Themes: steel, a.',
     }),
   );
+  expect(find([theme('a', 'nope'), theme('b', 'steel')], 'b')).toMatchObject({
+    name: 'b',
+    parent: { name: 'steel' },
+  });
   expect(() => themeCatalog(themes, [theme('all')])).toThrow(
     'Plugin "pkg-all" provides theme "all", a name Setcast reserves: setcast still --theme all selects every theme.',
   );
@@ -296,6 +303,46 @@ test('a live project names a package theme; a scene saved under it loads without
   expect(restored.project.theme).toBe('foundry');
   expect(restored.project.css).toContain('.setcast.theme-foundry { --accent: grey; }');
   expect(restored.project.css).not.toContain('theme-steel');
+});
+
+test("a scene saved under a mixed package's theme whose parent comes from a theme-only package reloads", async () => {
+  const { project, themes } = await workspace();
+  await writeFiles(join(project, 'plugins/forge'), {
+    'package.json': JSON.stringify({
+      name: 'forge',
+      type: 'module',
+      exports: { './setcast': './schema.js', './setcast/browser': './browser.js' },
+    }),
+    'schema.js': `import { z } from ${zod};
+      export default { apiVersion: 1,
+        visualizers: [{ name: 'sparks', audio: false, schema: z.strictObject({ name: z.literal('sparks') }) }],
+        themes: [{ name: 'foundry', css: './theme.css', extends: 'slate', visualizer: [{ name: 'sparks' }] }] };`,
+    'browser.js': 'export default { visualizers: {} };',
+    'theme.css': '.theme-foundry { --own: 1; }',
+  });
+  await themePackage(
+    join(project, 'plugins/slate'),
+    'slate',
+    `[{ name: 'slate', css: './theme.css', extends: 'steel' }]`,
+  );
+  await writeFile(
+    join(project, 'live.yaml'),
+    'theme: foundry\nplugins: [./plugins/forge, ./plugins/slate]\n',
+  );
+  const live = await loadLiveProject(project, { themes });
+  const saved = await saveScene(project, live.project, { theme: 'foundry', art: 'project' });
+  const scene = join(project, saved.directory);
+  expect(parse(await readFile(join(scene, 'live.yaml'), 'utf8')).plugins).toEqual([
+    '../plugins/forge',
+  ]);
+  await rm(join(project, 'plugins/slate'), { recursive: true });
+  const restored = await loadLiveProject(scene, { themes });
+  expect(restored.project.theme).toBe('foundry');
+  expect(restored.project.visualizers.map((block) => block.name)).toEqual(['sparks']);
+  await writeFile(join(scene, 'live.yaml'), 'theme: foundry\nplugins: [../plugins/forge]\n');
+  await expect(loadLiveProject(scene, { themes })).rejects.toThrow(
+    'Theme "foundry" from forge extends "slate", which is not a theme.',
+  );
 });
 
 test("a scene that loads a root package for its effects gains none of the package's themes", async () => {

@@ -6,33 +6,54 @@ import type { PackageTheme } from './plugins.ts';
 /** `setcast still --theme all` selects every theme, so no theme may take the name. */
 const RESERVED_THEME = 'all';
 
+/** The themes one configuration can name. */
+export interface ThemeCatalog {
+  /** The host's built-ins, then the packages' themes in listing order. */
+  names: string[];
+  /** The named theme, extended from its parents; undefined when no theme has the name. */
+  find(name: string): Theme | undefined;
+}
+
 /**
- * The themes a project can name: the host's built-ins, then its packages' themes in listing order,
- * each derived theme already extended from its parent. Names, parents and cycles are checked here,
- * before any CSS is composed.
+ * The host's built-ins and the packages' themes. Names are checked here; a derived theme's parents
+ * and cycles are checked when the theme is named, before any CSS is composed, so a package theme
+ * whose parent comes from a package the configuration does not list fails only when it is used.
  */
 export function themeCatalog(
   builtIns: Record<string, Theme>,
   packageThemes: readonly PackageTheme[],
-): Record<string, Theme> {
+): ThemeCatalog {
   const listed = new Map<string, PackageTheme>();
   for (const theme of packageThemes) {
     requireThemeName(theme, builtIns, listed);
     listed.set(theme.definition.name, theme);
   }
-  const catalog: Record<string, Theme> = { ...builtIns };
   const names = [...Object.keys(builtIns), ...listed.keys()];
+  const resolved = new Map<string, Theme>();
   const resolveNamed = (name: string, chain: string[]): Theme => {
-    if (Object.hasOwn(catalog, name)) return catalog[name]!;
-    const theme = listed.get(name)!;
-    const parent = theme.definition.extends;
-    if (parent === undefined) return (catalog[name] = ownTheme(theme));
-    requireParent(theme, parent, chain, names);
-    const resolvedParent = resolveNamed(parent, [...chain, name]);
-    return (catalog[name] = extendTheme(resolvedParent, ownTheme(theme)));
+    if (Object.hasOwn(builtIns, name)) return builtIns[name]!;
+    const known = resolved.get(name);
+    if (known) return known;
+    const packageTheme = listed.get(name)!;
+    const theme = extendedTheme(packageTheme, chain, names, resolveNamed);
+    resolved.set(name, theme);
+    return theme;
   };
-  for (const name of listed.keys()) resolveNamed(name, []);
-  return catalog;
+  const find = (name: string) => (names.includes(name) ? resolveNamed(name, []) : undefined);
+  return { names, find };
+}
+
+function extendedTheme(
+  packageTheme: PackageTheme,
+  chain: string[],
+  names: string[],
+  resolveNamed: (name: string, chain: string[]) => Theme,
+): Theme {
+  const own = ownTheme(packageTheme);
+  const parent = packageTheme.definition.extends;
+  if (parent === undefined) return own;
+  requireParent(packageTheme, parent, chain, names);
+  return extendTheme(resolveNamed(parent, [...chain, own.name]), own);
 }
 
 /** How errors name a theme: with its package when one provides it. */

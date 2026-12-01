@@ -10,7 +10,7 @@ export {
   type LoadedProject,
   type PackageThemeListing,
 } from './project.ts';
-export { themeCatalog } from './themes.ts';
+export { themeCatalog, type ThemeCatalog } from './themes.ts';
 export { loadImporters } from './importers.ts';
 export { audioDuration, probeAudio } from './media.ts';
 

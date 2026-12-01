@@ -39,7 +39,7 @@ import {
 } from '../effects.ts';
 import type { Registry } from '../registry.ts';
 import { loadCss } from './css.ts';
-import { themeCatalog, themeLabel, themeStylesheet } from './themes.ts';
+import { themeCatalog, themeLabel, themeStylesheet, type ThemeCatalog } from './themes.ts';
 import { readImageSize } from './image-size.ts';
 import { loadScenes } from './scenes.ts';
 import { toSeconds } from '../time.ts';
@@ -498,18 +498,18 @@ const firstLine = (error: unknown) => (error as Error).message.split('\n')[0];
 export async function resolveTheme(
   name: string,
   root: string,
-  themes: Record<string, Theme>,
+  themes: ThemeCatalog,
   configFile = CONFIG_FILE,
 ): Promise<Theme> {
   if (name.endsWith('.css')) {
     const cssFile = await requireFile(root, name, 'theme', configFile);
     return { name: themeName(name), cssFile, modulation: [] };
   }
-  const theme = Object.hasOwn(themes, name) ? themes[name] : undefined;
+  const theme = themes.find(name);
   if (theme) return theme;
   throw new SetcastError(
     `Unknown theme "${name}"`,
-    `Themes: ${Object.keys(themes).join(', ') || '(none)'}. A theme from a plugin package needs the package in plugins:. A path to a .css file (e.g. "./my-theme.css") is also a valid theme.`,
+    `Themes: ${themes.names.join(', ') || '(none)'}. A theme from a plugin package needs the package in plugins:. A path to a .css file (e.g. "./my-theme.css") is also a valid theme.`,
   );
 }
 

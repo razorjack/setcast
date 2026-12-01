@@ -61,7 +61,7 @@ export interface PackageTheme {
 export interface LoadedPlugins extends PluginCatalogs {
   /** Each visualizer and effect; the browser bundle imports their packages. */
   plugins: ResolvedPlugin[];
-  /** The themes of the listed packages, in listing order; `themeCatalog` resolves them. */
+  /** The themes of the listed packages, in listing order; `themeCatalog` resolves them by name. */
   themes: PackageTheme[];
   /** The importers of the listed packages, in listing order. */
   importers: ListedImporter[];

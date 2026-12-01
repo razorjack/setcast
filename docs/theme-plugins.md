@@ -158,8 +158,10 @@ with `--bg-correction`, the art's hues, `--bg-luma-behind` and `--bg-detail-behi
 `extends` names one parent theme. The parent can be a built-in theme or a theme of any package the
 project lists, whatever the order of `plugins:`. The parent can extend another theme in turn, so
 chains are allowed. A theme that leads back to itself (`a` extends `b`, `b` extends `a`) and a
-parent that is not a theme are errors that list the available themes. Both are reported when the
-project loads, before any CSS is composed.
+parent that is not a theme are errors that list the available themes. Both are reported when a
+configuration names the theme, before any CSS is composed. A theme that nobody names is not
+resolved, so a package can provide a theme whose parent comes from a package the project does not
+list, and the package's other plugins still load.
 
 A derived theme resolves as follows:
 
