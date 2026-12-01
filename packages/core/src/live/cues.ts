@@ -118,22 +118,23 @@ export function withCue(
   if (kept.length > MAX_CUES)
     return {
       refused: 'cue-limit',
-      message: `Cue ${cue.kind} was refused: a session holds at most ${MAX_CUES} cues from the last ${CUE_WINDOW_SECONDS} seconds. Fire fewer cues, or wait for earlier ones to expire.`,
+      message: `Cue ${cue.kind} was refused: a session holds at most ${MAX_CUES} cues from the last ${CUE_WINDOW_SECONDS} seconds. Fire fewer cues; a cue leaves the count ${CUE_WINDOW_SECONDS} seconds after it unless it is the latest of its kind.`,
     };
   return { cues: kept };
 }
 
 /**
  * The cues needed to derive the mix state exactly from `now - CUE_WINDOW_SECONDS` onward: every cue
- * in that window and, from before it, the latest cues of each kind (all of them when several share
- * that moment). The section cue in force when the window begins is the latest of its kind, so it
+ * in that window and, from before it, the latest cue of each kind. Cues tied with it differ only in
+ * identity, so one stands for them and a burst at one moment frees its share of the limit once the
+ * window passes. The section cue in force when the window begins is the latest of its kind, so it
  * stays. `cues` must already be without tied sections.
  */
 export function retainCues(cues: readonly LiveCue[], now: number): LiveCue[] {
   const start = now - CUE_WINDOW_SECONDS;
-  const latest = new Map<string, number>();
-  for (const cue of cues) if (cue.at < start) latest.set(cue.kind, cue.at);
-  return cues.filter((cue) => cue.at >= start || latest.get(cue.kind) === cue.at);
+  const latest = new Map<string, LiveCue>();
+  for (const cue of cues) if (cue.at < start) latest.set(cue.kind, cue);
+  return cues.filter((cue) => cue.at >= start || latest.get(cue.kind) === cue);
 }
 
 /**
@@ -166,27 +167,33 @@ export function withoutTiedSections<Entry extends { at: number; kind: string }>(
 export function liveMixState(timeSeconds: number, cues: readonly LiveCue[]): MixState {
   const state = emptyMixState(microseconds(timeSeconds));
   const heard = withoutTiedSections(cues).filter((cue) => microseconds(cue.at) <= state.time);
-  const last: Record<string, Annotation[]> = {};
+  const latest = new Map<string, number>();
   let section: Section | null = null;
   let sectionFound = false;
   for (let index = heard.length - 1; index >= 0; index--) {
     const cue = heard[index]!;
     const at = microseconds(cue.at);
-    const group = last[cue.kind];
-    if (!group) last[cue.kind] = [cueAnnotation(cue, index)];
-    else if (group[0]!.at === at) group.unshift(cueAnnotation(cue, index));
+    if (!latest.has(cue.kind)) latest.set(cue.kind, at);
     if (!sectionFound && CUE_SECTION_KINDS.includes(cue.kind)) {
       sectionFound = true;
       if (cue.kind !== 'section_end') section = { kind: cue.kind as SectionKind, start: at };
     }
+  }
+  const last: Record<string, Annotation[]> = {};
+  for (const [order, cue] of heard.entries()) {
+    const at = microseconds(cue.at);
+    if (latest.get(cue.kind) !== at) continue;
+    const group = (last[cue.kind] ??= []);
+    group.push(cueAnnotation(cue, at, order, group.length));
   }
   state.mixSection = section;
   state.annotations.mix.last = last;
   return state;
 }
 
-function cueAnnotation(cue: LiveCue, order: number): Annotation {
-  const stamp = { id: `$cue:${order}`, order, at: microseconds(cue.at), scope: 'mix' as const };
+/** The annotation a cue stands for; its id names its moment, kind and place among tied cues. */
+function cueAnnotation(cue: LiveCue, at: number, order: number, tie: number): Annotation {
+  const stamp = { id: `$cue:${at}:${cue.kind}:${tie}`, order, at, scope: 'mix' as const };
   if (cue.kind === 'drop') return { ...stamp, kind: 'drop', intensity: 1 };
   if ((CUE_KINDS as readonly string[]).includes(cue.kind))
     return { ...stamp, kind: cue.kind as Exclude<(typeof CUE_KINDS)[number], 'drop'> };

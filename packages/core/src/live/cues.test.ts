@@ -27,7 +27,8 @@ function session(cues: LiveCue[]): LiveCue[] {
 }
 
 const section = (state: MixState) => state.mixSection && { ...state.mixSection };
-const momentsOf = (group: { at: number }[]) => group.map((annotation) => annotation.at);
+/** The moment of a kind's latest group, which every reader of the mix state uses. */
+const momentsOf = (group: { at: number }[]) => group[0]!.at;
 
 describe('liveMixState', () => {
   const cues = [cue(1, 'drop'), cue(5, 'breakdown'), cue(7, 'rewind'), cue(9, 'section_end')];
@@ -104,7 +105,7 @@ describe('cue retention and limits', () => {
     expect(section(liveMixState(100, held))).toEqual({ kind: 'breakdown', start: 100_000_000 });
   });
 
-  test('retention keeps the window and the latest cues of each kind from before it', () => {
+  test('retention keeps the window and the latest cue of each kind from before it', () => {
     const full = [
       cue(0, 'drop'),
       cue(10, 'rewind'),
@@ -118,7 +119,6 @@ describe('cue retention and limits', () => {
     ];
     const held = retainCues(full, 100);
     expect(held.map((entry) => `${entry.kind}@${entry.at}`)).toEqual([
-      'rewind@20',
       'rewind@20',
       'drop@30',
       'vj:strobe@31',
@@ -154,8 +154,15 @@ describe('cue retention and limits', () => {
     expect(withCue(held, cue(MAX_CUES / 100, 'rewind'))).toEqual({
       refused: 'cue-limit',
       message:
-        'Cue rewind was refused: a session holds at most 4096 cues from the last 68 seconds. Fire fewer cues, or wait for earlier ones to expire.',
+        'Cue rewind was refused: a session holds at most 4096 cues from the last 68 seconds. Fire fewer cues; a cue leaves the count 68 seconds after it unless it is the latest of its kind.',
     });
     expect(withCue(held, cue(CUE_WINDOW_SECONDS + 1, 'rewind'))).toHaveProperty('cues');
+  });
+
+  test('a burst of cues at one moment frees the limit once the window passes', () => {
+    const burst = session(Array.from({ length: MAX_CUES }, () => cue(1, 'vj:a')));
+    expect(withCue(burst, cue(2, 'vj:b'))).toHaveProperty('refused', 'cue-limit');
+    const later = withCue(burst, cue(1 + CUE_WINDOW_SECONDS + 1, 'vj:b'));
+    expect('cues' in later && later.cues).toEqual([cue(1, 'vj:a'), cue(70, 'vj:b')]);
   });
 });
