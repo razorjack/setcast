@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   cueProblem,
+  retainCues,
   withCue,
   type CueData,
   type CueKind,
@@ -18,6 +19,8 @@ import type { Report } from '../player/report.ts';
 export type CueResult =
   | { accepted: false; reason: 'invalid' | 'not-running' | CueRefusal; message: string }
   | { accepted: true; sample: number; journal: Promise<JournalOutcome> | null };
+
+const PRUNE_MILLISECONDS = 1000;
 
 interface CueOptions {
   input: LiveInput;
@@ -76,6 +79,19 @@ export class LiveCues {
     return { accepted: true, sample, journal: journaled };
   };
 
+  /**
+   * Lets go of the cues the stage no longer needs as the capture clock advances, so a session that
+   * has stopped firing does not keep deriving its state from an old burst.
+   */
+  prune = () => {
+    const audio = this.options.input.capture.audio;
+    if (!audio || audio !== this.audio || this.list.length === 0) return;
+    const kept = retainCues(this.list, audio.capturedTime);
+    if (kept.length === this.list.length) return;
+    this.list = kept;
+    this.changed();
+  };
+
   clear = () => {
     if (this.list.length === 0) return;
     this.list = [];
@@ -96,5 +112,9 @@ export function useLiveCues(options: CueOptions) {
   cues.options = options;
   const audio = options.input.capture.audio;
   useEffect(() => cues.follow(audio), [cues, audio]);
+  useEffect(() => {
+    const pruning = setInterval(cues.prune, PRUNE_MILLISECONDS);
+    return () => clearInterval(pruning);
+  }, [cues]);
   return cues;
 }
