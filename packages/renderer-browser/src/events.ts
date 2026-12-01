@@ -22,6 +22,8 @@ export const MAX_DELIVERIES = 32;
 export const LATE_ANSWER_MILLISECONDS = 30_000;
 /** The most output windows that may wait to take over from the one receiving events. */
 const MAX_STANDBY = 4;
+/** Bytes the receiving window may leave unread on its stream before events are refused. */
+const MAX_UNREAD_BYTES = 1024 * 1024;
 
 /**
  * What the server knows about an event `id` it no longer delivers. An unknown outcome names the
@@ -153,6 +155,14 @@ export class EventRelay {
           409,
           'no-window',
           'No output window receives events. Open the address that setcast live printed in current Chrome, then retry.',
+        ),
+      );
+    if (receiver.response.writableLength > MAX_UNREAD_BYTES)
+      return Promise.resolve(
+        refused(
+          503,
+          'busy',
+          'The output window has stopped reading events. Check that its page responds, or reload it, then retry.',
         ),
       );
     if (this.deliveries.size >= MAX_DELIVERIES)
