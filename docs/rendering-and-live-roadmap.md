@@ -23,7 +23,8 @@ Resume, persistent reuse, automatic workers, hardware encoding, audible preview/
 local H.264/ProRes/transparent PNG workflows, live performance controls, manual journal replay,
 scene sequencing, MIDI mapping, one-projector setup, branding, [effects](effects.md) and
 configuration tooling are implemented. [Explicit visualizer packages](visualizer-plugins-plan.md#completed-implementation)
-are also implemented. These capabilities are the starting point, not outstanding milestones.
+and [effect packages](effect-plugins.md), sharing one [plugin contract](plugins.md), are also
+implemented. These capabilities are the starting point, not outstanding milestones.
 See [platform contracts](platform.md) and the
 [renderer phase record](renderer-replacement-plan.md#delivery-sequence) for scope and evidence.
 
@@ -190,9 +191,9 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
 - Curved projection, color matching and multi-projector blending follow physical one-projector
   qualification; each needs a separate geometry/calibration/overlap contract.
 - Additional history importers, metadata transports, generative backgrounds and plugin kinds
-  beyond explicit visualizers need concrete consumers and selected scope.
-- Effect follow-ups: toggles in play and preview, external effect packages and MIDI mappings
-  for effects. The registry and `defineEffect` already accept further built-in effects.
+  beyond explicit visualizers and effects need concrete consumers and selected scope.
+- Effect follow-up: MIDI mappings for effects. Toggles in play and preview and external effect
+  packages are implemented; effect packs and a package scaffolding command are not planned.
 - Native multichannel capture, OBS browser-source integration beyond window capture and live
   annotation presentation remain separate designs. Direct broadcasting is not implemented.
 - An AudioFeatures sidecar needs measured decode/reuse benefit before choosing a format. Existing

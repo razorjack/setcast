@@ -507,6 +507,27 @@ through the operator. The expanded evaluation corpus covers phase-continuous cha
 steps and missing beats. Validation: 521 tests and ready passed; the live beat browser check
 passed adoption, confidence loss, journal and capture restart.
 
+## Completed effect packages
+
+Starting revision: a562f96. `plugins:` loads effects as well as visualizers: a package's
+`/setcast` definition contributes exactly one `visualizer` or `effect`, and its
+`/setcast/browser` drawing supplies `filter`, `Under` or `Over`. Each project gets its own effect
+catalog; `effectPluginSpec` checks the schema (name literal, a defaulted `amount`, an exact
+`scope`) and limits default routes to the effect's own mix-scope `fx-<name>` targets, in Node and
+in the generated browser entry. No effect name may be another followed by a hyphen. Package
+effects work in every workflow visualizer packages do, the play and preview toggles list them,
+declared media is copied and fingerprinted, and announcement-only chunk reuse is disabled for
+them. `effectSchema`, `numberSetting`, `wholeNumberSetting` and `EffectScopeSchema` are public.
+Docs: [plugin packages](plugins.md), [effect packages](effect-plugins.md) with a tutorial, and
+the [`setcast-fx-leak`](../examples/setcast-fx-leak) example.
+
+Validation: `vp run ready` passed 730 tests, lint/types, ban-check and the smoke render. Both
+export acceptance suites passed. `vp run package-smoke` passed with both fixtures and the leak,
+including the optional Remotion export. Worker-frame comparisons of the fixture effect and the
+leak were identical at one, two and four workers in landscape and portrait (sterile-tech,
+640x360). Linux, Windows, live hardware and physical displays were not tested with package
+effects.
+
 ## Completed global visual effects
 
 Starting revision: 005a2c7. `effects:` (setcast.yaml, live.yaml and saved scenes) applies

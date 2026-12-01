@@ -338,7 +338,9 @@ Effects add `.sc-fx.sc-fx-<name>` roots inside the stage (`data-layer` `under` o
 A theme whose `.sc-bg` rule sets `filter` appends `var(--fx-art-filter,)` to keep art-scoped
 effects working. A light-ground theme sets the ink variables (`--fx-grain-ink`, `--fx-grain-blend`,
 `--fx-grain-opacity`, and the matching variables of other effects) on `.setcast.theme-<name>`.
-[Effects](effects.md) lists every effect's elements, variables and modulation targets.
+[Effects](effects.md) lists every effect's elements, variables and modulation targets. An effect
+from a package follows the same contract and documents its own variables; see
+[effect packages](effect-plugins.md).
 
 ## Scoped modulation
 
@@ -384,7 +386,8 @@ recovery, then supply parsed config and a stable shader descriptor. Shaders cons
 `RenderFrame` inputs and write the complete drawing buffer. The canvas owns context resources,
 CSS color, adaptive scale, readiness and restoration. See [gpu-visualizer.md](gpu-visualizer.md#shared-canvas-for-visualizer-authors)
 for the authoring contract, premultiplied output and a complete example. To load a visualizer in
-the stock CLI, use the explicit [visualizer package contract](visualizer-plugins.md).
+the stock CLI, use the explicit [visualizer package contract](visualizer-plugins.md); effects use
+the [effect package contract](effect-plugins.md).
 
 `RendererBindings.diagnostic` is an optional host callback for operational information and
 warnings (`level`, `source`, `code`, `message`). Keep these messages off the scene and separate

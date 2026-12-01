@@ -28,6 +28,22 @@ to `setcast.yaml` (see [browser playback](browser-playback.md) and
 [independent preview](independent-preview.md)). An effect the project configures keeps its
 parameters; any other turns on with the defaults below.
 
+## Effects from packages
+
+An installed npm package can add an effect. List the package in `plugins:` and use its effect in
+`effects:` like a built-in:
+
+```yaml
+plugins: [setcast-fx-leak]
+effects:
+  - name: leak
+    warmth: 0.8
+```
+
+A package effect has the same `amount`, `fx-<name>` targets, default routes, layers, filters,
+`scope` and toggles as the built-ins below; its own README lists its settings and CSS variables.
+[Effect packages](effect-plugins.md) has a tutorial that builds one and the full contract.
+
 ## Strength and reactions
 
 An effect's strength on a frame is `amount` times the modulation target `fx-<name>`, clamped to

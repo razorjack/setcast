@@ -458,11 +458,11 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
 
 - effects: a schema, default modulation routes, and an SVG filter per frame and/or layers
   (`defineEffect`; grain ✓, grade ✓, crt ✓, haze ✓, glitch ✓, vhs ✓, signal ✓); `effects:` takes one block or a list applied in order; see
-  `docs/effects.md`
+  `docs/effects.md`. Installed effect packages ✓ (`plugins:`, `docs/effect-plugins.md`)
 - visualizers `(RenderFrame, config) → JSX` (spectrum ✓, radial ✓, meters ✓, oscilloscope ✓,
   vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, field ✓, tunnel ✓,
   constellation ✓); `visualizer:` takes one block
-  or a list drawn in order
+  or a list drawn in order. Installed visualizer packages ✓ (`plugins:`, `docs/visualizer-plugins.md`)
 - themes: CSS variables + fonts + default modulation patch + default visualizers + layout
   (16 built in, listed in the README ✓; a bare `.css` path is also a valid theme)
 - tracklist importers: plain "MM:SS Artist - Title" ✓ (`ID - ID` dubs ✓), `.cue` ✓,
@@ -482,7 +482,8 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
   tail, MIDI/OSC; event-delay offset; convention: a cue named "DROP" becomes a `drop` event
 - the live loop: `setcast live` records `event-log.jsonl` → `setcast render` regenerates the VOD
 
-Community naming: `setcast-theme-*`, `setcast-viz-*`, `setcast-adapter-*`, `setcast-import-*`.
+Community naming: `setcast-theme-*`, `setcast-viz-*`, `setcast-fx-*`, `setcast-adapter-*`,
+`setcast-import-*`.
 
 ### Renderer capability reporting
 
@@ -742,14 +743,24 @@ and session instructions clearly distinguished from current work. Do not duplica
   apply to the foreground. Live `intensity` scales effects' audio reactions through the analyzer,
   not `amount`. Full-frame SVG filters measured cheap in the browser exporter (see
   `docs/effects.md#cost`); do not assume `backdrop-filter` costs apply to them.
-- `plugins:` explicitly loads installed visualizer packages with API version 1. Each supplies
-  an isomorphic `/setcast` schema definition and `/setcast/browser` default component. Node uses
-  a per-project catalog; packages must not register themselves globally. Generated browser entries
-  register components before starting the existing entry. Declared top-level media fields are
-  validated, copied, rebased and fingerprinted. Package content changes require restarting preview
-  or live; scene recalls must fit the running bundle. Keep the installed fixture in package-smoke
-  and disable announcement-only local cache reuse for external visualizers. See
-  `docs/visualizer-plugins.md` and `docs/visualizer-plugins-plan.md`.
+- `plugins:` explicitly loads installed visualizer and effect packages with API version 1. The
+  isomorphic `/setcast` default export contributes exactly one `visualizer` or `effect`;
+  `/setcast/browser` exports the component, or the effect drawing (`filter`, `Under`, `Over`).
+  `ResolvedPlugin` is a union discriminated by `kind`; look plugins up by kind and name
+  (`findPlugin`), because visualizer and effect names are separate namespaces. `loadPlugins`
+  returns per-project `visualizers` and `effects` catalogs seeded with the built-ins; Node never
+  adds packages to the global registries, so Node paths take the catalog or read the plugin
+  record (`effectTraits`, `drawsWholeSet`). An effect's `layers` and `travel` live on its record,
+  because Node never loads drawings. `effectPluginSpec` normalizes a definition (schema checks,
+  routes limited to `fx-<name>[-*]` with mix scope) for both the loader and the generated browser
+  entry's `definePluginEffect`, which also checks the drawing. No effect name may be another
+  followed by a hyphen. Toggles list `effectNames(project)`; a recorded scene loads the root's
+  selected effect packages (`effectPackages`). Declared top-level media fields of both kinds are
+  validated, copied, rebased and fingerprinted (`pluginAssets`). Package content changes require
+  restarting preview or live; scene recalls must fit the running bundle. Keep both installed
+  fixtures and the leak example in package-smoke, and disable announcement-only local cache reuse
+  for package visualizers and effects. See `docs/plugins.md`, `docs/visualizer-plugins.md` and
+  `docs/effect-plugins.md`.
 
 
 - Browser H.264 capture is sRGB. Declare full-range BT.601/JPEG matrix separately from BT.709/sRGB
@@ -1608,7 +1619,7 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- Broader plugin kinds beyond the explicit visualizer package contract.
+- Broader plugin kinds beyond the explicit visualizer and effect package contract.
 
 ## Code values (binding)
 

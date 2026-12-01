@@ -44,9 +44,12 @@ choices or select an encoding profile.
 Visualizer alternatives come from the core registry, including per-visualizer bounds and strict
 keys. Omitted `name` means spectrum, exactly as runtime dispatch does. An omitted `visualizer`
 uses the theme default; an empty list disables visualizers. The CLI includes the visualizers in
-its installed build. `setcast schema visualizer --project <dir>` additionally loads the recorded
-project's explicitly configured plugin schemas. The schema API also accepts an explicit visualizer
-catalog or uses schemas registered by an embedding host. See [visualizer packages](visualizer-plugins.md).
+its installed build. Effect alternatives come from the effect registry the same way; every effect
+entry names itself. `setcast schema <kind> --project <dir>` additionally loads the recorded
+project's `plugins:` and adds their visualizer and effect schemas to the `project`, `live`,
+`visualizer` and `effect` schemas. The schema API also accepts explicit catalogs
+(`configurationSchema(kind, { visualizers, effects })`) or uses schemas registered by an embedding
+host. See [plugin packages](plugins.md).
 
 ## Programmatic API
 

@@ -123,8 +123,9 @@ for live projects or `--json` for a structured report.
 [Renderer diagnostics](docs/renderer-diagnostics.md) separate declared support (`setcast capabilities`)
 from machine checks (`setcast doctor --renderer browser --json`).
 The [platform guide](docs/platform.md) maps configuration, portable setup, renderer contracts and
-visualizer authoring. [External visualizer packages](docs/visualizer-plugins.md) can be listed in
-`plugins:` for validation, preview, live output and both exporters.
+visualizer authoring. [Plugin packages](docs/plugins.md) add visualizers and effects from installed
+npm packages listed in `plugins:`, for validation, preview, live output and both exporters;
+[effect packages](docs/effect-plugins.md) starts with a tutorial.
 
 A project is a directory:
 
@@ -412,7 +413,8 @@ effects:
 `scope: art` applies a filter effect to your art only, so the theme's type and colors stay as
 they are. Every reaction is a modulation route you can re-route or silence, and a route on `fx-<name>`
 scales an effect's strength, for example to clear it after a drop. [Effects](docs/effects.md)
-lists each effect's reactions, CSS variables and cost.
+lists each effect's reactions, CSS variables and cost. An installed package can add an effect of
+its own; [effect packages](docs/effect-plugins.md) walks through building one.
 
 ## Tracklist
 
