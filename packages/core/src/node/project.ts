@@ -355,9 +355,10 @@ interface RouteFacts {
 
 /** Every control that has an entry in `performance.controls` or an `automation:` state. */
 function setControls({ performance, automation = [] }: ResolvedProject): Set<number> {
-  const states = [performance, ...automation.flatMap((event) => [event.from, event.to])];
-  const counts = states.map((state) => state?.controls?.length ?? 0);
-  return new Set(Array.from({ length: Math.max(0, ...counts) }, (_, index) => index + 1));
+  let count = performance?.controls?.length ?? 0;
+  for (const event of automation)
+    count = Math.max(count, event.from.controls?.length ?? 0, event.to.controls?.length ?? 0);
+  return new Set(Array.from({ length: count }, (_, index) => index + 1));
 }
 
 function modulationWarnings(
