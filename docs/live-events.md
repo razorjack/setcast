@@ -120,7 +120,7 @@ says what is wrong and what to do.
 | 403 | `{"accepted":false,"reason":"token" or "origin","message":…}` | The token is missing or wrong, or the request came from a web page. |
 | 405 | `{"accepted":false,"reason":"method","message":…}` | The request was not a POST. |
 | 409 | `{"accepted":false,"reason":r,"message":…}` | The event was not applied; `reason` says why (table below). |
-| 503 | `{"accepted":false,"reason":"busy","message":…}` | 32 events already wait for the output window's answer. Nothing was delivered. |
+| 503 | `{"accepted":false,"reason":"busy","message":…}` | 32 events already wait for the output window's answer, or the window has stopped reading its event stream. Nothing was delivered. |
 | 504 | `{"accepted":false,"reason":"no-answer","message":…}` | The output window did not answer within 2 seconds, or closed first. The event may have been applied. |
 
 `sample` is the capture sample of the event's arrival, counted from the start of capture; it
@@ -145,7 +145,7 @@ exists with or without a journal. A journal line counts from the journal's `orig
 | `capture-changed` | 409 for a credit, 200 for a cue | both | Capture restarted after the journal started, so the journal belongs to the old capture. Start a new journal. |
 | `failed` | 409 for a credit, 200 for a cue | both | The journal could not write the line and stopped. Check that the project directory is writable and has free space, then start a new journal. |
 | `unknown-outcome` | 409 | both | A retry of an `id` whose delivery went unanswered by a window that has since closed. See [retries](#retries). |
-| `busy` | 503 | both | 32 events already wait for an answer. Wait for their responses and retry. |
+| `busy` | 503 | both | 32 events already wait for an answer, or the output window left 1 MiB of its event stream unread. Wait for the responses, or reload a window that hangs, and retry. |
 | `no-answer` | 504 | both | No answer within 2 seconds, or the window closed first. Retry with the same `id`. |
 
 Every refusal from the output window (`not-running`, the limits, `no-journal` and the journal
@@ -185,16 +185,19 @@ window whose page hangs keeps its stream open; its events get a 504 after 2 seco
 
 Give each event an `id` and retry it with the same `id` after a 504, a 503 or a lost connection.
 
-- The output window remembers the ids it applied for ten minutes and answers a repeat as a
-  duplicate without applying it. The server remembers each applied id for ten minutes too and
-  answers a repeat itself, without forwarding it.
+- The output window remembers the ids it applied for ten minutes from the moment each outcome
+  settled, and answers a repeat as a duplicate without applying it. An id still being applied,
+  such as a cue that waits for the journal, is held until its outcome is known. The server
+  remembers each applied id for ten minutes too and answers a repeat itself, without forwarding
+  it.
 - A request whose `id` is still being delivered receives the response of the first request.
 - An event that was refused (409) is forgotten, so a retry is a new attempt: a cue refused because
   capture was not running applies once capture runs.
 - After a 504 the outcome is unknown. A retry with the same `id` is forwarded again while the same
   output window is connected, and that window's memory prevents a second application. If the
   window answers late, within 30 seconds, the server records the outcome and answers later retries
-  from it. If the window closed and no other window has learned the outcome, the server answers
+  from it. An application is final; a late refusal only clears the unknown outcome that its own
+  delivery left, never one that a later retry left. If the window closed and no other window has learned the outcome, the server answers
   `unknown-outcome` and does not forward, because the new window cannot know whether the first
   applied the event. Send the event with a new `id` if it should apply regardless.
 - An event without an `id` cannot be retried safely: a retry after a 504 may apply it twice.
@@ -302,6 +305,7 @@ listener, or a show controller.
 | Answer wait | 2 seconds |
 | Late answer | 30 seconds after delivery |
 | Events waiting for an answer | 32 |
+| Unread event stream in the output window | 1 MiB |
 | Remembered ids | 10 minutes, at most 10,000 in each memory |
 | Waiting output windows | 4 |
 | Cue kinds and cues per session | 256 kinds, 4096 cues ([cues](live-performance.md#cues)) |
