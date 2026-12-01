@@ -113,6 +113,7 @@ function assembleFrame(request: AssemblyRequest): RenderFrame {
     analyzer,
     bpm: project.bpm,
     beatOffset: project.beatOffset,
+    controls: performance.controls,
   });
   return {
     frame,
@@ -138,7 +139,10 @@ const projectPerformance = (project: SceneProject, timeSeconds: number) =>
 
 /** Undefined when nothing changes the levels, so the scene renders without a dimmer. */
 function changedPerformance(project: SceneProject, performance: PerformanceState) {
-  const unchanged = performance.intensity === 1 && performance.brightness === 1;
+  const unchanged =
+    performance.intensity === 1 &&
+    performance.brightness === 1 &&
+    !performance.controls?.some((level) => level !== 0);
   if (!project.performance && !project.automation && unchanged) return undefined;
   return performance;
 }

@@ -10,6 +10,10 @@ export interface CompositionState {
   height: number;
   durationSeconds: number | null;
   project: SceneProject;
+  /**
+   * The frame's levels and controls; undefined when intensity and brightness are 1, every
+   * control is 0 and the project sets no performance.
+   */
   performance?: PerformanceState;
   /** Timed lines for the message line: the recorded project's, or the live session's. */
   announcements: readonly Announcement[];

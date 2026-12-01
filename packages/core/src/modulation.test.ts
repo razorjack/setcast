@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import { BIN_COUNT, SILENCE, type AudioAnalyzer } from './audio/audio.ts';
 import { normalizeMix } from './mix/mix.ts';
 import {
+  controlTargets,
   evaluateModulation,
   ModRouteSchema,
   modulationAt,
@@ -487,5 +488,56 @@ describe('band sources', () => {
     })['bg-zoom']!;
     expect(smooth).toBeGreaterThan(0);
     expect(smooth).toBeLessThan(1);
+  });
+});
+
+describe('control sources', () => {
+  test('parse and validate control:1 to control:8, naming each near miss', () => {
+    expect(route({ source: 'control:1' }).source).toBe('control:1');
+    expect(route({ source: 'control:8' }).source).toBe('control:8');
+    expect(parseSource('control:3')).toEqual({ kind: 'control', control: 3 });
+    expect(readsAudio({ source: 'control:1' })).toBe(false);
+    const problem = (source: string) => {
+      const parsed = ModRouteSchema.safeParse({ source, target: 'flash' });
+      if (parsed.success) throw new Error(`${source} was accepted`);
+      return parsed.error.issues.map((issue) => issue.message).join('\n');
+    };
+    for (const source of ['control:0', 'control:9', 'control:', 'control:1.5', 'control:x'])
+      expect(problem(source)).toBe(
+        `Source "${source}" names no control. Write control:<n> with n a whole number from 1 to 8, without leading zeros, for example control:1; control 1 is the first entry of performance.controls.`,
+      );
+    expect(problem('controls:1')).toMatch(/^Unknown source "controls:1"\. .*Live: control:<n>/);
+  });
+
+  test('read the context controls in mix and play scope, unscaled, with missing ones at 0', () => {
+    const routes = [
+      route({ source: 'control:2', target: 'knob', range: [1, 3] }),
+      route({ source: 'control:5', target: 'unset' }),
+      route({ source: 'control:2', target: 'panel', scope: 'play' }),
+    ];
+    const context = { ...at(11, constant(1)), controls: [0, 0.25] };
+    expect(evaluateModulation(routes, context)).toEqual({ knob: 1.5, unset: 0 });
+    expect(evaluateModulation(routes, at(11))).toEqual({ knob: 1, unset: 0 });
+    const plays = new Timeline(normalizeMix({ plays: [{ id: 'a', title: 'A', at: 0 }] }, 100));
+    const mix = plays.at(11);
+    expect(evaluateModulation(routes, { ...context, mix, play: mix.currentPlays[0] })).toEqual({
+      panel: 0.25,
+    });
+    expect(modulationAt(routes, 'knob', context)).toBe(1.5);
+  });
+
+  test('controlTargets lists the controls effective routes read, with their targets', () => {
+    const routes = [
+      route({ source: 'control:3', target: 'glow' }),
+      route({ source: 'control:1', target: 'fx-grain' }),
+      route({ source: 'control:1', target: 'zoom' }),
+      route({ source: 'control:1', target: 'zoom', scope: 'play' }),
+      route({ source: 'control:2', target: 'glow' }),
+    ];
+    expect(controlTargets(routes)).toEqual([
+      { control: 1, targets: ['fx-grain', 'zoom'] },
+      { control: 2, targets: ['glow'] },
+    ]);
+    expect(controlTargets([route({})])).toEqual([]);
   });
 });

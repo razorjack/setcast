@@ -536,6 +536,32 @@ modulation:
     expect(routeWarnings.join('\n')).not.toMatch(/"strobe"|"fog"|"kick" sets smooth/);
   });
 
+  test('warns about control routes that neither performance nor automation sets', async () => {
+    const { warnings, project } = await load(
+      `
+audio: assets/mix.wav
+theme: test
+performance: { controls: [0.5] }
+automation:
+  - { at: 2, from: {}, to: { controls: [0, 0, 1] }, duration: 1 }
+modulation:
+  - { source: control:1, target: one }
+  - { source: control:3, target: three, scope: play }
+  - { source: control:4, target: four, range: [1, 2], window: 3 }
+`,
+      'controls',
+    );
+    expect(project.performance).toEqual({ intensity: 1, brightness: 1, controls: [0.5] });
+    expect(warnings).toContain(
+      'modulation route "four" reads control:4, but neither performance.controls nor automation: sets control 4, so the route rests at range[0] (1). Give control 4 a level in performance: {controls: [...]}, control 1 first, or ramp it in automation:.',
+    );
+    expect(warnings).toContain(
+      'modulation route "four" sets window, but window only applies to timeline sources.',
+    );
+    const routeWarnings = warnings.filter((warning) => warning.startsWith('modulation route'));
+    expect(routeWarnings.join('\n')).not.toMatch(/"one"|"three"/);
+  });
+
   test("checks recorded scenes' routes against the project's mix, once per warning", async () => {
     const scene = 'theme: test\nmodulation: [{ source: in:vj:wash, target: wash }]\n';
     await write('scene-routes/scenes/a/live.yaml', scene);

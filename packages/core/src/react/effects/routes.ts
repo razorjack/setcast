@@ -18,7 +18,8 @@ export function timelineOf(document: MixDocument): Timeline {
 
 /**
  * The value of the last mix route on `target` at `time`, with the mix as it stood then; undefined
- * without a route. A live scene has no mix timeline, so its timeline sources rest.
+ * without a route. A live scene has no mix timeline, so its timeline sources rest. Controls are
+ * the frame's own, because a live session keeps no history of them.
  */
 export function routeAt(frame: RenderFrame, target: string, time: number): number | undefined {
   const { project } = frame.composition;
@@ -33,6 +34,7 @@ export function routeAt(frame: RenderFrame, target: string, time: number): numbe
     analyzer: frame.analyzer,
     bpm: project.bpm,
     beatOffset: project.beatOffset,
+    controls: frame.composition.performance?.controls,
   };
   return modulationAt(project.modulation, target, context);
 }

@@ -84,13 +84,15 @@ test('missing sequence scenes fail before starting the player', async () => {
   });
 });
 
-test('band routes react live; routes on namespaced kinds keep the live warning', async () => {
+test('band and control routes react live; routes on namespaced kinds keep the live warning', async () => {
   const live = join(dir, 'routes');
   await mkdir(live, { recursive: true });
   const warning =
-    'Live input has no tracks or annotations. Unconditional audio and manual tempo routes can react; other routes stay at their resting values.';
+    'Live input has no tracks or annotations. Unconditional audio, manual tempo and control routes can react; other routes stay at their resting values.';
   await writeFile(join(live, 'live.yaml'), 'modulation: [{source: band:40-90, target: kick}]\n');
   expect((await loadLiveProject(live, { themes })).warnings).not.toContain(warning);
+  await writeFile(join(live, 'live.yaml'), 'modulation: [{source: control:1, target: knob}]\n');
+  expect((await loadLiveProject(live, { themes })).warnings).toEqual([]);
   await writeFile(
     join(live, 'live.yaml'),
     'modulation: [{source: since:vj:strobe, target: flash}]\n',

@@ -7,6 +7,8 @@ import { Timeline } from '../mix/timeline.ts';
 import { framesWithinMix } from '../mix/frame-time.ts';
 import { BrandingSchema } from '../branding.ts';
 import { resolveFrame, resolveLiveFrame } from './resolve-frame.ts';
+import { routeAt } from './effects/routes.ts';
+import { DEFAULT_PERFORMANCE } from '../live/performance.ts';
 
 const project: ResolvedProject = {
   title: 'Frame assembly',
@@ -150,4 +152,47 @@ test('recorded scenes replace branding and announcements stay on the mix timelin
   expect(after.composition.announcements).toBe(announcements);
   const session = resolveLiveFrame({ project: live, analyzer, frame: 0, announcements });
   expect(session.composition.announcements).toBe(announcements);
+});
+
+test('controls reach routes unscaled by intensity, live, recorded and at earlier moments', () => {
+  const modulation = ModPatchSchema.parse([
+    { source: 'control:1', target: 'knob' },
+    { source: 'bass', target: 'audio' },
+  ]);
+  const live: ResolvedLiveProject = {
+    ...project,
+    modulation,
+    audio: null,
+    mix: null,
+    panel: null,
+    tracklist: null,
+    live: { clock: false, input: { channels: null, gain: 1, delay: 0 } },
+  };
+  const performance = { intensity: 2, brightness: 1, controls: [0.3] };
+  const resolved = resolveLiveFrame({ project: live, analyzer, frame: 30, performance });
+  expect(resolved.modulation).toEqual({ knob: 0.3, audio: 0.5 });
+  expect(resolved.composition.performance).toEqual(performance);
+  expect(routeAt(resolved, 'knob', 0)).toBe(0.3);
+  const steady = { intensity: 1, brightness: 1, controls: [0.3] };
+  expect(
+    resolveLiveFrame({ project: live, analyzer, frame: 30, performance: steady }).composition
+      .performance,
+  ).toEqual(steady);
+  const recorded = {
+    ...project,
+    modulation,
+    automation: [
+      {
+        at: 1,
+        from: DEFAULT_PERFORMANCE,
+        to: { ...DEFAULT_PERFORMANCE, controls: [1] },
+        duration: 1,
+      },
+    ],
+  };
+  const frame = (index: number) =>
+    resolveFrame({ project: recorded, timeline, analyzer, frame: index });
+  expect(frame(15).modulation.knob).toBe(0);
+  expect(frame(45).modulation.knob).toBe(0.5);
+  expect(routeAt(frame(45), 'knob', 0)).toBe(0.5);
 });

@@ -289,6 +289,7 @@ function projectWarnings(project: ResolvedProject, input: ProjectConfigInput): s
   const routeWarnings = modulationWarnings(project.modulation, {
     annotations: project.mix.annotations,
     bpm: project.bpm,
+    controls: setControls(project),
   });
   return [
     ...routeWarnings,
@@ -347,18 +348,27 @@ function uncreditedWarnings({ tracklist, mix }: ResolvedProject): string[] {
 interface RouteFacts {
   annotations: readonly Annotation[];
   bpm: number | null;
+  /** The controls that `performance.controls` or an `automation:` entry gives a level. */
+  controls: ReadonlySet<number>;
   hasDrop: boolean;
+}
+
+/** Every control that has an entry in `performance.controls` or an `automation:` state. */
+function setControls({ performance, automation = [] }: ResolvedProject): Set<number> {
+  const states = [performance, ...automation.flatMap((event) => [event.from, event.to])];
+  const counts = states.map((state) => state?.controls?.length ?? 0);
+  return new Set(Array.from({ length: Math.max(0, ...counts) }, (_, index) => index + 1));
 }
 
 function modulationWarnings(
   routes: readonly ModRoute[],
-  { annotations, bpm }: Pick<RouteFacts, 'annotations' | 'bpm'>,
+  facts: Omit<RouteFacts, 'hasDrop'>,
 ): string[] {
   const effectiveRoutes = [
     ...new Map(routes.map((route) => [`${route.scope}:${route.target}`, route])).values(),
   ];
-  const hasDrop = annotations.some((annotation) => annotation.kind === 'drop');
-  return effectiveRoutes.flatMap((route) => routeWarnings(route, { annotations, bpm, hasDrop }));
+  const hasDrop = facts.annotations.some((annotation) => annotation.kind === 'drop');
+  return effectiveRoutes.flatMap((route) => routeWarnings(route, { ...facts, hasDrop }));
 }
 
 function routeWarnings(route: ModRoute, facts: RouteFacts): string[] {
@@ -375,7 +385,7 @@ function routeWarnings(route: ModRoute, facts: RouteFacts): string[] {
       `modulation route "${route.target}" sets smooth, but smooth only applies to audio sources.`,
     );
   }
-  if (audio && route.window !== 1) {
+  if ((audio || source.kind === 'control') && route.window !== 1) {
     warnings.push(
       `modulation route "${route.target}" sets window, but window only applies to timeline sources.`,
     );
@@ -383,6 +393,11 @@ function routeWarnings(route: ModRoute, facts: RouteFacts): string[] {
   if (route.when === 'drop' && !facts.hasDrop) {
     warnings.push(
       `modulation route "${route.target}" uses when: drop, but the set has no drop annotations; the route never fires.`,
+    );
+  }
+  if (source.kind === 'control' && !facts.controls.has(source.control)) {
+    warnings.push(
+      `modulation route "${route.target}" reads ${route.source}, but neither performance.controls nor automation: sets control ${source.control}, so the route rests at range[0] (${route.range[0]}). Give control ${source.control} a level in performance: {controls: [...]}, control 1 first, or ramp it in automation:.`,
     );
   }
   warnings.push(...customKindWarnings(route, source, facts.annotations));
@@ -439,7 +454,11 @@ function exampleAnnotation(kind: string, scope: ModRoute['scope'], span: boolean
 function sceneModulationWarnings(project: ResolvedProject, projectWarnings: string[]): string[] {
   const scenesByWarning = new Map<string, string[]>();
   for (const [index, { scene }] of (project.scenes ?? []).entries()) {
-    const facts = { annotations: project.mix.annotations, bpm: scene.bpm };
+    const facts = {
+      annotations: project.mix.annotations,
+      bpm: scene.bpm,
+      controls: setControls(project),
+    };
     for (const warning of modulationWarnings(scene.modulation, facts)) {
       if (projectWarnings.includes(warning)) continue;
       scenesByWarning.set(warning, [...(scenesByWarning.get(warning) ?? []), `scenes[${index}]`]);

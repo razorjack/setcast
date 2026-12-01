@@ -7,8 +7,8 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 import { loadLiveProject, loadProject, saveScene } from '@setcast/core/node';
-import { Timeline, silentAnalyzer } from '@setcast/core';
-import { resolveFrame } from '@setcast/core/react';
+import { Timeline, rampAt, silentAnalyzer } from '@setcast/core';
+import { resolveFrame, resolveLiveFrame } from '@setcast/core/react';
 
 async function fixture(root: string) {
   await copyFile(
@@ -91,6 +91,51 @@ test('journal CLI creates a standalone finite project with mapped credits, cues,
       loadProject(join(root, directory, copy.directory), { probeDuration: async () => 1.272 }),
     ).resolves.toMatchObject({ project: { scenes: [{ at: 0 }] } });
     expect(await readFile(join(root, 'live.yaml'), 'utf8')).toContain('beatOffset: 0.25');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a journal with controls replays to the --mod-* values of the live output', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'setcast-replay-'));
+  try {
+    await fixture(root);
+    await writeFile(
+      join(root, 'live.yaml'),
+      'theme: ./own.css\noutput: {width: 640, height: 360, fps: 30}\nmodulation: [{source: control:2, target: knob, range: [0, 2]}]\n',
+    );
+    const { project: live } = await loadLiveProject(root);
+    const saved = await saveScene(root, live, { theme: 'own', art: 'none', title: 'Knob' });
+    const ramp = {
+      at: 0,
+      from: { intensity: 1, brightness: 1 },
+      to: { intensity: 1.5, brightness: 1, controls: [0, 0.5] },
+      duration: 0.2,
+    };
+    await convert(root, [
+      { type: 'scene', sample: 0, preset: saved.directory },
+      { type: 'performance', sample: 0, from: ramp.from, to: ramp.to, duration: ramp.duration },
+      { type: 'end', sample: 48000 },
+    ]);
+    const directory = (await readdir(root)).find((name) => name.startsWith('replay-'))!;
+    const { project, warnings } = await loadProject(join(root, directory), {
+      probeDuration: async () => 1.272,
+    });
+    expect(warnings.join('\n')).not.toMatch(/control/);
+    const timeline = new Timeline(project.mix);
+    const liveKnob = (journalTime: number) =>
+      resolveLiveFrame({
+        project: live,
+        analyzer: silentAnalyzer,
+        frame: Math.round(journalTime * 30),
+        performance: rampAt(ramp, journalTime),
+      }).modulation.knob;
+    for (const frame of [0, 27]) {
+      const replayed = resolveFrame({ project, timeline, frame, analyzer: silentAnalyzer });
+      expect(replayed.modulation.knob).toBeCloseTo(liveKnob(frame / 30 + 0.1)!);
+    }
+    expect(liveKnob(0.1)).toBeCloseTo(0.5);
+    expect(liveKnob(1)).toBe(1);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

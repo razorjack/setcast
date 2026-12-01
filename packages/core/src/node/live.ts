@@ -147,7 +147,7 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
   const warnings: string[] = [];
   if (config.modulation.some((route) => !reactsLive(route))) {
     warnings.push(
-      'Live input has no tracks or annotations. Unconditional audio and manual tempo routes can react; other routes stay at their resting values.',
+      'Live input has no tracks or annotations. Unconditional audio, manual tempo and control routes can react; other routes stay at their resting values.',
     );
   }
   if (
@@ -166,11 +166,15 @@ function liveWarnings(project: ResolvedLiveProject, config: LiveConfig): string[
   return warnings;
 }
 
-/** Live input has no plays, sections or annotations, so only unconditional audio and tempo routes move. */
+/**
+ * Live input has no plays, sections or annotations, so only unconditional audio, tempo and control
+ * routes move. The operator sets a control from the panel or MIDI, so a control route needs nothing
+ * else in live.yaml.
+ */
 function reactsLive(route: ModRoute): boolean {
   if (route.scope === 'play' || route.when) return false;
   const source = parseSource(route.source);
-  return isAudioSource(source) || source.kind === 'tempo';
+  return isAudioSource(source) || source.kind === 'tempo' || source.kind === 'control';
 }
 
 async function readLiveConfig(root: string): Promise<LiveConfig> {

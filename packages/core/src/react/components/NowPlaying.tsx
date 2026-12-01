@@ -102,6 +102,7 @@ function PlayPanel({ current, listed, motion }: Credit) {
     analyzer,
     bpm: project.bpm,
     beatOffset: project.beatOffset,
+    controls: composition.performance?.controls,
   });
   const cues = playVars(mix, current);
   const focused = mix.focusPlays.some((entry) => entry.play.id === play.id);

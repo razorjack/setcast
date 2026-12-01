@@ -66,16 +66,37 @@ describe('authoring JSON Schema', () => {
     expect(live({ audio: 'mix.wav' })).toBe(false);
   });
 
-  test('route sources are the built-in names or the namespaced and band patterns', () => {
+  test('route sources are the built-in names or the namespaced, band and control patterns', () => {
     const project = ajv.compile(configurationSchema('project'));
     const routed = (source: string) => ({
       audio: 'mix.wav',
       modulation: [{ source, target: 'flash' }],
     });
-    for (const source of ['bass', 'in:breakdown', 'since:vj:strobe', 'in:vj:wash', 'band:62.5-125'])
+    for (const source of [
+      'bass',
+      'in:breakdown',
+      'since:vj:strobe',
+      'in:vj:wash',
+      'band:62.5-125',
+      'control:1',
+      'control:8',
+    ])
       expect(project(routed(source)), source).toBe(true);
-    for (const source of ['since:vj', 'since:a:b:c', 'in:rewind', 'band:40', 'band:40-90hz'])
+    for (const source of [
+      'since:vj',
+      'since:a:b:c',
+      'in:rewind',
+      'band:40',
+      'band:40-90hz',
+      'control:0',
+      'control:9',
+      'control:01',
+    ])
       expect(project(routed(source)), source).toBe(false);
+    const controlled = (controls: unknown) => ({ audio: 'mix.wav', performance: { controls } });
+    expect(project(controlled([0.5, 0, 1]))).toBe(true);
+    expect(project(controlled(Array.from({ length: 9 }, () => 0)))).toBe(false);
+    expect(project(controlled([1.5]))).toBe(false);
     // Order and range are runtime checks: JSON Schema patterns cannot compare numbers.
     expect(project(routed('band:90-40'))).toBe(true);
     expect(() => ProjectConfigSchema.parse(routed('band:90-40'))).toThrow(/low frequency/);

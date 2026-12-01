@@ -18,6 +18,7 @@ import { describeValue } from './errors.ts';
 import { clamp } from './motion.ts';
 import { beatPhase } from './stage.ts';
 import { toSeconds } from './time.ts';
+import { CONTROL_COUNT } from './live/performance.ts';
 import {
   sinceAnnotation,
   untilAnnotation,
@@ -64,7 +65,10 @@ export type BeatSource = (typeof BEAT_SOURCES)[number];
 /** The level of the spectrum between two frequencies in Hz, such as `band:40-90`. */
 export type BandSource = `band:${number}-${number}`;
 
-export type ModSource = FeatureSource | TimelineSource | BeatSource | BandSource;
+/** A live control's level, 1 to 8, such as `control:1`: set from the operator panel or MIDI. */
+export type ControlSource = `control:${number}`;
+
+export type ModSource = FeatureSource | TimelineSource | BeatSource | BandSource | ControlSource;
 
 /** What a source reads, as `parseSource` classifies it. */
 export type ParsedSource =
@@ -76,7 +80,9 @@ export type ParsedSource =
   /** `in:` on a section kind: held until another section begins. */
   | { kind: 'section'; section: SectionKind }
   /** `in:` on a namespaced kind: follows the annotations' spans from `at` to `until`. */
-  | { kind: 'span'; annotation: CustomKind };
+  | { kind: 'span'; annotation: CustomKind }
+  /** A live control, counted from 1. */
+  | { kind: 'control'; control: number };
 
 const BUILT_IN_SOURCES = [...FEATURE_SOURCES, ...TIMELINE_SOURCES, ...BEAT_SOURCES] as [
   ModSource,
@@ -86,9 +92,10 @@ const BUILT_IN_SOURCES = [...FEATURE_SOURCES, ...TIMELINE_SOURCES, ...BEAT_SOURC
 const CUSTOM_TIMELINE_PATTERN = /^(since|until|in):([^:]+:[^:]+)$/;
 /** Frequencies are digits with an optional decimal part: no sign, exponent or unit. */
 const BAND_PATTERN = /^band:(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/;
+const CONTROL_PATTERN = new RegExp(`^control:[1-${CONTROL_COUNT}]$`);
 
 const KINDS = `${ANNOTATION_KINDS.join(', ')}`;
-const SOURCE_GRAMMAR = `Audio: bass, mids, highs, rms, onset, or band:<low>-<high> in Hz. Timeline: since:<kind> or until:<kind>, where <kind> is ${KINDS} or a namespaced <namespace>:<name>; in:<section> (${SECTION_KINDS.join(', ')}) or in:<namespace>:<name>. Tempo: beat, bar.`;
+const SOURCE_GRAMMAR = `Audio: bass, mids, highs, rms, onset, or band:<low>-<high> in Hz. Timeline: since:<kind> or until:<kind>, where <kind> is ${KINDS} or a namespaced <namespace>:<name>; in:<section> (${SECTION_KINDS.join(', ')}) or in:<namespace>:<name>. Tempo: beat, bar. Live: control:<n>, n from 1 to ${CONTROL_COUNT}.`;
 const BAND_GRAMMAR = `Write band:<low>-<high> with two frequencies in Hz as plain numbers (digits with an optional decimal part, no unit), ${BIN_LOW_HZ} <= low < high <= ${BIN_HIGH_HZ}, for example band:40-90.`;
 
 /**
@@ -108,6 +115,25 @@ export function parseSource(source: string): ParsedSource {
 export const isAudioSource = (source: ParsedSource): boolean =>
   source.kind === 'feature' || source.kind === 'band';
 
+/**
+ * The controls that `routes` read, control 1 first, each with the targets it drives. A route that
+ * a later route with the same scope and target overrides is never evaluated, so it is left out.
+ */
+export function controlTargets(
+  routes: readonly ModRoute[],
+): { control: number; targets: string[] }[] {
+  const effective = new Map(routes.map((route) => [`${route.scope}:${route.target}`, route]));
+  const targets = new Map<number, Set<string>>();
+  for (const route of effective.values()) {
+    const source = parseSource(route.source);
+    if (source.kind !== 'control') continue;
+    targets.set(source.control, (targets.get(source.control) ?? new Set()).add(route.target));
+  }
+  return [...targets]
+    .sort(([first], [second]) => first - second)
+    .map(([control, driven]) => ({ control, targets: [...driven] }));
+}
+
 /** True when the route reads the audio analyzer, so a renderer has to analyze the master. */
 export const readsAudio = (route: Pick<ModRoute, 'source'>): boolean =>
   isAudioSource(parseSource(route.source));
@@ -118,6 +144,7 @@ function readSource(source: string): ParsedSource | { problem: string } {
   if ((BEAT_SOURCES as readonly string[]).includes(source))
     return { kind: 'tempo', unit: source as BeatSource };
   if (source.startsWith('band:')) return readBand(source);
+  if (source.startsWith('control:')) return readControl(source);
   const [direction, ...parts] = source.split(':');
   if (direction === 'since' || direction === 'until' || direction === 'in')
     return readTimeline(source, direction, parts);
@@ -142,6 +169,14 @@ function readBand(source: string): ParsedSource | { problem: string } {
       problem: `Source "${source}" reaches outside ${BIN_LOW_HZ} to ${BIN_HIGH_HZ} Hz, the range of the spectrum bins. Keep ${BIN_LOW_HZ} <= low < high <= ${BIN_HIGH_HZ}.`,
     };
   return { kind: 'band', low, high };
+}
+
+function readControl(source: string): ParsedSource | { problem: string } {
+  if (CONTROL_PATTERN.test(source))
+    return { kind: 'control', control: Number(source.slice('control:'.length)) };
+  return {
+    problem: `Source "${source}" names no control. Write control:<n> with n a whole number from 1 to ${CONTROL_COUNT}, without leading zeros, for example control:1; control 1 is the first entry of performance.controls.`,
+  };
 }
 
 function readTimeline(
@@ -182,8 +217,8 @@ function sourceError(input: unknown): string {
 }
 
 /**
- * A route's source: a built-in name, a timeline source on a namespaced kind, or a band. The
- * union keeps the JSON Schema an `anyOf` of the names and the two patterns; the refinement adds
+ * A route's source: a built-in name, a timeline source on a namespaced kind, a band or a control.
+ * The union keeps the JSON Schema an `anyOf` of the names and the patterns; the refinement adds
  * what a pattern cannot say (a band's order and range).
  */
 export const ModSourceSchema = z
@@ -192,6 +227,7 @@ export const ModSourceSchema = z
       z.enum(BUILT_IN_SOURCES),
       z.string().regex(CUSTOM_TIMELINE_PATTERN),
       z.string().regex(BAND_PATTERN),
+      z.string().regex(CONTROL_PATTERN),
     ],
     { error: (issue) => sourceError(issue.input) },
   )
@@ -257,6 +293,8 @@ export interface ModContext {
   /** Tempo, or null when the project states none; beat sources are 0 then. */
   bpm: number | null;
   beatOffset: number;
+  /** The live controls' levels, control 1 first; a control without an entry is 0. */
+  controls?: readonly number[];
 }
 
 /**
@@ -318,6 +356,8 @@ function sourceValue(route: ModRoute, context: ModContext): number {
       return sectionRamp(source.section, route.window, context);
     case 'span':
       return spanRamp(source.annotation, route.window, context);
+    case 'control':
+      return context.controls?.[source.control - 1] ?? 0;
   }
 }
 
