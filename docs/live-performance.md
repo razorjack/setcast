@@ -51,7 +51,8 @@ route of the scene on output reads, labelled with its number and the targets it 
 example **Control 1 · glow**. A live scene has no panels or sections, so a `scope: play` route or
 a route with `when:` never reads its control live and gets no slider. The slider shows the control's level from 0 to 100%. When no route
 reads a control, the panel shows one line saying how to add one. A slider follows the same path as
-the faders: updates are coalesced to ten per second, ramp over 150 ms and enter the journal.
+the faders: while you drag, updates are coalesced to ten per second, and releasing the slider
+applies its value at once. Each change ramps over 150 ms and enters the journal.
 
 `performance.controls` sets the starting levels, control 1 first. It takes at most eight numbers
 from 0 to 1, and a control without an entry is 0, so `controls: [0, 0.5]` starts control 2 at
@@ -86,8 +87,9 @@ phrases or beats from the mixer signal.
 
 Half the duration fades out, the new scene prepares at black, and half fades in. Asset preparation
 can extend the black interval. A cut also waits for readiness. Faders and control sliders are
-disabled during the transition, and MIDI level changes that arrive during it are ignored; blackout
-remains available. A queued transition can be replaced or cancelled. Asset
+disabled during the transition, and MIDI level changes are dropped while it runs; blackout remains
+available. MIDI level changes are coalesced for up to 100 ms, so one that arrives just before the
+fade-in ends can apply just after it. A queued transition can be replaced or cancelled. Asset
 failure restores the previous scene and brightness, reports the problem and excludes the failed
 scene from the journal. Preparation times out after 30 seconds.
 

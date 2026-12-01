@@ -46,7 +46,8 @@ Choose an action and press **Learn MIDI**, then move or press the desired contro
 removes that action's previous assignments and replaces the selected control's old action.
 Authored/imported profiles may deliberately map several controls to one action, such as a knob
 and a pad on one live control. Continuous updates of the level actions (intensity, brightness and
-the control actions) are coalesced every 100 ms. A note on a control action applies at once. When
+the control actions) are coalesced every 100 ms. A note on a control action is dispatched at once,
+and the level it sets ramps over 150 ms like every performance change. When
 a control change of the same action is still waiting to be applied, the note toggles the level
 that change sets, so a knob followed by a pad gives the same result however the 100 ms timer
 falls. CC buttons trigger on an upward crossing

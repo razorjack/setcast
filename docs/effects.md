@@ -109,8 +109,10 @@ strength and no glitch.
 
 Under **Intensity** and **Brightness** the operator panel shows **Control 1 · fx-vhs** at 50% and
 **Control 2 · fx-glitch** at 0%. Dragging Control 1 to 0% takes the tape away, and 100% gives the
-full effect. Raising Control 2 lets glitch burst on the music's onsets through its default
-`fx-glitch-trigger` route, harder and more often the higher the control.
+full effect. Raising Control 2 switches glitch on: its default `fx-glitch-trigger` route fires
+bursts on the music's onsets. The level scales how hard a burst hits and also which onsets fire,
+so changing it changes the pattern of bursts, not only their strength; a higher level does not
+always give more bursts, because a burst starts only after two slots that did not fire.
 
 Route a control to an effect's strength or to a reaction that scales an amount. Glitch's
 `fx-glitch-trigger` is a poor target for a control: a slot fires when the trigger beats a seeded
