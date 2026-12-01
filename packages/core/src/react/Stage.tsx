@@ -206,37 +206,50 @@ const TRANSPARENT_STAGE_CSS = `.sc-stage[data-transparent] { background: transpa
  * The elements whose text a theme may need to keep legible over bright or busy parts of the art:
  * the built-in ones, and any element a plugin marks with `data-sc-measure`.
  */
-const MEASURED_ELEMENTS =
-  '.sc-header, .sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist, .sc-brand-identity, .sc-brand-message, [data-sc-measure]';
+const MEASURE_MARK = 'data-sc-measure';
+const MEASURED_ELEMENTS = `.sc-header, .sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist, .sc-brand-identity, .sc-brand-message, [${MEASURE_MARK}]`;
 const LUMA_BEHIND = '--bg-luma-behind';
 const DETAIL_BEHIND = '--bg-detail-behind';
 
 /**
  * Sets `--bg-luma-behind` and `--bg-detail-behind` on each measured element to the art under its
- * box, every frame, since panels move. The previous values are removed before the boxes are read,
- * so every render tab measures the same layout whatever frame it rendered before, and all boxes
- * are read before any value is set, so the browser lays the frame out once.
+ * box, every frame, since panels move.
  */
 function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid | null): void {
+  const measured = useRef<HTMLElement[]>([]);
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return;
-    const elements = Array.from(stage.querySelectorAll<HTMLElement>(MEASURED_ELEMENTS));
-    for (const element of elements) {
-      element.style.removeProperty(LUMA_BEHIND);
-      element.style.removeProperty(DETAIL_BEHIND);
-    }
-    if (!grid) return;
-
-    const frame = stage.getBoundingClientRect();
-    const areas = elements.map((element) => frameArea(element.getBoundingClientRect(), frame));
-    for (const [index, element] of elements.entries()) {
-      const behind = artBehind(grid, areas[index]!);
-      if (!behind) continue;
-      element.style.setProperty(LUMA_BEHIND, behind.luma.toFixed(3));
-      element.style.setProperty(DETAIL_BEHIND, behind.detail.toFixed(3));
-    }
+    if (stage) measured.current = measureArtBehind(stage, grid, measured.current);
   });
+}
+
+/**
+ * Measures every measured element and returns them. The values of the previous pass are removed
+ * first, also from an element that has since lost its marker, so every render tab measures the
+ * same layout whatever frame it rendered before; all boxes are read before any value is set, so
+ * the browser lays the frame out once.
+ */
+function measureArtBehind(
+  stage: HTMLElement,
+  grid: ArtGrid | null,
+  previous: readonly HTMLElement[],
+): HTMLElement[] {
+  const elements = Array.from(stage.querySelectorAll<HTMLElement>(MEASURED_ELEMENTS));
+  for (const element of new Set([...previous, ...elements])) {
+    element.style.removeProperty(LUMA_BEHIND);
+    element.style.removeProperty(DETAIL_BEHIND);
+  }
+  if (!grid) return elements;
+
+  const frame = stage.getBoundingClientRect();
+  const areas = elements.map((element) => frameArea(element.getBoundingClientRect(), frame));
+  for (const [index, element] of elements.entries()) {
+    const behind = artBehind(grid, areas[index]!);
+    if (!behind) continue;
+    element.style.setProperty(LUMA_BEHIND, behind.luma.toFixed(3));
+    element.style.setProperty(DETAIL_BEHIND, behind.detail.toFixed(3));
+  }
+  return elements;
 }
 
 /** An element's box in fractions of the stage, which Remotion Studio may show scaled. */
