@@ -210,16 +210,19 @@ each with its own answer, so an adapter may post concurrently.
 
 [`examples/live/forward-events.mjs`](../examples/live/forward-events.mjs) forwards events from
 standard input, one per line: a cue kind, or a JSON event. It gives each event an id and retries
-it with that id after a 503, a 504 or a lost connection.
+it with that id after a 503, a 504 or a lost connection. It posts only to 127.0.0.1, on the port
+given as its argument (3210 by default), and follows no redirect, so the token stays on this
+computer.
 
 ```js
 // Forwards events to a running `setcast live`, one per line of standard input: a cue kind
 // (drop, vj:strobe) or a JSON event ({"type":"credit","title":"Valley","artist":"Kemal"}).
-// Usage: SETCAST_TOKEN=<token> node forward-events.mjs [http://127.0.0.1:3210]
+// Usage: SETCAST_TOKEN=<token> node forward-events.mjs [port]
+// It only posts to this computer and follows no redirect, so the token never leaves it.
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 
-const endpoint = `${process.argv[2] ?? 'http://127.0.0.1:3210'}/events`;
+const endpoint = `http://127.0.0.1:${Number(process.argv[2] ?? 3210)}/events`;
 const token = process.env.SETCAST_TOKEN;
 if (!token) throw new Error('Set SETCAST_TOKEN to the token that setcast live printed.');
 
@@ -248,6 +251,7 @@ async function send(event) {
       method: 'POST',
       headers: { 'X-Setcast-Token': token },
       body: JSON.stringify(event),
+      redirect: 'error',
     }).catch(() => null);
     const retry = !response || response.status === 504 || response.status === 503;
     if (!retry || attempt === 3)
