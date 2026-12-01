@@ -32,7 +32,10 @@ export function recognizes(listed: ListedImporter, source: ImportSource): boolea
   return Boolean(attributed(listed, source, () => listed.importer.test(source)));
 }
 
-/** The rows the importer reads from `source`, checked before anything prints or writes them. */
+/**
+ * The rows the importer reads from `source`, checked before anything prints or writes them. Rows of
+ * the wrong shape are a bug in the importer, so they throw a `TypeError` that keeps its stack.
+ */
 export function importPlays(listed: ListedImporter, source: ImportSource): ImportedPlay[] {
   const rows = attributed(listed, source, () => listed.importer.parse(source));
   const parsed = RowsSchema.safeParse(rows);
@@ -40,9 +43,8 @@ export function importPlays(listed: ListedImporter, source: ImportSource): Impor
   const issue = zodIssues(parsed.error)[0]!;
   const row = /^\[(\d+)\]\.?(.*)$/.exec(issue.path);
   const where = row ? `row ${row[1]}${row[2] ? `, field ${row[2]}` : ''}: ` : '';
-  throw new SetcastError(
-    `${importerLabel(listed)} returned an invalid ${row ? 'row' : 'result'} for ${source.path}: ${where}${issue.message}`,
-    'parse returns a list of rows { at, title, artist?, label? }, with at in seconds from the start of the mix (see docs/plugins.md#importers).',
+  throw new TypeError(
+    `${importerLabel(listed)} returned an invalid ${row ? 'row' : 'result'} for ${source.path}: ${where}${issue.message} parse must return a list of rows { at, title, artist?, label? }, with at in seconds from the start of the mix (see docs/plugins.md#importers).`,
   );
 }
 

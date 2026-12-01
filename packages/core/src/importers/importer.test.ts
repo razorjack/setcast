@@ -22,6 +22,22 @@ test('importPlays returns valid rows unchanged', () => {
 });
 
 test('importPlays names the importer, its package, the row and the field of an invalid row', () => {
+  expect(() =>
+    importPlays(
+      importer(() => [{ at: -1, title: 'B' }]),
+      source,
+    ),
+  ).toThrow(TypeError);
+  expect(() =>
+    importPlays(
+      importer(() => [{ at: -1, title: 'B' }]),
+      source,
+    ),
+  ).toThrow(
+    new TypeError(
+      'Importer "history" from setcast-import-history returned an invalid row for history.txt: row 0, field at: at must be at least 0; received -1. parse must return a list of rows { at, title, artist?, label? }, with at in seconds from the start of the mix (see docs/plugins.md#importers).',
+    ),
+  );
   const cases: [unknown, string][] = [
     [
       [

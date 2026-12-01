@@ -297,7 +297,9 @@ network. An importer-only package has no `./setcast/browser` entry.
 
 Setcast checks the rows before it prints or writes anything. A row with another key, a missing or
 empty `title`, a negative or non-numeric `at`, or a result that is not a list fails with
-`Importer "<name>" from <package> returned an invalid row for <file>: row 2, field at: …`. The
+`Importer "<name>" from <package> returned an invalid row for <file>: row 2, field at: …`. A row
+of the wrong shape is a bug in the importer, so this is a `TypeError` with its stack, not a
+configuration error. The
 times are editorial listings: `setcast import` writes each row as a play with `at:` and an
 evidence source naming the file, as it does for the built-in importers.
 
