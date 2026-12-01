@@ -473,6 +473,8 @@ IDs are unique per entity kind and references are typed by their field. Generate
 use a reserved `$` prefix; authored identifiers may not start with it. Source keys and deck
 labels are strings; deck labels need not refer to a registry. `extensions` preserves opaque
 JSON under namespaced keys on the document, recordings, plays, contributions, and annotations.
+Plugins read it; the [lower third overlay](visualizer-plugins.md#overlays) takes a play's catalog
+number from `extensions`.
 Unknown core keys fail validation. Extensibility should not hide typos.
 
 Optional `sources` in authoring YAML records evidence titles, URLs, and notes. Recording metadata,

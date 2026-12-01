@@ -126,6 +126,176 @@ frame inputs, but it must produce the same result for the same frame and configu
 frame rendered before it, so a frame renders the same after a backward seek or in another export
 worker. Parsed configuration must stay JSON-compatible and keep its literal `name`.
 
+## Overlays
+
+An **overlay** is a visualizer that draws information instead of audio: a lower third, a
+countdown, a sponsor line. It is an ordinary visualizer plugin, with the same definition, the same
+`visualizer:` block and the same catalog. Setcast's own credits (the panel, the tracklist and up
+next) cannot be replaced, because their markup is what every theme styles. A project hides them
+(`panel: false`, `tracklist: false` or CSS) and draws its own with an overlay.
+
+### The lower third example
+
+[`examples/setcast-viz-lower-third`](../examples/setcast-viz-lower-third) is a complete local
+package. It shows the focused play's label and a catalog number on one plate, and a countdown to
+the next drop on another. Its block takes two keys:
+
+| key | default | meaning |
+| --- | --- | --- |
+| `catalog` | `lower-third:catalog` | the `extensions` key that holds a play's catalog number |
+| `countdown` | `30` | whole seconds from 0 to 300: the countdown appears when the next drop is at most this far ahead; `0` turns it off |
+
+What it shows in each case:
+
+- **Focused play**: the first play in focus order (`focusPlays[0]` of the mix state), which is the
+  play whose art the background shows. When several plays are in focus, only the first is
+  credited.
+- **Label**: the play's recording `label`. Without one, the plate shows the catalog number alone.
+- **Catalog number**: the `extensions` entry named by `catalog`, from the play first and then from
+  its recording. A string or a number is shown; any other JSON value is ignored. Without a label
+  and a catalog number, the credit plate is not drawn.
+- **Countdown**: the time to the next drop in mix scope, in whole seconds rounded up, as `m:ss`. A
+  drop scoped to plays does not count. With no drop ahead, or one further away than `countdown`,
+  the countdown plate is not drawn; it disappears at the drop.
+- **Fades**: the credit fades in over the first 0.6 s of the focused play's run and out over its
+  last 0.6 s. The countdown fades in over 0.6 s once the drop comes within range. Both fade with
+  opacity only, and the digits use tabular numerals, so neither plate moves or changes width.
+- **Live scenes** have no mix timeline: nothing is in focus and no drop is ahead, so the overlay
+  draws neither plate.
+
+Each plate carries `data-sc-measure` (see [measured elements](#measured-elements)) and darkens
+over bright or busy art. Over dark art it keeps the opacity in `--lower-third-plate-opacity`.
+
+### Tutorial: a lower third in a demo project
+
+Create a demo project and copy the example into it from a clone of the Setcast repository:
+
+```sh
+git clone https://github.com/razorjack/setcast
+setcast init my-set --demo --yes
+mkdir -p my-set/plugins
+cp -R setcast/examples/setcast-viz-lower-third my-set/plugins/lower-third
+cd my-set
+```
+
+Per-play data that Setcast does not define belongs in `extensions:`, under a namespaced key such
+as `lower-third:catalog`. Setcast keeps those entries as they are, for plugins to read. In
+`setcast.yaml`, give the first play a catalog number:
+
+```yaml
+plays:
+  - at: 0:00
+    artist: Null Vector
+    title: Sterile Room
+    label: Setcast Recordings
+    extensions:
+      lower-third:catalog: SC001
+```
+
+Then hide the built-in panel, list the package and draw it. A `visualizer:` key replaces the
+theme's own visualizers, so list them too. `setcast inspect --appearance` prints the ones the
+theme draws; the first two entries below are sterile-tech's bloom and spectrum:
+
+```yaml
+panel: false
+plugins: [./plugins/lower-third]
+visualizer:
+  - { name: bloom, gain: 0.8, lights: 0.02, radius: 0.01 }
+  - { name: spectrum, bars: 64, gain: 0.85, floor: 0.04, gap: 0.8 }
+  - { name: lower-third, countdown: 10 }
+```
+
+Check the project and look at the frame four seconds before the first drop:
+
+```sh
+setcast validate
+setcast still --at 0:04
+```
+
+`setcast validate` warns that the video credits no plays, because Setcast cannot tell what an
+overlay shows; this lower third shows the label and not the title. `setcast still` writes
+`out/set.jpg`.
+
+To restyle the overlay, write ordinary rules in a theme or in the project's `css:` file. They win
+over the package's stylesheet whatever their specificity, because that stylesheet sits in a
+cascade layer. Create `overrides.css`:
+
+```css
+.lower-third {
+  --lower-third-accent: #7fdcff;
+  --lower-third-plate-opacity: 0.35;
+}
+
+.lower-third .lower-third-countdown {
+  top: round(12cqh, 1px);
+  bottom: auto;
+}
+```
+
+Add `css: overrides.css` to `setcast.yaml` and run `setcast still --at 0:04` again: the accent
+turns cyan, the plate is lighter over dark art and the countdown moves to the top right.
+
+The stylesheet's variables, all set on `.lower-third`:
+
+| variable | default | meaning |
+| --- | --- | --- |
+| `--lower-third-ink` | `#f3efe6` | label color |
+| `--lower-third-ink-dim` | `rgb(243 239 230 / 0.7)` | catalog number and caption color |
+| `--lower-third-accent` | `#ffc46b` | countdown digits and the plates' edge |
+| `--lower-third-plate` | `rgb(8 10 13)` | plate color |
+| `--lower-third-plate-opacity` | `0.5` | plate opacity over dark art and when nothing is measured; it rises to 0.92 over bright or busy art |
+| `--lower-third-inset` | `round(5cqw, 1px)` | distance of the plates from the frame's sides |
+| `--lower-third-bottom` | `round(8cqh, 1px)`, `round(14cqh, 1px)` in portrait | distance of the plates from the frame's bottom |
+
+Its elements are `.lower-third` (covering the frame), `.lower-third-credit` with
+`.lower-third-label` and `.lower-third-catalog`, and `.lower-third-countdown` with
+`.lower-third-caption` and `.lower-third-digits`. The plates use the theme's `--font-display` and
+`--font-mono`, and their own colors, so they stay legible on light themes.
+
+### Writing an overlay
+
+- Declare `audio: false`, so a scene that draws nothing else from audio skips analysis.
+- Compute everything that changes over time from the frame: `useMixState()` and `useTime()` from
+  `@setcast/core/react`, and `sinceAnnotation`, `untilAnnotation`, `lastAnnotations`,
+  `nextAnnotations` and `toSeconds` from `@setcast/core` (mix state times are integer
+  microseconds). Never use a CSS animation, a timer or `Date`: an export renders frames out of
+  order in several tabs.
+- Fade with opacity. Use `font-variant-numeric: tabular-nums` for changing digits, so they do not
+  move the text around them. If an element is composited (it has a `backdrop-filter`, for example)
+  and moves, move it in whole pixels; Chrome paints its text a pixel off otherwise.
+- Handle missing data without throwing: a play without a label or an `extensions` entry, no
+  annotation ahead, no play in focus, and a live scene, whose mix state is empty.
+- Read per-play data from `extensions:` under a namespace of your own.
+
+### Measured elements
+
+Any element inside the stage with the attribute `data-sc-measure` is measured like the built-in
+panels: on every frame it receives `--bg-luma-behind` and `--bg-detail-behind`, the brightness and
+busyness of the art under its box (see
+[the renderer contract](theme-plugin-contract.md#css-state)). It has neither property
+while the stage shows no measured image art (no art, video art or transparent output) or when its
+box lies entirely outside the frame. Read both with fallbacks, and declare the values you derive
+from them on the measured element itself:
+
+```css
+.lower-third :is(.lower-third-credit, .lower-third-countdown) {
+  --lower-third-glare: clamp(0, (var(--bg-luma-behind, 0) - 0.2) * 3, 1);
+  --lower-third-busy: clamp(0, (var(--bg-detail-behind, 0) - 0.03) * 12, 1);
+  --lower-third-veil: max(var(--lower-third-glare), var(--lower-third-busy));
+}
+```
+
+Use the values for appearance only, never for size or position: they are measured from the layout
+without them. The stage measures while it renders a frame, after every visualizer has rendered, so
+render a measured element as part of the frame. An element that a component adds later, after its
+own state changes, is measured from the next frame.
+
+Each measured element adds one layout read per frame. On an M1 Pro, timing the stage's
+measurement over 180 frames of a 1080p sterile-tech slice, measuring the five built-in elements
+took 1.2 ms a frame, the lower third's two plates added 0.13 ms and sixteen further empty elements
+another 0.06 ms. Most of the 1.2 ms is the layout pass that the first read forces, which Chrome
+would otherwise run before painting.
+
 ## Verification
 
 The fixture under `scripts/fixtures/setcast-viz-fixture` is packed and installed by
@@ -135,4 +305,8 @@ plugin sets in one render session, preview seeks, the live and recorded players 
 The compatibility installation also renders it with the optional Remotion exporter. The local
 package under `scripts/fixtures/local-pair` provides a visualizer and an effect with one
 stylesheet; package smoke renders it with the installed CLI from a project directory that has no
-`node_modules`, in both exporters, and checks that a theme rule overrides the plugin's CSS.
+`node_modules`, in both exporters, and checks that a theme rule overrides the plugin's CSS. Package
+smoke renders the lower third example the same way over white and black art and checks that its
+measured plate darkens over the white. `node packages/renderer-browser/bench/measure.ts` checks
+measured plugin elements across image art, no art, video art and transparent output in one
+export.

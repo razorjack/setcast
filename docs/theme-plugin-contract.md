@@ -23,7 +23,7 @@ changes. `at(timeSeconds)` supports direct access, forward playback and reverse 
 it rejects negative times and times at or after the document duration. Intervals and spans
 are half open. Membership at a boundary is the membership after that boundary.
 
-`MixState` exposes `currentPlays`, `focusPlays`, `mixSection`, `activeAnnotations`,
+`MixState` exposes `time` (the frame's moment), `currentPlays`, `focusPlays`, `mixSection`, `activeAnnotations`,
 `nextEntries`, `nextListings`, `listings`, and `recordingCount`, `playCount`, `listingCount`,
 `currentPlayCount`. Each current play contains `play`, `recording`, `contribution`, `run`,
 optional `deck`, and `section`. A run has `id`, `play`, `from`, `until`, and `returning`.
@@ -90,15 +90,19 @@ h)`, and uses `var(--bg-accent, <its own color>)`. A missing hue then falls back
 set `--bg-accent: initial` to keep the theme's colors. Video backgrounds are not measured, so every
 fallback applies.
 
-`.sc-header`, `.sc-set-title`, `.sc-clock`, every `.sc-panel`, `.sc-next` and `.sc-tracklist`
+`.sc-header`, `.sc-set-title`, `.sc-clock`, every `.sc-panel`, `.sc-next`, `.sc-tracklist`,
+`.sc-brand-identity`, `.sc-brand-message` and every element with the attribute `data-sc-measure`
 carry `--bg-luma-behind`, the mean luma (0..1) of the art under the element's box. It is measured every
-frame, so it follows a panel as it moves. Like `--bg-luma`, it describes the art before the
+frame, so it follows a panel as it moves. `data-sc-measure` lets a visualizer, such as an
+[overlay](visualizer-plugins.md#overlays), measure its own elements; each one adds one layout read
+per frame. Like `--bg-luma`, it describes the art before the
 theme's filter; multiply it by the brightness the filter applies to estimate what the frame shows
 behind the element. A custom property resolves `var()` where it is declared, so declare variables
 derived from it on the measured elements themselves; their descendants inherit each element's
 result. Use it for appearance, such as shadows, plate opacity or color, and not for size or
-position: it is measured from the layout without it. It is unset for video and when there is no
-art, so `var(--bg-luma-behind, 0)` treats both as dark. The measurement assumes the art is
+position: it is measured from the layout without it. It is unset for video, when there is no
+art, for transparent output and on an element whose box lies entirely outside the frame, so
+`var(--bg-luma-behind, 0)` treats all of these as dark. The measurement assumes the art is
 centered the way `object-fit: cover` places it, so an `object-position` override or a large
 transform on `.sc-bg-img` moves the art away from what was measured. sterile-tech keeps its header
 and panels legible over bright art, in short like this:

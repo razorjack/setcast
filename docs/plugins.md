@@ -5,6 +5,8 @@ project lists in `plugins:`. A **plugin package** (package, for short) is either
 beside your project or an npm package you installed. Each package provides one or more
 **plugins**: visualizers, effects, themes and importers that the project then uses like built-ins.
 A visualizer or effect may bring a stylesheet, so it looks right without any CSS from the project.
+An overlay, such as a lower third or a countdown, is a visualizer that draws information instead of
+audio; see [overlays](visualizer-plugins.md#overlays).
 
 ```yaml
 plugins:
