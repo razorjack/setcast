@@ -33,7 +33,7 @@ that your run printed when asked, and fire a drop:
 
 ```sh
 printf 'Token: ' && IFS= read -r SETCAST_TOKEN && export SETCAST_TOKEN
-curl -s http://127.0.0.1:3210/events \
+curl -s --noproxy '*' http://127.0.0.1:3210/events \
   -H "X-Setcast-Token: $SETCAST_TOKEN" \
   -d '{"type":"cue","kind":"drop","id":"drop-1"}'
 ```
@@ -64,6 +64,11 @@ The token protects the session from web pages and from processes that do not kno
 protect against another user or process on the same computer that can read the terminal where
 `setcast live` runs, its scrollback or a file where you saved the token: anyone who has the token
 can fire cues and log credits until the session ends. Restarting `setcast live` makes a new token.
+
+Send the token straight to 127.0.0.1, never through a proxy: a proxy receives the header. The
+`curl` examples pass `--noproxy '*'` because curl honors `http_proxy`. The forwarding script
+below uses Node's `fetch`, which takes a proxy only when Node runs with `--use-env-proxy` or
+`NODE_USE_ENV_PROXY`; leave both unset for an adapter, or list `127.0.0.1` in `NO_PROXY`.
 
 ## Request
 
