@@ -227,7 +227,8 @@ function useArtBehind(stageRef: RefObject<HTMLDivElement | null>, grid: ArtGrid 
  * Measures every measured element and returns them. The values of the previous pass are removed
  * first, also from an element that has since lost its marker, so every render tab measures the
  * same layout whatever frame it rendered before; all boxes are read before any value is set, so
- * the browser lays the frame out once.
+ * the browser lays the frame out once. An element without art under it gets `initial`, so it does
+ * not inherit the values of a measured ancestor.
  */
 function measureArtBehind(
   stage: HTMLElement,
@@ -245,9 +246,8 @@ function measureArtBehind(
   const areas = elements.map((element) => frameArea(element.getBoundingClientRect(), frame));
   for (const [index, element] of elements.entries()) {
     const behind = artBehind(grid, areas[index]!);
-    if (!behind) continue;
-    element.style.setProperty(LUMA_BEHIND, behind.luma.toFixed(3));
-    element.style.setProperty(DETAIL_BEHIND, behind.detail.toFixed(3));
+    element.style.setProperty(LUMA_BEHIND, behind?.luma.toFixed(3) ?? 'initial');
+    element.style.setProperty(DETAIL_BEHIND, behind?.detail.toFixed(3) ?? 'initial');
   }
   return elements;
 }
