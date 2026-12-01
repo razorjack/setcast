@@ -6,7 +6,7 @@ import { loadLiveProject } from '@setcast/core/node';
 import type { Page, Request, Route } from 'playwright';
 import { themes } from '../../themes/src/index.ts';
 import { play } from '../src/index.ts';
-import { launchLiveBrowser, pageErrors, writeFixture } from './live-harness.ts';
+import { launchLiveBrowser, writeFixture } from './live-harness.ts';
 
 interface Reply {
   status: number;
@@ -63,7 +63,7 @@ assert.deepEqual(errors, []);
 
 async function openWindow() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
-  errors.push(...pageErrors(page));
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(server.url);
   await page.locator('main.sc-live').waitFor();
   return page;
