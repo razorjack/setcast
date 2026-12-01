@@ -1,5 +1,6 @@
 import {
   controlAction,
+  controlActionLevel,
   isLevelAction,
   midiKey,
   type MidiAction,
@@ -27,9 +28,11 @@ export class MidiControlBuffer {
     if (!action) return null;
     const control = { action, value: message.value, kind: message.kind };
     if (message.kind === 'note' && controlAction(action) !== null) {
-      // The note came after any coalesced control change, so it decides the control's level.
+      const queued = this.pending.get(action);
+      if (!queued) return control;
+      // The note toggles the level that the queued control change sets, which the host has not seen.
       this.pending.delete(action);
-      return control;
+      return { action, value: controlActionLevel('note', message.value, queued.value), kind: 'cc' };
     }
     if (isLevelAction(action)) {
       this.pending.set(action, control);

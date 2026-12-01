@@ -126,9 +126,15 @@ test('control actions follow a control change and toggle on a note at the same f
   expect(controlActionLevel(pad!.kind, pad!.value, 0)).toBe(1);
   expect(controlActionLevel(pad!.kind, pad!.value, 0.3)).toBe(0);
   expect(midiMessage([0x80, 60, 0])).toBeNull();
-  controls.push(midiMessage([0xb0, 20, 64])!, mapping);
-  controls.push(midiMessage([0x90, 60, 127])!, mapping);
+  controls.push(midiMessage([0xb0, 20, 127])!, mapping);
+  expect(controls.push(midiMessage([0x90, 60, 127])!, mapping)).toEqual({
+    action: 'control-1',
+    value: 0,
+    kind: 'cc',
+  });
   expect(controls.flush(mapping)).toEqual([]);
+  controls.push(midiMessage([0xb0, 20, 0])!, mapping);
+  expect(controls.push(midiMessage([0x90, 60, 127])!, mapping)?.value).toBe(1);
 });
 
 test('control actions name their control from 1 and map without a default', () => {

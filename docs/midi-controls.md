@@ -46,8 +46,10 @@ Choose an action and press **Learn MIDI**, then move or press the desired contro
 removes that action's previous assignments and replaces the selected control's old action.
 Authored/imported profiles may deliberately map several controls to one action, such as a knob
 and a pad on one live control. Continuous updates of the level actions (intensity, brightness and
-the control actions) are coalesced every 100 ms. A note on a control action applies at once and
-discards a coalesced value of that action that has not been applied yet. CC buttons trigger on an upward crossing
+the control actions) are coalesced every 100 ms. A note on a control action applies at once. When
+a control change of the same action is still waiting to be applied, the note toggles the level
+that change sets, so a knob followed by a pad gives the same result however the 100 ms timer
+falls. CC buttons trigger on an upward crossing
 of half range; note buttons trigger on each nonzero note-on. Note-off and velocity-zero note-on
 are ignored. Replacing mappings clears pending values and button state, so an old fader value
 cannot arrive after an import or reset.
@@ -101,7 +103,8 @@ mapping to `MidiControlBuffer.push(message, mapping)`. It returns immediate butt
 control-action notes, and retains only the latest value of each level action (`isLevelAction`).
 The host calls `flush(mapping)` at its chosen cadence and dispatches the returned controls. Each
 returned `MidiControl` is `{ action, value, kind }`, where `kind` is `note` or `cc`, the message
-that produced it. `controlAction(action)` returns the live control an action sets, 1 to 8, or null,
+that produced it. A note on a control action whose control change is still queued returns
+`kind: 'cc'` with the toggled level of that change, because the host never saw the queued value. `controlAction(action)` returns the live control an action sets, 1 to 8, or null,
 and `controlActionLevel(kind, value, current)` returns the level to set: `value` for a control
 change, the toggled `current` level for a note. Mapping object
 replacement clears queued controls and edge state; mutate neither a mapping in place nor the
