@@ -86,8 +86,9 @@ export default {
 - `schema` checks one `effects:` entry. `effectSchema('leak', 0.5, { … })` builds an object schema
   with `name: leak`, an `amount` from 0 to 1 that defaults to 0.5, and the settings you pass.
   `numberSetting('warmth', 0, 1)` gives `warmth` the same error messages the built-ins use, such
-  as `effects[0].warmth: warmth must be a number from 0 to 1, not 3.` Every setting needs a
-  default, because themes and the player switch an effect on with its name alone.
+  as `effects[0].warmth: warmth must be a number from 0 to 1, not 3.` Give every setting a
+  default or make it optional, because themes and the player switch an effect on with its name
+  alone.
 - `scope: EffectScopeSchema` lets users write `scope: art` to apply the filter only to the
   background art and leave text untouched. Setcast reads `config.scope` to place the filter.
 - `routes` are the effect's default reactions. This one maps the highs, averaged over 0.4 s, onto
@@ -180,9 +181,12 @@ project beside the package:
 ```sh
 cd ..
 SETCAST=~/src/setcast
-alias setcast="node $SETCAST/packages/cli/bin/setcast.js"
+setcast() { node "$SETCAST/packages/cli/bin/setcast.js" "$@"; }
 setcast init my-set --demo --yes
 ```
+
+The shell function stands in for the `setcast` command in this shell session. Define it again in a
+new terminal.
 
 Link the clone's `@setcast/core` into the package, then the package into the project:
 
@@ -232,7 +236,8 @@ effects, and its tooltip reads "Switch effects on and off") lists the built-in e
 `leak`. Switching effects there changes the URL (`?effects=leak,grain`), never `setcast.yaml`. A
 project that does not list the package rejects `?effects=leak`.
 
-Re-route the swell to the bass, or silence it, from the project:
+Re-route the swell to the bass, or silence it, from the project. Replace the `modulation: []` line
+that `init` wrote in `my-set/setcast.yaml` with:
 
 ```yaml
 modulation:
@@ -252,15 +257,17 @@ setcast still my-set --at 0:09 --out my-set/out/leak.jpg
 setcast still my-set --at 0:09 --theme all --out my-set/out/leak.jpg
 ```
 
-Look at each image. Credits must stay readable. On light-ground themes such as pirate,
-escapement and quicksilver, `screen` adds little; a theme can set `--fx-leak-blend` and the inks under `.sc-fx-leak`. Then
-check portrait by setting `output: { width: 1080, height: 1920 }` in `setcast.yaml` and rendering
-again, and check a dark and a bright piece of real art as `background:`.
+Look at each image. Credits must stay readable. On themes with a light background, such as pirate,
+escapement and quicksilver, `screen` adds little; a theme can set `--fx-leak-blend` and the inks
+under `.sc-fx-leak`. Then check portrait: in the `output:` block of `my-set/setcast.yaml`, change
+`width` to 1080 and `height` to 1920, and render again. Finally, set `background:` to a dark and
+then a bright piece of real art and render once more for each.
 
 ### 7. Before you publish
 
 - [ ] The name is unique, and the package is named `setcast-fx-<name>`.
-- [ ] `setcast validate` passes, in a project and with `--live` in a `live.yaml` project.
+- [ ] `setcast validate` passes in a recorded project, and `setcast validate --live` passes in a
+      directory whose `live.yaml` lists the package (see below).
 - [ ] `{ name: <name> }` alone gives a sensible look; every setting has a default and a
       meaningful error message.
 - [ ] Stills at landscape and portrait, over dark and bright art and over several themes, keep
@@ -271,6 +278,20 @@ again, and check a dark and a bright piece of real art as `background:`.
 - [ ] `node_modules` and development links are not in the package (`files` in `package.json`
       lists what ships), and `private: true` is removed.
 - [ ] The README lists the settings, the modulation targets and the CSS variables.
+
+A minimal `live.yaml` for the live check needs only the package and the effect; everything else
+has defaults:
+
+```yaml
+plugins:
+  - setcast-fx-leak
+effects:
+  - name: leak
+```
+
+Put it in a new directory beside `my-set`, link the package into that directory's `node_modules`
+as in step 4, and run `setcast validate <directory> --live`. `setcast schema effect --project`
+reads `setcast.yaml`, so run it against the recorded project, not this directory.
 
 ## Reference
 
@@ -309,15 +330,17 @@ namespace: an effect may share a name with a visualizer.
 
 Any Zod schema that meets these requirements is accepted; `effectSchema` meets the first two.
 
-- It is a JSON-compatible object schema with `name: z.literal(<effect name>)`. Setcast generates
-  editor JSON Schemas from it (`setcast schema effect --project`), which cannot represent
-  transforms or functions.
-- Parsing `{ name }` alone succeeds and gives a numeric `amount` from 0 to 1. Themes name default
-  effects and the player switches effects on with the name alone, so every setting needs a
-  default.
-- If it has `scope`, it accepts exactly `frame` and `art` (use `EffectScopeSchema`). Setcast
-  places the filter from `config.scope`.
-- Every field in `assets` exists in the schema.
+- It is a JSON-compatible object schema with `name: z.literal(<effect name>)`, without
+  transforms. Setcast generates editor JSON Schemas from it (`setcast schema effect --project`),
+  and the browser receives the parsed entry as JSON.
+- Parsing `{ name }` alone succeeds, keeps `name` and gives a finite `amount` from 0 to 1. Themes
+  name default effects and the player switches effects on with the name alone, so every other
+  setting needs a default or must be optional.
+- If it has `scope`, it is an enum of exactly `frame` and `art` (use `EffectScopeSchema`).
+  Setcast places the filter from `config.scope`.
+- Every field in `assets` exists in the schema. Do not constrain a media path's form, such as
+  requiring an `assets/` prefix: Setcast rewrites the path when a saved scene is recalled from
+  another directory, and parses the entry only before that.
 
 Write an error message for every constraint a user can break. Setcast reports the message under
 the entry's path, such as `effects[1].warmth`; a default Zod message reaching a user is a bug in
@@ -438,12 +461,23 @@ From `@setcast/core/react`:
 | `Img`, `Video`, `useAsset(src)`, `useHoldUntil(label, load)`, `useHoldWhile(label, waiting)` | media and readiness |
 | types `EffectDrawing`, `EffectFrame`, `EffectLayers`, `RenderFrame` | for TypeScript authors |
 
-Seed randomness with whole numbers derived from frame time, never `Math.random`:
+Seed randomness with whole numbers derived from frame time, never `Math.random`. Inside a layer
+component:
 
 ```js
-const slot = Math.floor(timeSeconds * 8); // a new pattern 8 times a second
-const x = randomInt(0, width - 1, config.seed ?? 1, slot, 17);
+import { randomInt } from '@setcast/core';
+import { useFrame } from '@setcast/core/react';
+
+function Sparks({ config }) {
+  const { timeSeconds, composition } = useFrame();
+  const slot = Math.floor(timeSeconds * 8); // a new pattern 8 times a second
+  const x = randomInt(0, composition.width - 1, config.seed ?? 1, slot, 17);
+  // …
+}
 ```
+
+The last arguments are any whole numbers that tell the draws apart: here a seed from the config,
+the time slot and a constant for this particular draw.
 
 ### Rules
 
@@ -461,8 +495,8 @@ The built-in effects follow these rules; a package must too, for the reasons giv
 - **Compression.** Noise steps at most 12 times a second and stays coarse and low in amplitude.
   Fine noise that changes every frame is what video encoders compress worst; it bloats the file
   and turns to blocks after YouTube re-encodes it.
-- **Light grounds.** Inks and blend modes are CSS variables, so a light-ground theme can choose a
-  dark ink and `multiply`.
+- **Light backgrounds.** Inks and blend modes are CSS variables, so a theme with a light
+  background can choose a dark ink and `multiply`.
 - **Portrait.** The effect holds at 9:16. Size things from `composition.width` and `height`, or
   the shorter side.
 - **Whole pixels.** Anything that moves, moves by whole pixels, so every export worker paints the
@@ -503,5 +537,10 @@ cover effects.
 a layer, a filter, a default route and a media field, and this page's leak. It checks validation,
 schemas, export pixels, a project re-route, cache and resume, mixed plugin sets in one render
 session, preview seeks, the players and their effect toggles, live output, saved scenes and the
-optional Remotion exporter. `node packages/renderer-browser/bench/worker-frames.ts --plugin <dir>
---effects '[{"name":"leak"}]' --out <new dir>` compares export workers frame by frame.
+optional Remotion exporter. To compare export workers frame by frame for an effect package, run
+this from the Setcast clone, with the package directory after `--plugin` and a directory that does
+not exist yet after `--out`:
+
+```sh
+node packages/renderer-browser/bench/worker-frames.ts --plugin examples/setcast-fx-leak --effects '[{"name":"leak"}]' --out /tmp/leak-frames
+```

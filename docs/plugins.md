@@ -110,11 +110,12 @@ so they are easy to find. Setcast does not require or detect the prefix.
 
 A plugin that draws an image or video names the configuration field in `assets` and declares it
 in its schema, for example `image: z.string().optional()` with `assets: ['image']`. The user
-writes a project-relative path:
+writes a project-relative path. For a hypothetical `setcast-fx-flare` package whose `flare` effect
+declares `image`:
 
 ```yaml
 effects:
-  - name: leak
+  - name: flare
     image: assets/flare.png
 ```
 
@@ -122,7 +123,8 @@ For each declared field, Setcast checks that the file exists inside the project 
 copies it when a scene is saved, adjusts the path when a scene is recalled from another
 directory, and includes the file's contents in [stored-work identity](#stored-work). Omitted or
 null fields are skipped. Only top-level string fields are supported; nested fields and lists of
-files are not.
+files are not. Because the path changes after the schema has checked it, a schema should not
+constrain the path's form beyond being a string.
 
 Draw declared media with the `Img` or `Video` wrappers or `useAsset` from `@setcast/core/react`,
 which hold the frame until the file is ready. Media that belongs to the package itself should be
@@ -160,7 +162,8 @@ Each render bundles the plugins of the project and all its recorded scenes into 
 so two scenes cannot use different versions of one package. A live session bundles its root
 `plugins:` list once at startup: add every package that a recalled scene needs there, even if the
 first scene does not use it. Recalling a scene whose package is missing from the running bundle
-fails with an error and keeps the current scene.
+fails with an error and keeps the current scene; `setcast validate --live` reports the same error
+for each scene in the root's `sequence:`.
 
 Setcast reads a package once per process. Changing a package's files, or adding a package to
 `plugins:`, requires restarting `setcast preview`, `play` or `live`. Until then, a reload that
@@ -198,11 +201,11 @@ others appear when the project loads, before anything renders.
 | `Plugin "…" provides effect "…", but "…" is already an effect` | A built-in or another listed package has the name | Rename, or list only one of the packages |
 | `… would own fx-…, a reaction target of "…"` | One effect name is another followed by a hyphen, such as `grain-flicker` | Rename so neither name extends the other |
 | `Plugin "…" has an effect schema without name: z.literal('…')` | The schema does not fix `name` to the effect's name | Use `effectSchema(name, …)` |
-| `… does not parse { name: … } to an amount from 0 to 1` | A setting without a default, or a default `amount` outside 0..1 | Give every setting a default |
-| `… whose scope does not accept exactly frame and art` | `scope` accepts other values or lacks one | Use `EffectScopeSchema`, or remove `scope` |
+| `… does not parse { name: … } to an amount from 0 to 1` | A required setting without a default, or a default `amount` that is missing, not finite or outside 0..1 | Give `amount` a default from 0 to 1; give every other setting a default or make it optional |
+| `… whose scope does not accept exactly frame and art` | `scope` is not an enum of exactly `frame` and `art` | Use `EffectScopeSchema`, or remove `scope` |
 | `… that JSON Schema cannot represent` / `is not an object schema` | Transforms, functions or a non-object effect schema | Use JSON-compatible Zod types in an object |
-| `Plugin "…" has an invalid route at effect.routes[i]…` | A default route that fails the route schema | Write it like a `modulation:` route |
-| `Plugin "…" routes effect.routes[i] to "…", outside its own targets` | A route target other than `fx-<name>` or `fx-<name>-<reaction>` | Use the effect's own targets |
+| `Plugin "…" has an invalid route at effect.routes[i]… (got …)` | A default route that fails the route schema | Write it like a `modulation:` route |
+| `Plugin "…" routes effect.routes[i] to "…", outside its own targets` | A route target other than `fx-<name>` or `fx-<name>-<reaction>` with a nonempty reaction | Use the effect's own targets |
 | `Plugin "…" gives effect.routes[i] scope: play` | Effects read stage modulation only | Remove `scope` |
 | `Conflicting packages provide … "…": a and b` | The project and a recorded scene use different packages or versions for one name | Use one version everywhere |
 | `… in another scene of this project` | An effect name in one scene extends one in another scene | Rename; scenes share one bundle |
@@ -213,4 +216,5 @@ others appear when the project loads, before anything renders.
 | `Unknown effect "…" in the address` | A player or preview URL toggles an effect the project does not load | Choose one of the listed effects |
 | `Plugin "…" changed after it was loaded` | Package files changed while the command ran | Restart the command |
 | _browser_ `Effect package "…": the default export of /setcast/browser has none of filter, Under and Over` | The drawing draws nothing | Export at least one of them |
+| _browser_ `Effect package "…": filter in the default export of /setcast/browser is …, not a function` | A member that is not a function or component | Export functions, or leave the member out |
 | _browser_ `Effect package "…": the drawing has Under/Over layers, but effect.layers is not true` | Layers without the flag in `./setcast` | Add `layers: true` to the definition |

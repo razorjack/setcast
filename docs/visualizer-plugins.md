@@ -68,6 +68,18 @@ export default function Pulse({ config }) {
 }
 ```
 
+The `div` has no size of its own, so nothing shows until CSS gives it a box and a color. For
+example, in the project's `css:` file:
+
+```css
+.example-pulse {
+  position: absolute;
+  inset: auto 0 0;
+  height: 12cqh;
+  background: var(--accent);
+}
+```
+
 Supply layout and appearance through the project's or theme's CSS. Use the Setcast hooks, media
 wrappers and readiness holds described in [the renderer contract](theme-plugin-contract.md).
 Motion must depend only on absolute frame time, so a frame renders the same after a backward seek
