@@ -61,8 +61,14 @@ async function localPackage(directory: string, schema = pair(), fields = {}) {
 }
 
 test('entries are installed package names or ./ and ../ paths with forward slashes', () => {
-  for (const entry of ['setcast-fx-leak', '@scope/pulse', './plugins/leak', '../house/leak'])
-    expect(PluginsSchema.safeParse([entry]).success).toBe(true);
+  const accepted = [
+    'setcast-fx-leak',
+    '@scope/pulse',
+    '@scope/_pulse',
+    './plugins/leak',
+    '../house/leak',
+  ];
+  for (const entry of accepted) expect(PluginsSchema.safeParse([entry]).success).toBe(true);
   const rejected = [
     '/abs/leak',
     '~/leak',
@@ -71,6 +77,11 @@ test('entries are installed package names or ./ and ../ paths with forward slash
     'leak@1.0.0',
     'plugins/leak',
     '..',
+    'fx~leak',
+    '_leak',
+    '.leak',
+    'node_modules',
+    `${'a'.repeat(215)}`,
   ];
   for (const entry of rejected) {
     const parsed = PluginsSchema.safeParse([entry]);

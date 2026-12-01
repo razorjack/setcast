@@ -3,8 +3,18 @@ import type { VisualizerSpec, VisualizerConfig } from './visualizers.ts';
 import type { EffectConfig } from './effects.ts';
 import type { ModRouteInput } from './modulation.ts';
 
-const packageName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
+const packageName = /^(?:@[a-z0-9-][a-z0-9._-]*\/[a-z0-9_-][a-z0-9._-]*|[a-z0-9-][a-z0-9._-]*)$/;
 const packagePath = /^\.\.?\/[^\\]*$/;
+
+/**
+ * npm's rules for new package names: lowercase and URL-safe without ~'!()*, at most 214
+ * characters, not starting with . or _ (a scoped package's own name may start with _), and not a
+ * reserved name.
+ */
+export function validPackageName(name: string): boolean {
+  if (name.length > 214 || !packageName.test(name)) return false;
+  return name !== 'node_modules' && name !== 'favicon.ico';
+}
 
 /** Whether a `plugins:` entry is a path to a local package directory rather than a package name. */
 export const isPackagePath = (entry: string): boolean =>
@@ -15,7 +25,7 @@ const entryError = (input: unknown) =>
 
 const PluginEntrySchema = z
   .string({ error: (issue) => entryError(issue.input) })
-  .refine((entry) => packageName.test(entry) || packagePath.test(entry), {
+  .refine((entry) => validPackageName(entry) || packagePath.test(entry), {
     error: (issue) => entryError(issue.input),
   });
 

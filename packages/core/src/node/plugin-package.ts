@@ -5,7 +5,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { SetcastError, zodIssues } from '../errors.ts';
-import { isPackagePath, type PackageDefinition } from '../plugins.ts';
+import { isPackagePath, validPackageName, type PackageDefinition } from '../plugins.ts';
 import { shareHostPeers } from './host-peers.ts';
 import { cssAssets, loadCss } from './css.ts';
 
@@ -125,14 +125,6 @@ async function installedManifest(entry: string, name: string) {
     `Plugin "${name}" has no matching package.json with a version.`,
     'Use a packaged npm plugin whose package.json has a name and a version.',
   );
-}
-
-const npmName = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
-
-/** npm's rules: lowercase, URL-safe, at most 214 characters, and not a reserved name. */
-function validPackageName(name: string): boolean {
-  if (name.length > 214 || !npmName.test(name)) return false;
-  return name !== 'node_modules' && name !== 'favicon.ico';
 }
 
 async function localPackage(root: string, entry: string): Promise<LocatedPackage> {
