@@ -86,6 +86,13 @@ test('configFile loads the variant and names it in issues and hints', async () =
       hint: expect.stringContaining('Check the name, or create typo.yaml there'),
     }),
   );
+  await write('themed.yaml', 'audio: mix.wav\ntheme: neon\n');
+  await expect(loadProject(root, { probeDuration, configFile: 'themed.yaml' })).rejects.toThrow(
+    'Unknown theme "neon" in themed.yaml',
+  );
+  await expect(
+    loadProject(root, { probeDuration, configFile: 'themed.yaml', theme: 'neon' }),
+  ).rejects.toThrow('Unknown theme "neon" in the theme option');
   await mkdir(join(root, 'folder.yaml'));
   await expect(loadProject(root, { probeDuration, configFile: 'folder.yaml' })).rejects.toThrow(
     expect.objectContaining({

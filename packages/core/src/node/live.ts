@@ -14,6 +14,7 @@ import {
   composeCss,
   parseConfigYaml,
   readConfigText,
+  THEME_OPTION,
   requireFile,
   resolveTheme,
   resolveEffects,
@@ -58,7 +59,8 @@ export async function loadLiveProject(
     options,
   );
   await requireSequencePresets(root, config);
-  const theme = await resolveTheme(options.theme ?? config.theme, root, themes, LIVE_CONFIG);
+  const themeSource = options.theme === undefined ? LIVE_CONFIG : THEME_OPTION;
+  const theme = await resolveTheme(options.theme ?? config.theme, root, themes, themeSource);
   if (config.background) await requireFile(root, config.background, 'background', LIVE_CONFIG);
   if (config.branding?.logo)
     await requireFile(root, config.branding.logo, 'branding.logo', LIVE_CONFIG);

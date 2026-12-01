@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { RenderOptions, ResolvedProject, RendererName } from '@setcast/core';
 import {
+  CONFIG_FILE,
   loadProject,
   probeAudio,
   readWholeSet,
@@ -41,12 +42,18 @@ export async function load(
     effects,
     probeDuration: (audio, root) => probeAudio({ audio }, root),
   });
-  for (const warning of loaded.warnings) {
+  for (const warning of loaded.warnings.map((text) => sourcedWarning(loaded, text))) {
     if (warned.has(warning)) continue;
     warned.add(warning);
     warn(warning);
   }
   return loaded;
+}
+
+/** Under a selected variant, a warning names the file whose keys it is about. */
+function sourcedWarning({ configFile }: LoadedProject, warning: string): string {
+  if (!configFile || configFile === CONFIG_FILE) return warning;
+  return `${configFile}: ${warning}`;
 }
 
 /** The themes a loaded project can name, as a theme menu lists them: built-ins, then its packages'. */

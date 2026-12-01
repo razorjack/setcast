@@ -54,6 +54,8 @@ import { toSeconds } from '../time.ts';
 export { CONFIG_FILE } from '../config-file.ts';
 /** The label under which issues of a configuration passed as an object are reported. */
 export const CONFIG_OBJECT = 'config';
+/** Where a theme that replaces the configuration's `theme:` was named, as errors say it. */
+export const THEME_OPTION = 'the theme option';
 const BASE_CSS = fileURLToPath(new URL('../../css/base.css', import.meta.url));
 
 export interface LoadedProject {
@@ -155,7 +157,8 @@ async function loadFrom(
   const { plugins, catalogs, packageThemes } = packages;
   const themeName = themeOverride ?? config.theme;
   trackDependencies(root, config, themeName, dependencies);
-  const theme = await resolveTheme(themeName, root, packages.themes, source.label);
+  const themeSource = themeOverride === undefined ? source.label : THEME_OPTION;
+  const theme = await resolveTheme(themeName, root, packages.themes, themeSource);
 
   await requireAssets(root, config, source.label);
   const mix = compileMix(config, await probeDuration(config.audio, root));
@@ -717,20 +720,24 @@ const yamlLine = (error: unknown) =>
 
 const firstLine = (error: unknown) => (error as Error).message.split('\n')[0];
 
+/**
+ * The theme `name`. `source` says where the name was written, a configuration file or "the theme
+ * option" for an override, so the error points at the place to change.
+ */
 export async function resolveTheme(
   name: string,
   root: string,
   themes: ThemeCatalog,
-  configFile = CONFIG_FILE,
+  source = CONFIG_FILE,
 ): Promise<Theme> {
   if (name.endsWith('.css')) {
-    const cssFile = await requireFile(root, name, 'theme', configFile);
+    const cssFile = await requireFile(root, name, 'theme', source);
     return { name: themeName(name), cssFile, modulation: [] };
   }
   const theme = themes.find(name);
   if (theme) return theme;
   throw new SetcastError(
-    `Unknown theme "${name}"`,
+    `Unknown theme "${name}" in ${source}`,
     `Themes: ${themes.names.join(', ') || '(none)'}. A theme from a plugin package needs the package in plugins:. A path to a .css file (e.g. "./my-theme.css") is also a valid theme.`,
   );
 }
