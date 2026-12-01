@@ -313,3 +313,28 @@ test("a scene that loads a root package for its effects gains none of the packag
     }),
   ).rejects.toThrow('Unknown theme "kit"');
 });
+
+test('a copied scene leaves out a theme-only local package it lists and still names it', async () => {
+  const { project, themes } = await workspace();
+  await themePackage(
+    join(project, 'scenes/a/plugins/foundry'),
+    'foundry',
+    `[{ name: 'foundry', css: './theme.css', extends: 'steel' }]`,
+  );
+  await writeFiles(project, {
+    'scenes/a/live.yaml': 'theme: foundry\nplugins: [./plugins/foundry]\n',
+    'setcast.yaml': recorded('theme: steel\nscenes: [{ at: 1, preset: scenes/a }]'),
+  });
+  const options = { themes, probeDuration: async () => 10 };
+  const { project: loaded } = await loadProject(project, options);
+  const saved = await saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
+  const copy = join(project, saved.directory, 'scenes/0');
+  await expect(readFile(join(copy, 'plugins/foundry/schema.js'))).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
+  expect(parse(await readFile(join(copy, 'live.yaml'), 'utf8')).plugins).toEqual([
+    '../../../scenes/a/plugins/foundry',
+  ]);
+  const restored = await loadProject(join(project, saved.directory), options);
+  expect(restored.project.scenes?.[0]?.scene.theme).toBe('foundry');
+});

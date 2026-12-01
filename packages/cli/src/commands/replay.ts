@@ -9,6 +9,7 @@ import {
   sceneDirectory,
   copySceneDirectory,
   loadLiveProject,
+  localEntryDirectories,
   localPackageDirectories,
   rebasePluginEntry,
   rebaseScene,
@@ -94,13 +95,17 @@ async function copyScenes(
     }
     const target = `scenes/${index}`;
     const moved = posix.join(basename(output), target);
+    const written = Array.isArray(config.plugins) ? [...config.plugins] : [];
     if (Array.isArray(config.plugins))
       config.plugins = config.plugins.map((entry: string) =>
         rebasePluginEntry(entry, location, moved),
       );
     if (Array.isArray(config.plugins))
       await requireProjectInstalls(source, config.plugins, scene.preset);
-    const packages = await localPackageDirectories(source, project.plugins ?? []);
+    const packages = [
+      ...(await localPackageDirectories(source, project.plugins ?? [])),
+      ...(await localEntryDirectories(source, written)),
+    ];
     const media = sceneMedia(source, project);
     await copySceneDirectory(source, join(output, target), { packages, media });
     await writeFile(join(output, target, 'live.yaml'), stringify(config));

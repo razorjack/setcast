@@ -427,6 +427,20 @@ export async function localPackageDirectories(
 }
 
 /**
+ * The real directories of the local packages a `plugins:` list in `directory` names, including
+ * packages that provide only themes and importers, which leave no plugin record.
+ */
+export async function localEntryDirectories(
+  directory: string,
+  entries: readonly unknown[],
+): Promise<string[]> {
+  const paths = entries.filter(
+    (entry): entry is string => typeof entry === 'string' && isPackagePath(entry),
+  );
+  return Promise.all(paths.map((entry) => realpath(resolve(directory, entry))));
+}
+
+/**
  * Copies of a scene leave its `node_modules` out, so a package the scene lists by name must not
  * resolve from there: the copy would load another install, or none.
  */

@@ -1,4 +1,5 @@
 import {
+  localEntryDirectories,
   localPackageDirectories,
   pluginEntries,
   rebasePluginEntry,
@@ -215,7 +216,10 @@ async function copyScenes(
     const resolved = project.scenes?.[index]?.scene;
     const written = (await sourceConfig(source, 'live.yaml')).plugins;
     if (Array.isArray(written)) await requireProjectInstalls(source, written, entry.preset);
-    const packages = await localPackageDirectories(root, resolved?.plugins ?? []);
+    const packages = [
+      ...(await localPackageDirectories(root, resolved?.plugins ?? [])),
+      ...(await localEntryDirectories(source, Array.isArray(written) ? written : [])),
+    ];
     const media = resolved ? sceneMedia(root, resolved) : [];
     await copySceneDirectory(source, join(output, preset), { packages, media });
     await rewriteScene(root, selection, {
