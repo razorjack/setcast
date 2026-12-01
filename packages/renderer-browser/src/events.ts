@@ -282,16 +282,18 @@ function readAnswer(body: Record<string, unknown>): EventAnswer {
 async function readEvent(
   request: IncomingMessage,
 ): Promise<{ event: ExternalEvent } | { problem: string }> {
+  const tooLarge = {
+    problem: `The request body exceeds ${MAX_EVENT_BYTES / 1024} KiB. Send one event per request; cue data and credit text have their own smaller limits.`,
+  };
+  if (Number(request.headers['content-length']) > MAX_EVENT_BYTES) return tooLarge;
   const chunks: Buffer[] = [];
   let size = 0;
+  // An oversized body is read to its end without keeping it, so the poster still gets the 400.
   for await (const chunk of request as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_EVENT_BYTES)
-      return {
-        problem: `The request body exceeds ${MAX_EVENT_BYTES / 1024} KiB. Send one event per request; cue data and credit text have their own smaller limits.`,
-      };
-    chunks.push(chunk);
+    if (size <= MAX_EVENT_BYTES) chunks.push(chunk);
   }
+  if (size > MAX_EVENT_BYTES) return tooLarge;
   const text = Buffer.concat(chunks).toString();
   let body: unknown;
   try {

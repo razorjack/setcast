@@ -218,6 +218,24 @@ test('invalid events are refused at the server, with the field, without a window
   });
 });
 
+test('an oversized body sent in chunks still receives its 400', async () => {
+  const chunk = new TextEncoder().encode('x'.repeat(4096));
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let index = 0; index < 8; index++) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  const response = await fetch(`${server.url}/events`, {
+    method: 'POST',
+    headers: { 'X-Setcast-Token': server.eventToken! },
+    body,
+    duplex: 'half',
+  } as RequestInit);
+  expect(response.status).toBe(400);
+  expect((await response.json()).message).toMatch(/^The request body exceeds 16 KiB\./);
+});
+
 test('the page routes keep the exact-origin rule and refuse the token', async () => {
   const withToken = await fetch(`${server.url}/events/stream`, {
     method: 'POST',
