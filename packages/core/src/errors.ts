@@ -60,7 +60,7 @@ function appendPath(path: string, segment: PropertyKey): string {
 /**
  * A value as an error message shows it: JSON where it can, BigInts with their `n`, NaN and the
  * infinities by name, and a description where JSON has no form for the value (a function, a
- * structure that contains itself).
+ * structure that contains itself or is nested too deeply to serialize).
  */
 export function describeValue(value: unknown): string {
   if (typeof value === 'function') return 'a function';
@@ -70,7 +70,8 @@ export function describeValue(value: unknown): string {
   try {
     return JSON.stringify(value, jsonValue) ?? typeof value;
   } catch (error) {
-    if (!(error instanceof TypeError)) throw error;
+    // A cycle throws a TypeError; nesting deeper than the stack allows throws a RangeError.
+    if (!(error instanceof TypeError) && !(error instanceof RangeError)) throw error;
     return Array.isArray(value) ? 'a list JSON cannot show' : 'an object JSON cannot show';
   }
 }

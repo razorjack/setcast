@@ -67,6 +67,18 @@ test('deeply nested cue data is refused for its size before any recursive check'
   );
 });
 
+test('a deeply nested value in any field is refused with its field, not a crash', () => {
+  const nested = `${'['.repeat(8000)}${']'.repeat(8000)}`;
+  for (const field of ['type', 'kind', 'id']) {
+    const body = JSON.parse(`{"type":"cue","kind":"drop","${field}":${nested}}`);
+    expect(problem(body)).toMatch(new RegExp(`^${field}: .*received a list JSON cannot show\\.`));
+  }
+  const title = JSON.parse(`{"type":"credit","title":${nested}}`);
+  expect(problem(title)).toMatch(
+    /^title: Credit title must be text .*received a list JSON cannot show\./,
+  );
+});
+
 test('the body limit holds the largest valid event written in JSON escapes', () => {
   const escaped = (length: number) => `"${'\\u00e9'.repeat(length)}"`;
   const credit = `{"type":"credit","title":${escaped(500)},"artist":${escaped(500)},"id":"${'x'.repeat(128)}"}`;

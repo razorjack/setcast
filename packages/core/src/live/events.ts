@@ -14,10 +14,15 @@ export const MAX_EVENT_BYTES = 16 * 1024;
 
 const EVENT_FIELDS =
   'A cue event takes type, kind, data and id; a credit event takes type, title, artist and id.';
-/** A received value as a message quotes it, with long text cut short. */
+/** A received value as a message quotes it, cut short when long. */
 function received(input: unknown): string {
-  if (typeof input !== 'string' || input.length <= 40) return describeValue(input);
-  return `"${input.slice(0, 24)}…" (${input.length} characters)`;
+  if (typeof input === 'string')
+    return input.length <= 40
+      ? JSON.stringify(input)
+      : `"${input.slice(0, 24)}…" (${input.length} characters)`;
+  const described = describeValue(input);
+  if (described.length <= 40) return described;
+  return `${described.slice(0, 24)}… (${described.length} characters of JSON)`;
 }
 
 const idError = (issue: { input: unknown }) =>
@@ -52,7 +57,7 @@ const CueEventSchema = z
     path: ['data'],
     error: (issue) => {
       const cue = issue.input as { kind: string; data: unknown };
-      return `A ${cue.kind} cue carries no data; received ${describeValue(cue.data)}. Only namespaced kinds such as vj:strobe carry data; send it without data.`;
+      return `A ${cue.kind} cue carries no data; received ${received(cue.data)}. Only namespaced kinds such as vj:strobe carry data; send it without data.`;
     },
   });
 
@@ -80,7 +85,7 @@ export const ExternalEventSchema = z.discriminatedUnion(
   [CueEventSchema, CreditEventSchema],
   {
     error: (issue) =>
-      `Event type must be cue or credit; received ${describeValue((issue.input as { type?: unknown } | undefined)?.type)}. ${EVENT_FIELDS}`,
+      `Event type must be cue or credit; received ${received((issue.input as { type?: unknown } | undefined)?.type)}. ${EVENT_FIELDS}`,
   },
 );
 
@@ -95,7 +100,7 @@ export type ExternalEvent =
 export function readExternalEvent(body: unknown): { event: ExternalEvent } | { problem: string } {
   if (body === null || typeof body !== 'object' || Array.isArray(body))
     return {
-      problem: `The event must be a JSON object, such as {"type":"cue","kind":"drop"}; received ${describeValue(body)}.`,
+      problem: `The event must be a JSON object, such as {"type":"cue","kind":"drop"}; received ${received(body)}.`,
     };
   // JSON.parse keeps a "__proto__" key as an own property, which the strict schema does not see.
   if (Object.hasOwn(body, '__proto__')) return { problem: unknownFields(['__proto__']) };
