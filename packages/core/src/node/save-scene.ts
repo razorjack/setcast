@@ -235,7 +235,7 @@ async function copyScenes(
     const resolved = project.scenes?.[index]?.scene;
     const listed = (await sourceConfig(source, 'live.yaml')).plugins;
     const written: string[] = Array.isArray(listed) ? listed : [];
-    await requireProjectInstalls(source, written, entry.preset);
+    await requireProjectInstalls(source, join(output, preset), written, entry.preset);
     installs.push(...(await sceneInstalls(source, written)));
     const packages = [
       ...(await localPackageDirectories(root, resolved?.plugins ?? [])),

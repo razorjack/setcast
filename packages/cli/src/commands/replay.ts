@@ -101,7 +101,7 @@ async function copyScenes(
         rebasePluginEntry(entry, location, moved),
       );
     if (Array.isArray(config.plugins))
-      await requireProjectInstalls(source, config.plugins, scene.preset);
+      await requireProjectInstalls(source, join(output, target), config.plugins, scene.preset);
     const packages = [
       ...(await localPackageDirectories(source, project.plugins ?? [])),
       ...(await localEntryDirectories(source, written)),

@@ -465,25 +465,34 @@ export async function localEntryDirectories(
 }
 
 /**
- * Copies of a scene leave its `node_modules` out, so a package the scene lists by name must not
- * resolve from there: the copy would load another install, or none.
+ * A copy of a scene at `destination` must load the same installed packages as the scene at
+ * `directory`. Copies leave `node_modules` out and sit elsewhere in the project, so a package the
+ * scene finds in its own `node_modules`, or in one between the scene and the project, would load
+ * another install, or none.
  */
 export async function requireProjectInstalls(
   directory: string,
+  destination: string,
   entries: readonly string[],
   scene: string,
 ) {
-  const real = await realpath(directory);
-  const require = createRequire(join(real, 'package.json'));
+  const fromScene = createRequire(join(await realpath(directory), 'package.json'));
+  const fromCopy = createRequire(join(destination, 'package.json'));
   for (const entry of entries) {
     if (isPackagePath(entry)) continue;
-    const file = resolvedFile(require, `${entry}/setcast`);
-    if (!file || relative(real, await realpath(file)).startsWith('..')) continue;
+    const file = await resolvedRealFile(fromScene, `${entry}/setcast`);
+    const copied = await resolvedRealFile(fromCopy, `${entry}/setcast`);
+    if (file === copied) continue;
     throw new SetcastError(
-      `Scene ${scene} loads plugin package "${entry}" from its own node_modules (${file}), which a copy of the scene leaves out.`,
-      `Install "${entry}" in the project that contains the scene instead, so the copy finds the same package there.`,
+      `Scene ${scene} loads plugin package "${entry}" from ${file ?? 'nowhere'}, but its copy would load ${copied ?? 'nothing'}, because copies leave node_modules out.`,
+      `Install "${entry}" once in the project that contains the scene, rather than in a node_modules inside or above the scene's directory, so the scene and its copy find the same package.`,
     );
   }
+}
+
+async function resolvedRealFile(require: NodeJS.Require, specifier: string) {
+  const file = resolvedFile(require, specifier);
+  return file ? realpath(file) : null;
 }
 
 /** The file Node resolves `specifier` to, or null when it resolves to nothing. */

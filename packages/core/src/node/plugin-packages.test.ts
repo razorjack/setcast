@@ -499,11 +499,28 @@ test('a scene that finds an installed package only in its own node_modules canno
   const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
   const saving = saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
   await expect(saving).rejects.toThrow(
-    /Scene scenes\/a loads plugin package "pair" from its own node_modules/,
+    /^Scene scenes\/a loads plugin package "pair" from .*scenes\/a\/node_modules\/pair\/schema\.js, but its copy would load nothing, because copies leave node_modules out\.$/,
   );
   await expect(saving).rejects.toMatchObject({
-    hint: expect.stringContaining('Install "pair" in the project that contains the scene'),
+    hint: expect.stringContaining('Install "pair" once in the project that contains the scene'),
   });
+});
+
+test('a scene that finds another version of a package above its directory cannot be copied', async () => {
+  const { project } = await workspace();
+  await localPackage(join(project, 'node_modules/pair'), pair(), { version: '2.0.0' });
+  await localPackage(join(project, 'presets/node_modules/pair'), pair(), { version: '1.0.0' });
+  await writeFiles(project, {
+    'master.wav': '',
+    'presets/a/theme.css': '.setcast { color: red; }',
+    'presets/a/live.yaml': 'theme: ./theme.css\nplugins: [pair]\n',
+    'setcast.yaml':
+      'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: presets/a }]\n',
+  });
+  const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
+  await expect(saveScene(project, loaded, { theme: loaded.theme, art: 'project' })).rejects.toThrow(
+    /^Scene presets\/a loads plugin package "pair" from .*presets\/node_modules\/pair\/schema\.js, but its copy would load .*project\/node_modules\/pair\/schema\.js,/,
+  );
 });
 
 test('a scene copied into a saved scene keeps naming its package directory', async () => {
