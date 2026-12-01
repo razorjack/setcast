@@ -30,11 +30,13 @@ const titleError = (issue: { input: unknown }) =>
   `Credit title must be text of 1 to ${MAX_CREDIT_TEXT_LENGTH} characters after trimming; received ${received(issue.input)}. Send the track title.`;
 const artistError = (issue: { input: unknown }) =>
   `Credit artist must be text of at most ${MAX_CREDIT_TEXT_LENGTH} characters; received ${received(issue.input)}. Send the artist's name, or leave artist out.`;
-function unknownField(issue: z.core.$ZodRawIssue) {
-  const keys = issue.code === 'unrecognized_keys' ? issue.keys : [];
+function unknownFields(keys: readonly string[]) {
   const named = keys.map((key) => `"${key}"`).join(', ');
   return `Event has unknown ${keys.length === 1 ? 'field' : 'fields'} ${named}. ${EVENT_FIELDS}`;
 }
+
+const unknownFieldError = (issue: z.core.$ZodRawIssue) =>
+  unknownFields(issue.code === 'unrecognized_keys' ? issue.keys : []);
 
 const CueEventSchema = z
   .strictObject(
@@ -44,7 +46,7 @@ const CueEventSchema = z
       data: CueDataSchema.optional(),
       id: EventIdSchema.optional(),
     },
-    { error: unknownField },
+    { error: unknownFieldError },
   )
   .refine((cue) => cue.data === undefined || !(CUE_KINDS as readonly string[]).includes(cue.kind), {
     path: ['data'],
@@ -69,7 +71,7 @@ const CreditEventSchema = z.strictObject(
       .optional(),
     id: EventIdSchema.optional(),
   },
-  { error: unknownField },
+  { error: unknownFieldError },
 );
 
 /** One event that a local process posts to a live session (`POST /events`). */
@@ -95,6 +97,8 @@ export function readExternalEvent(body: unknown): { event: ExternalEvent } | { p
     return {
       problem: `The event must be a JSON object, such as {"type":"cue","kind":"drop"}; received ${describeValue(body)}.`,
     };
+  // JSON.parse keeps a "__proto__" key as an own property, which the strict schema does not see.
+  if (Object.hasOwn(body, '__proto__')) return { problem: unknownFields(['__proto__']) };
   const parsed = ExternalEventSchema.safeParse(body);
   if (parsed.success) return { event: parsed.data as ExternalEvent };
   const issue = parsed.error.issues[0]!;

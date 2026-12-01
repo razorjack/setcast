@@ -51,6 +51,12 @@ test('an invalid event names its field and says what to send', () => {
   );
 });
 
+test('a hidden __proto__ field is refused like any unknown field', () => {
+  expect(problem(JSON.parse('{"type":"cue","kind":"drop","__proto__":1}'))).toBe(
+    'Event has unknown field "__proto__". A cue event takes type, kind, data and id; a credit event takes type, title, artist and id.',
+  );
+});
+
 test('deeply nested cue data is refused for its size before any recursive check', () => {
   const depth = 8000;
   const nested = JSON.parse(
