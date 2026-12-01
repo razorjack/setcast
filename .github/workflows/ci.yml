@@ -53,6 +53,8 @@ jobs:
         run: node packages/renderer-browser/bench/energy.ts
       - name: Confidence-aware live beat tracking
         run: node packages/renderer-browser/bench/beats.ts
+      - name: Measured plugin elements across art changes
+        run: node packages/renderer-browser/bench/measure.ts
       - name: Live branding, announcements and journal replay
         run: node packages/renderer-browser/bench/branding.ts
       - name: Camera patterns, output protection and portable settings
