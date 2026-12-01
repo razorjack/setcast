@@ -1,0 +1,86 @@
+/*
+ * Each plate is measured (data-sc-measure), so it carries --bg-luma-behind and
+ * --bg-detail-behind while the stage shows image art. The plate darkens over bright or busy art
+ * and stays light over dark art. Without measured art (none, video, transparent output) both
+ * fallbacks read as dark art and the plate keeps its base opacity.
+ */
+.lower-third {
+  --lower-third-ink: #f3efe6;
+  --lower-third-ink-dim: rgb(243 239 230 / 0.7);
+  --lower-third-accent: #ffc46b;
+  --lower-third-plate: rgb(8 10 13);
+  --lower-third-plate-opacity: 0.5;
+  --lower-third-inset: round(5cqw, 1px);
+  --lower-third-bottom: round(8cqh, 1px);
+
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--lower-third-ink);
+}
+
+.lower-third :is(.lower-third-credit, .lower-third-countdown) {
+  --lower-third-glare: clamp(0, (var(--bg-luma-behind, 0) - 0.2) * 3, 1);
+  --lower-third-busy: clamp(0, (var(--bg-detail-behind, 0) - 0.03) * 12, 1);
+  --lower-third-veil: max(var(--lower-third-glare), var(--lower-third-busy));
+
+  position: absolute;
+  bottom: var(--lower-third-bottom);
+  display: flex;
+  flex-direction: column;
+  gap: round(0.5cqmin, 1px);
+  padding: round(1.4cqmin, 1px) round(2.2cqmin, 1px);
+  background: rgb(
+    from var(--lower-third-plate) r g b /
+      calc(
+        var(--lower-third-plate-opacity) + (0.92 - var(--lower-third-plate-opacity)) *
+          var(--lower-third-veil)
+      )
+  );
+  border-left: round(0.35cqmin, 1px) solid var(--lower-third-accent);
+  text-shadow: 0 0 round(0.6cqmin, 1px) rgb(0 0 0 / calc(0.4 + 0.4 * var(--lower-third-veil)));
+}
+
+.lower-third .lower-third-credit {
+  left: var(--lower-third-inset);
+  max-width: 60cqw;
+}
+
+.lower-third .lower-third-countdown {
+  right: var(--lower-third-inset);
+  align-items: flex-end;
+  border-left: 0;
+  border-right: round(0.35cqmin, 1px) solid var(--lower-third-accent);
+}
+
+.lower-third .lower-third-label {
+  font: 500 round(2.6cqmin, 1px) / 1.15 var(--font-display, system-ui, sans-serif);
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: 0.2em;
+  text-overflow: ellipsis;
+}
+
+.lower-third :is(.lower-third-catalog, .lower-third-caption) {
+  font: 400 round(1.6cqmin, 1px) / 1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  color: var(--lower-third-ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.lower-third .lower-third-digits {
+  font: 500 round(3.4cqmin, 1px) / 1 var(--font-mono, ui-monospace, monospace);
+  color: var(--lower-third-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (aspect-ratio < 1) {
+  .lower-third {
+    --lower-third-bottom: round(14cqh, 1px);
+  }
+
+  .lower-third .lower-third-credit {
+    max-width: 52cqw;
+  }
+}

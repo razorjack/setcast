@@ -1,0 +1,21 @@
+{
+  "name": "setcast-viz-lower-third",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A lower third for Setcast: the focused play's label and catalog number, and a countdown to the next drop.",
+  "files": [
+    "schema.js",
+    "browser.js",
+    "lower-third.css"
+  ],
+  "type": "module",
+  "exports": {
+    "./setcast": "./schema.js",
+    "./setcast/browser": "./browser.js"
+  },
+  "peerDependencies": {
+    "@setcast/core": ">=0.1.0",
+    "react": ">=19",
+    "zod": ">=4 <5"
+  }
+}
