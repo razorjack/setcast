@@ -14,7 +14,7 @@ export { themeCatalog, type ThemeCatalog } from './themes.ts';
 export { loadImporters } from './importers.ts';
 export { audioDuration, probeAudio } from './media.ts';
 
-export { loadLiveProject, type LoadedLiveProject } from './live.ts';
+export { loadLiveProject, readLiveConfig, type LoadedLiveProject } from './live.ts';
 export { appearanceConfig, saveScene, type SaveSceneOptions } from './save-scene.ts';
 export { rebaseScene } from './scenes.ts';
 

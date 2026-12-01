@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 
@@ -27,5 +29,33 @@ test('schema CLI rejects unknown selections and extra arguments with usage statu
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('setcast schema');
+  }
+});
+
+test('schema --project reads the selected recorded configuration or live.yaml', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'setcast-schema-project-'));
+  const schema = (...args: string[]) =>
+    spawnSync(process.execPath, [cli, 'schema', 'project', '--project', root, ...args], {
+      encoding: 'utf8',
+    });
+  try {
+    const live = schema('--live');
+    expect(live.status).toBe(0);
+    expect(JSON.parse(live.stdout).$schema).toBe('https://json-schema.org/draft/2020-12/schema');
+    expect(schema().stderr).toContain(`No setcast.yaml found in ${root}`);
+
+    await writeFile(join(root, 'live.yaml'), 'plugins: 7\n');
+    expect(schema('--live').stderr).toContain('live.yaml has 1 problem');
+    await writeFile(join(root, 'portrait.yaml'), 'plugins: 7\n');
+    expect(schema('--config', 'portrait.yaml').stderr).toContain('portrait.yaml has 2 problems');
+
+    const both = schema('--config', 'portrait.yaml', '--live');
+    expect(both.status).toBe(2);
+    expect(both.stderr).toContain('--live reads live.yaml');
+    const detached = spawnSync(process.execPath, [cli, 'schema', '--live'], { encoding: 'utf8' });
+    expect(detached.status).toBe(2);
+    expect(detached.stderr).toContain('no --project was given');
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

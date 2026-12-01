@@ -49,7 +49,7 @@ export async function loadLiveProject(
 ): Promise<LoadedLiveProject> {
   const root = resolve(dir);
   await requireDirectory(root);
-  const config = await readLiveConfig(root);
+  const config = await readLiveFile(root);
   const { plugins, catalogs, themes, packageThemes } = await loadConfigPlugins(
     root,
     config.plugins,
@@ -177,7 +177,14 @@ function reactsLive(route: ModRoute): boolean {
   return isAudioSource(source) || source.kind === 'tempo' || source.kind === 'control';
 }
 
-async function readLiveConfig(root: string): Promise<LiveConfig> {
+/** live.yaml in `dir`, validated; a missing file gives the defaults that `setcast live` uses. */
+export async function readLiveConfig(dir: string): Promise<LiveConfig> {
+  const root = resolve(dir);
+  await requireDirectory(root);
+  return readLiveFile(root);
+}
+
+async function readLiveFile(root: string): Promise<LiveConfig> {
   let text: string;
   try {
     text = await readFile(join(root, LIVE_CONFIG), 'utf8');
