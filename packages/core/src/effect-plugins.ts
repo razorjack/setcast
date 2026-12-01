@@ -35,7 +35,7 @@ function requireEffectSchema(packageName: string, name: string, schema: z.ZodTyp
   const switchesOn =
     parsed.name === name && typeof amount === 'number' && amount >= 0 && amount <= 1;
   if (!switchesOn) {
-    const received = defaults.success ? JSON.stringify(amount) : 'a parse error';
+    const received = defaults.success ? describe(amount) : 'a parse error';
     throw new SetcastError(
       `Plugin "${packageName}" has an effect schema that does not parse { name: ${name} } to an amount from 0 to 1 (got ${received}).`,
       'Themes and the effect toggles switch an effect on with its name alone. Give amount a default from 0 to 1, and give every other required setting a default or make it optional; effectSchema(name, defaultAmount, shape) does this for amount.',
@@ -54,6 +54,7 @@ function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
   try {
     input = z.toJSONSchema(schema, { io: 'input' });
     z.toJSONSchema(schema, { io: 'output' });
+    rejectValueChanges(schema);
   } catch (cause) {
     throw new SetcastError(
       `Plugin "${packageName}" has an effect schema for "${name}" that JSON Schema cannot represent: ${(cause as Error).message}`,
@@ -67,6 +68,35 @@ function jsonProperties(packageName: string, name: string, schema: z.ZodType) {
       `Use effectSchema('${name}', defaultAmount, { ... }) from @setcast/core, or z.strictObject({ name: z.literal('${name}'), ... }).`,
     );
   return input.properties;
+}
+
+/**
+ * Rejects `transform` (also inside `preprocess`) and `catch` anywhere in the schema. JSON Schema
+ * conversion accepts both in some positions, but they change a value as it parses, so a saved
+ * scene that writes the parsed entry back would change it again on the next load, and `catch`
+ * would turn an invalid value into a valid one without an error.
+ */
+function rejectValueChanges(schema: z.ZodType) {
+  const seen = new Set<unknown>();
+  const visit = (node: unknown) => {
+    if (seen.has(node) || !isSchema(node)) return;
+    seen.add(node);
+    const { def } = node._zod;
+    if (def.type === 'transform' || def.type === 'catch')
+      throw new Error(
+        `${def.type === 'catch' ? 'catch' : 'Transforms'} cannot appear in an effect schema`,
+      );
+    for (const member of Object.values(def)) {
+      if (Array.isArray(member)) member.forEach(visit);
+      else if (isSchema(member)) visit(member);
+      else if (member && typeof member === 'object') Object.values(member).forEach(visit);
+    }
+  };
+  visit(schema);
+}
+
+function isSchema(node: unknown): node is { _zod: { def: { type: string } } } {
+  return typeof node === 'object' && node !== null && '_zod' in node;
 }
 
 /** The host reads `config.scope` to place the filter, so it must mean what the built-ins mean. */
@@ -96,7 +126,7 @@ function effectPluginRoutes(
   const parsed = ModPatchSchema.safeParse(written);
   if (!parsed.success) {
     const issue = zodIssues(parsed.error)[0]!;
-    const received = JSON.stringify(valueAt(written, parsed.error.issues[0]!.path));
+    const received = describe(valueAt(written, parsed.error.issues[0]!.path));
     throw new SetcastError(
       `Plugin "${packageName}" has an invalid route at effect.routes${issue.path} (got ${received}): ${issue.message}`,
       'Effect routes use the same keys as modulation: in setcast.yaml (source, target, range, curve, smooth, window, when).',
@@ -120,6 +150,15 @@ function effectPluginRoutes(
       );
   }
   return parsed.data;
+}
+
+/** A value from package code for an error message; JSON cannot represent every JavaScript value. */
+function describe(value: unknown): string {
+  if (typeof value === 'bigint') return `${value}n`;
+  const text = JSON.stringify(value, (_key, member: unknown) =>
+    typeof member === 'bigint' ? `${member}n` : member,
+  );
+  return text ?? typeof value;
 }
 
 function valueAt(written: unknown, path: readonly PropertyKey[]): unknown {

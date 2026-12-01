@@ -49,6 +49,10 @@ test('a schema must name its effect and switch it on with the name alone', () =>
     amount: z.number().default(1),
   });
   expect(spec(renamed)).toThrow('that JSON Schema cannot represent');
+  const doubled = effectSchema('leak', 1, {
+    gain: z.preprocess((gain) => Number(gain) * 2, z.number()).default(1),
+  });
+  expect(spec(doubled)).toThrow('Transforms cannot appear in an effect schema');
   expect(spec(z.string())).toThrow('not an object schema');
 });
 
@@ -64,6 +68,9 @@ test('scope must accept exactly frame and art', () => {
   expect(withScope(z.enum(['frame']).default('frame'))).toThrow('exactly frame and art');
   expect(withScope(z.enum(['frame', 'art', 'credits']).default('frame'))).toThrow(
     'exactly frame and art',
+  );
+  expect(withScope(z.enum(['frame', 'art']).catch('art'))).toThrow(
+    'catch cannot appear in an effect schema',
   );
   expect(withScope(EffectScopeSchema)).not.toThrow();
   expect(withScope(z.enum(['frame', 'art']).optional())).not.toThrow();
@@ -88,6 +95,9 @@ test('routes are checked under the package name and stay on the effect’s own t
   );
   expect(routes({ source: 'bass', target: 'fx-leaky' })).toThrow('outside its own targets');
   expect(routes({ source: 'bass', target: 'fx-leak-' })).toThrow('outside its own targets');
+  expect(routes({ source: 'bass', target: 'fx-leak', range: [0, 1n] })).toThrow(
+    'invalid route at effect.routes[1].range[1] (got 1n)',
+  );
   expect(routes({ source: 'bass', target: 'Leak' })).toThrow(
     'invalid route at effect.routes[1].target (got "Leak"): Target must be kebab-case',
   );
