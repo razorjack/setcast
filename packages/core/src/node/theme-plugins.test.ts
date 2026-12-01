@@ -143,6 +143,13 @@ test('a cycle, an unknown parent, the reserved name and a taken name are refused
   expect(() => themeCatalog(themes, [theme('a', 'a')])).toThrow(
     'Theme "a" from pkg-a extends "a", which leads back to it: a extends a.',
   );
+  expect(themeCatalog(themes, [theme('constructor')]).constructor).toMatchObject({
+    name: 'constructor',
+    package: 'pkg-constructor',
+  });
+  expect(() => themeCatalog(themes, [theme('a', 'toString')])).toThrow(
+    'Theme "a" from pkg-a extends "toString", which is not a theme.',
+  );
   expect(() => themeCatalog(themes, [theme('a', 'nope')])).toThrow(
     expect.objectContaining({
       message: 'Theme "a" from pkg-a extends "nope", which is not a theme.',

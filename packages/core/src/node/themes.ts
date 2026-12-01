@@ -23,14 +23,13 @@ export function themeCatalog(
   const catalog: Record<string, Theme> = { ...builtIns };
   const names = [...Object.keys(builtIns), ...listed.keys()];
   const resolveNamed = (name: string, chain: string[]): Theme => {
-    const known = catalog[name];
-    if (known) return known;
+    if (Object.hasOwn(catalog, name)) return catalog[name]!;
     const theme = listed.get(name)!;
-    const own = ownTheme(theme);
-    const parentName = theme.definition.extends;
-    if (parentName === undefined) return (catalog[name] = own);
-    requireParent(theme, parentName, chain, names);
-    return (catalog[name] = extendTheme(resolveNamed(parentName, [...chain, name]), own));
+    const parent = theme.definition.extends;
+    if (parent === undefined) return (catalog[name] = ownTheme(theme));
+    requireParent(theme, parent, chain, names);
+    const resolvedParent = resolveNamed(parent, [...chain, name]);
+    return (catalog[name] = extendTheme(resolvedParent, ownTheme(theme)));
   };
   for (const name of listed.keys()) resolveNamed(name, []);
   return catalog;
