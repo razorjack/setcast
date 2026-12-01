@@ -81,6 +81,9 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
 - **derived theme**: a theme that `extends` a parent theme (`extendTheme`). Its parent's class is
   **retargeted**: `.theme-<parent>` in the parent's CSS becomes `.theme-<child>`.
 - **host**: the Setcast installation that runs a command, as opposed to the packages it loads.
+- **control**: one of the eight live control levels in `performance.controls`, read by
+  `control:<n>` route sources and set from the operator panel or MIDI `control-<n>`. Not "knob",
+  "fader" or "parameter".
 
 ## Workflow
 
@@ -228,6 +231,14 @@ Gotchas:
   CLI source helpers. Remotion's declaration build includes `bench`; importing CLI source from a
   benchmark can emit `.d.ts` files into `packages/cli/src` and break the next formatting check.
 
+- Glitch samples its trigger and strength routes at earlier 0.2 s slots with the controls of the
+  frame being drawn (the phase 4 contract). A control held at 1 on `fx-glitch-trigger` at full
+  strength fires every slot and so starts no burst, and lowering a control can reclassify a slot
+  that started a burst as quiet, so a new burst can start within 0.6 s. Docs steer controls to
+  `fx-<name>` strength; keep that caveat in `docs/effects.md`.
+- Plain Node cannot import `@setcast/core/react` (its `.tsx` files), so a browser bench that
+  needs frame assembly opens the project in the recorded player instead (`bench/performance.ts`
+  replay check). The player's dock, with the `Seek` scrubber, stays hidden until the pointer moves.
 - The live-audio cache-limit test makes 2,100 distinct queries, each materializing four FFTs.
   It has a local 30 s timeout: the default 5 s failed on GitHub's Ubuntu runner at 9.3 s even
   though it passed locally. Keep its full cache-overflow coverage and its timeout local.
@@ -389,11 +400,13 @@ playlist/dj mode never changes normalization. Chapters follow grouped listings, 
 ### Modulation matrix
 
 `packages/core/src/modulation.ts`. Routes: `{ source, target, scope, range, curve, smooth, window, when }`.
-Sources are all 0..1 and come in three kinds: audio (`bass | mids | highs | rms | onset`, and
+Sources are all 0..1 and come in four kinds: audio (`bass | mids | highs | rms | onset`, and
 `band:<low>-<high>` in Hz, the weighted mean of the spectrum bins over the band), timeline
 (`since:<kind>` / `until:<kind>` for every built-in or namespaced annotation kind, `in:<section>`
-holding a section, `in:<ns>:<name>` following spans with `until`) and tempo (`beat | bar`: 1 on
-the beat or the bar's downbeat, falling to 0 before the next; 0 when the project has no `bpm:`).
+holding a section, `in:<ns>:<name>` following spans with `until`), tempo (`beat | bar`: 1 on
+the beat or the bar's downbeat, falling to 0 before the next; 0 when the project has no `bpm:`)
+and live controls (`control:<n>`, n 1..8: the performance's control level, unscaled by intensity,
+0 when unset).
 `parseSource` is the one classifier; `docs/modulation.md` is the reference. Target names are kebab-case and
 become CSS custom properties `--mod-<target>` on the stage root, so themes consume any modulation
 without JS. `range: [a, b]` maps source 0..1 to a..b; `curve`: `linear | sqrt | pow2 | pow3 |
@@ -1047,6 +1060,28 @@ and session instructions clearly distinguished from current work. Do not duplica
   not input PCM; brightness uses a black overlay outside the theme's `.setcast` element, inside
   an isolated `.sc-output` wrapper. This covers theme pseudo-elements and survives rules that
   hide stage children. Both exporters evaluate ramps at absolute frame time.
+- Live controls (phase 4 of the extensibility design) are performance state beside intensity and
+  brightness: `performance.controls` is an optional list of at most eight levels in 0..1,
+  control 1 first, a missing entry 0. Parsed states without the key keep none, so journals,
+  saved scenes and projects without controls read and write exactly as before; the journal only
+  writes `controls` once one has been set. `rampAt` interpolates each control across lists of
+  different lengths. `control:<n>` reads `ModContext.controls`, never the analyzer, so intensity
+  does not scale it and it never turns audio analysis on. Frames carry the controls in
+  `composition.performance` (`changedPerformance` keeps it when any control is nonzero); play
+  routes in `NowPlaying.tsx` and `routeAt` read them from there, so an effect sampling an earlier
+  moment uses the frame's controls (a live session keeps no history). MIDI `control-1`..`control-8`
+  are level actions with no default mapping; `MidiControl.kind` reaches the dispatcher, and
+  `controlActionLevel` sets a CC's value or toggles on a note (0 becomes 1, anything else 0,
+  against the operator's target). A note after a still-queued CC on the same action toggles the
+  queued level (returned as `kind: 'cc'`), so knob-then-pad does not depend on the flush timer.
+  The operator panel shows a slider per control that `controlTargets` finds in the shown scene's
+  effective `scope: mix` routes without `when:`; sliders and MIDI go through
+  `LivePerformance.setControl`, which, like every level change, is ignored during a scene
+  transition. Recall keeps the levels. `JournalRecorder` keeps the ramp in progress at its origin
+  and up to 16 ramps made while the journal opens. Recorded loading warns when no
+  `performance.controls` entry or shown `automation:` state gives control n a level; the live
+  loader treats mix control routes without `when:` as reacting. See `docs/modulation.md#live-controls`
+  and `docs/effects.md#driving-an-effect-from-a-knob`.
 - Live automatic sequences are explicitly started lists of saved scene presets and dwell seconds.
   Dwell starts after fade-in and pauses without available input or during blackout. Hold cancels
   pending fetch/queued recall and lets a transition already fading finish. Manual pads/MIDI take
@@ -1755,8 +1790,7 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   returns `feature`, `band`, `tempo`, `timeline` (`since:`/`until:` on any kind, with `custom`),
   `section` (built-in `in:`) or `span` (namespaced `in:`). Every caller that asks what a source
   reads uses it, never a string test: evaluation, `isAudioSource`/`readsAudio`, loading and live
-  warnings and the Remotion adapter's `needsAudioAnalysis`. Phase 4 adds `control` as another
-  variant. `in:<section>` holds a section until another begins; `in:<ns>:<name>` follows the
+  warnings and the Remotion adapter's `needsAudioAnalysis`. Phase 4 added `control`. `in:<section>` holds a section until another begins; `in:<ns>:<name>` follows the
   active spans (`MixState.activeAnnotations`), the earliest-started one when they overlap,
   because namespaced annotations carry their own `until` and may overlap. Play routes on custom
   kinds read play-scoped annotations and ignore those before the current run, like sections.
@@ -1783,8 +1817,8 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   it at render time instead of storing it.
 - Native multichannel capture and OBS browser-source integration beyond the current browser-window
   capture workflow. Live audio already drives the shared Stage; hardware event timing remains undecided.
-- Overlays, custom route sources, live controls, configuration variants and external events are
-  designed in `docs/extensibility-design.md` (phases 3 and on) and not yet built.
+- Overlays, configuration variants, live cues on stage and external events are designed in
+  `docs/extensibility-design.md` (phases 5 to 8) and not yet built.
 
 ## Code values (binding)
 

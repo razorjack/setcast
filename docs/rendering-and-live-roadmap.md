@@ -192,12 +192,13 @@ need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoptio
   qualification; each needs a separate geometry/calibration/overlap contract.
 - Additional history importers in core, metadata transports and generative backgrounds need
   concrete consumers and selected scope. Themes and tracklist importers from plugin packages and
-  route sources for namespaced annotation kinds and frequency bands are implemented; live
-  controls, overlays and the later phases of the
+  route sources for namespaced annotation kinds, frequency bands and live controls are
+  implemented; overlays and the later phases of the
   [extensibility design](extensibility-design.md) follow its order.
-- Effect follow-up: MIDI mappings for effects. Toggles in play and preview and plugin packages,
-  including packages of several effects and local package directories, are implemented; a
-  package scaffolding command is not planned.
+- Effect follow-up: toggles in play and preview, plugin packages (including packages of several
+  effects and local package directories) and MIDI control of effects through live controls
+  (`control:<n>` routes on `fx-<name>` targets) are implemented; a package scaffolding command is
+  not planned.
 - Native multichannel capture, OBS browser-source integration beyond window capture and live
   annotation presentation remain separate designs. Direct broadcasting is not implemented.
 - An AudioFeatures sidecar needs measured decode/reuse benefit before choosing a format. Existing

@@ -528,6 +528,32 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed live controls as route sources
+
+Phase 4 of the [extensibility design](extensibility-design.md), commits `30342e5` through
+`2fd4cc4`. Performance state gains `controls`, up to eight levels from 0 to 1, in `performance:`,
+`automation:` ramps and journal `performance` events. A route reads one with `control:<n>`, so a
+knob can drive any `--mod-*` target, including an effect's `fx-<name>` strength. Intensity does not
+scale controls. MIDI actions `control-1` to `control-8` set a level from a control change and toggle
+it on a note-on; they have no default mapping and the profile version stays 1. The operator panel
+shows a slider for each control the shown scene's live routes read, labelled with its targets, and
+a hint when none does; a scene recall keeps the levels. Journals record control changes, including
+ones made while the journal opens, and `setcast replay` writes them into `automation:`. Recorded
+loading warns about a control that nothing sets. Docs: [modulation](modulation.md#live-controls),
+[live performance](live-performance.md#live-controls), [MIDI controls](midi-controls.md) and the
+knob-and-pad walkthrough in [effects](effects.md#driving-an-effect-from-a-knob).
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `2fd4cc4`: `vp run ready` (833 tests and the smoke
+render), `vp run export-acceptance` for both adapters, `bench/midi.ts` (a knob and a pad on one
+control reaching different results, learning `control-3`, the slider labels and the no-route hint)
+and `bench/performance.ts` (a slider kept across recall, and a learned MIDI knob whose live
+`--mod-*` value equals the one the recorded player draws from the `setcast replay` project) passed.
+The effects walkthrough was run as written in the live harness. Two review rounds ran. Declined:
+a MIDI level change queued in the last 100 ms of a scene transition can apply just after it, and a
+live frame evaluates a running ramp at capture time while the replay uses frame time, so the two
+can differ by up to a frame during a 150 ms ramp; both predate this phase and apply to intensity
+and brightness too. Linux, Windows and physical controllers were not tested with live controls.
+
 ## Completed route sources for annotation kinds and bands
 
 Phase 3 of the [extensibility design](extensibility-design.md), commits `3a9b323` through

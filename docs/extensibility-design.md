@@ -33,7 +33,7 @@ full, then the code its phase names.
 | 1 | Plugin packages: several plugins, local directories, host peers, stylesheets | done (`3da1ffe`..`8b6f088`) |
 | 2 | Theme plugins, `extends`, importer plugins, printed appearance | done (`9179cd5`..`73b489c`) |
 | 3 | Route sources: custom annotation kinds and frequency bands | done (`3a9b323`..`da60606`) |
-| 4 | Live controls as route sources | not started |
+| 4 | Live controls as route sources | done (`30342e5`..`2fd4cc4`) |
 | 5 | Configuration variants and library use | not started |
 | 6 | Overlays | not started |
 | 7 | Live cues on stage | not started |
