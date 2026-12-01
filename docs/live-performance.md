@@ -209,8 +209,8 @@ node packages/renderer-browser/bench/performance.ts
 
 The browser check covers saves, bar-aligned recall, brightness, blackout, a control slider kept
 across recall, MIDI, operator transfer, failed artwork recovery and journal replay. The replay check
-runs `setcast replay` on the journal and confirms the replayed project draws the same `--mod-*`
-value for the control as the live output. Both export acceptance suites verify a black frame,
+sets the control from a learned MIDI knob, runs `setcast replay` on the journal, opens the replay
+in the recorded player and confirms its frame draws the same `--mod-*` value as the live output. Both export acceptance suites verify a black frame,
 intermediate brightness and repeated out-of-order frame requests. Hardware performance,
 camera/display interaction and multi-hour MIDI use remain unqualified.
 
