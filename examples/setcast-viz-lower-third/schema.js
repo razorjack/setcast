@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { wholeNumberSetting } from '@setcast/core';
+import { describeValue, wholeNumberSetting } from '@setcast/core';
 
 /** The grammar of a key under `extensions:`: a namespace and a name, each without a colon. */
 const EXTENSIONS_KEY = /^[^:]+:[^:]+$/;
 const KEYS = ['catalog', 'countdown'];
 
 const catalogError = (issue) =>
-  `catalog must be an extensions key with exactly one colon, such as lower-third:catalog, not ${JSON.stringify(issue.input) ?? 'nothing'}. Write the key that holds the catalog number under your plays' extensions:.`;
+  `catalog must be an extensions key with exactly one colon, such as lower-third:catalog, not ${describeValue(issue.input)}. Write the key that holds the catalog number under your plays' extensions:.`;
 
 const unknownKeysError = (issue) => {
   if (issue.code !== 'unrecognized_keys') return undefined;

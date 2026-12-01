@@ -142,7 +142,14 @@ export {
   type InterpolateOptions,
   type SpringConfig,
 } from './motion.ts';
-export { ConfigError, SetcastError, errorMessage, zodIssues, type Issue } from './errors.ts';
+export {
+  ConfigError,
+  SetcastError,
+  describeValue,
+  errorMessage,
+  zodIssues,
+  type Issue,
+} from './errors.ts';
 export {
   sceneAppearance,
   type ResolvedProject,

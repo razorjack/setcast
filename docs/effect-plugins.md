@@ -477,6 +477,7 @@ From `@setcast/core`:
 | `random(...values)` | a number in [0, 1) from whole numbers |
 | `randomInt(low, high, ...values)` | a whole number in [low, high] from whole numbers |
 | `travelAt(travel, seconds)` | the set's accumulated `{ bass, high }` energy at a moment, for `travel: true` |
+| `describeValue(value)` | a value as Setcast's messages quote it: `"red"`, `2`, `NaN`, `Infinity`; use it in your own `error:` messages |
 | types `PackageDefinition`, `EffectDefinition`, `EffectConfig` | for TypeScript authors |
 
 From `@setcast/core/react`:
