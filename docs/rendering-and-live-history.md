@@ -528,6 +528,29 @@ leak were identical at one, two and four workers in landscape and portrait (ster
 640x360). Linux, Windows, live hardware and physical displays were not tested with package
 effects.
 
+## Completed route sources for annotation kinds and bands
+
+Phase 3 of the [extensibility design](extensibility-design.md), commits `3a9b323` through
+`e94d93a`. A modulation route reads a namespaced annotation kind with `since:<ns>:<name>`,
+`until:<ns>:<name>` and `in:<ns>:<name>`, which follows the kind's spans from `at` to `until`, and
+a frequency band with `band:<low>-<high>`, the weighted mean of the 64 spectrum bins over the
+band. Built-in `in:<section>` keeps holding a section until another begins. Play routes read
+annotations scoped to their play and reset with its run. One classifier, `parseSource`, replaces
+every string test on a source, and near misses fail with their own messages. Loading warns about
+routes on kinds that no annotation in their scope has and about `in:` routes on kinds without
+spans, also for recorded scenes. The Remotion adapter analyzes audio when only a recorded scene's
+route reads it. Docs: [modulation](modulation.md), with a strobe cue and a kick band as worked
+examples.
+
+Validation on macOS (M1 Pro, Node 26.7.0) at `e94d93a`: `vp run ready` (818 tests and the smoke
+render), `vp run export-acceptance` for both adapters and `vp run package-smoke` with and without
+`--browser` passed. A probe fixture that encodes `--mod-*` values as the stage color gave
+identical stills in the browser and Remotion exporters for a band route as the only audio
+consumer (`visualizer: []`), in the project and in a recorded scene, and for since: and in: routes
+on custom kinds. The strobe example ran as written on a copy of `examples/demo`. The first review
+round's findings were fixed or declined with reasons; the second round did not run. Linux,
+Windows and live hardware were not tested with the new sources.
+
 ## Completed theme and importer packages
 
 Phase 2 of the [extensibility design](extensibility-design.md), commits `9179cd5` through

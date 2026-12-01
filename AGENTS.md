@@ -389,9 +389,12 @@ playlist/dj mode never changes normalization. Chapters follow grouped listings, 
 ### Modulation matrix
 
 `packages/core/src/modulation.ts`. Routes: `{ source, target, scope, range, curve, smooth, window, when }`.
-Sources are all 0..1 and come in three kinds: audio (`bass | mids | highs | rms | onset`),
-timeline (`since:<event>` / `until:<event>` for every built-in annotation kind) and tempo (`beat | bar`: 1 on
-the beat or the bar's downbeat, falling to 0 before the next; 0 when the project has no `bpm:`). Target names are kebab-case and
+Sources are all 0..1 and come in three kinds: audio (`bass | mids | highs | rms | onset`, and
+`band:<low>-<high>` in Hz, the weighted mean of the spectrum bins over the band), timeline
+(`since:<kind>` / `until:<kind>` for every built-in or namespaced annotation kind, `in:<section>`
+holding a section, `in:<ns>:<name>` following spans with `until`) and tempo (`beat | bar`: 1 on
+the beat or the bar's downbeat, falling to 0 before the next; 0 when the project has no `bpm:`).
+`parseSource` is the one classifier; `docs/modulation.md` is the reference. Target names are kebab-case and
 become CSS custom properties `--mod-<target>` on the stage root, so themes consume any modulation
 without JS. `range: [a, b]` maps source 0..1 to a..b; `curve`: `linear | sqrt | pow2 | pow3 |
 smooth`; `smooth` seconds of trailing recency-weighted average, audio sources only
@@ -1747,6 +1750,29 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   and a rotation by a level swings back with every kick, so motion that follows the music needs
   the sum. The stage sets them only when the CSS contains `var(--travel-`, so other projects skip
   the decode. No built-in theme uses them yet.
+
+- Route sources (phase 3 of the extensibility design) have one classifier, `parseSource`, which
+  returns `feature`, `band`, `tempo`, `timeline` (`since:`/`until:` on any kind, with `custom`),
+  `section` (built-in `in:`) or `span` (namespaced `in:`). Every caller that asks what a source
+  reads uses it, never a string test: evaluation, `isAudioSource`/`readsAudio`, loading and live
+  warnings and the Remotion adapter's `needsAudioAnalysis`. Phase 4 adds `control` as another
+  variant. `in:<section>` holds a section until another begins; `in:<ns>:<name>` follows the
+  active spans (`MixState.activeAnnotations`), the earliest-started one when they overlap,
+  because namespaced annotations carry their own `until` and may overlap. Play routes on custom
+  kinds read play-scoped annotations and ignore those before the current run, like sections.
+  `ModSourceSchema` is a union of the built-in enum and two patterns, so the JSON Schema is an
+  `anyOf`; its error map and a refinement both report through `readSource`, which names each near
+  miss (`since:vj`, `in:rewind`, `band:90-40`, …). A union whose string branches all fail
+  reaches its own error map only because two regex branches fail without aborting; keep at least
+  two pattern branches or move the message elsewhere. Band frequencies are digits with an
+  optional decimal part, `30 <= low < high <= 16000` (`BIN_LOW_HZ`, `BIN_HIGH_HZ`, shared with
+  `logBins`); a pattern cannot compare numbers, so order and range are runtime-only. Loading warns
+  about a custom kind with no annotation in the route's scope and an `in:` route whose annotations
+  have no `until`; recorded scenes' routes are checked against the project's mix, each warning
+  once with the scenes that share it. Remotion now analyzes audio when only a recorded scene reads
+  it; before, such a scene read silence even for feature routes. Built-in `until:` and custom
+  `until:` both target the next strictly later annotation, so annotations closer than `window`
+  never reach 0 at landing. `z.toJSONSchema` drops `examples` metadata; do not rely on it.
 
 ## Not yet decided
 

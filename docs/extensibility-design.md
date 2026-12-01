@@ -32,7 +32,7 @@ full, then the code its phase names.
 | --- | --- | --- |
 | 1 | Plugin packages: several plugins, local directories, host peers, stylesheets | done (`3da1ffe`..`8b6f088`) |
 | 2 | Theme plugins, `extends`, importer plugins, printed appearance | done (`9179cd5`..`73b489c`) |
-| 3 | Route sources: custom annotation kinds and frequency bands | not started |
+| 3 | Route sources: custom annotation kinds and frequency bands | done (`3a9b323`..`e94d93a`) |
 | 4 | Live controls as route sources | not started |
 | 5 | Configuration variants and library use | not started |
 | 6 | Overlays | not started |
