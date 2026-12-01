@@ -325,6 +325,8 @@ Custom annotation kinds must be namespaced, for example `my-plugin:camera-cue`, 
 under `data`. Unknown namespaced annotations are preserved and do not change built-in state.
 Unknown unnamespaced kinds fail validation to catch misspelled built-ins. Plugins may validate
 their own payloads and render them; changing participation still requires explicit contributions.
+A modulation route reads a namespaced kind with `since:`, `until:` or `in:` (`since:vj:strobe`);
+see [modulation](modulation.md).
 
 ## 5. Presentation, navigation, and focus
 

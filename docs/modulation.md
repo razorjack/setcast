@@ -1,0 +1,191 @@
+# Modulation
+
+A modulation route turns a signal from the audio, the mix timeline or the tempo into a CSS custom
+property on the stage root. A theme or a `css:` file reads it as `--mod-<target>`, so a design can
+react to the music without code.
+
+```yaml
+modulation:
+  - { source: bass, target: bg-zoom, range: [1, 1.06], curve: pow2, smooth: 0.08, when: drop }
+  - { source: since:drop, target: flash, window: 0.8, curve: pow2 }
+  - { source: band:40-90, target: kick }
+  - { source: since:vj:strobe, target: strobe, window: 0.5 }
+```
+
+Every source is a number from 0 to 1. The route shapes it with `curve`, maps it onto `range` and
+writes the result to `--mod-<target>`. The theme ships a default patch; the project's `modulation:`
+list follows it, and a later route on the same scope and target replaces an earlier one. Effects
+add their default routes between the two (see [effects](effects.md)).
+
+## Route keys
+
+| Key      | Default  | Meaning                                                                                  |
+| -------- | -------- | ---------------------------------------------------------------------------------------- |
+| `source` | required | What the route reads; see [Sources](#sources).                                           |
+| `target` | required | Kebab-case name; the route writes `--mod-<target>`.                                      |
+| `range`  | `[0, 1]` | The output when the source is 0 and when it is 1.                                        |
+| `curve`  | `linear` | `linear`, `sqrt`, `pow2`, `pow3` or `smooth`, applied to the source before `range`.      |
+| `smooth` | `0`      | Seconds of recency-weighted averaging, 0 to 2. Audio sources only: features and bands.   |
+| `window` | `1`      | Seconds a timeline source ramps over, more than 0 and at most 60. Timeline sources only. |
+| `when`   | none     | `drop`, `breakdown` or `buildup`: the route applies during that section and rests at `range[0]` otherwise. |
+| `scope`  | `mix`    | `mix` writes stage variables; `play` evaluates the route for each panel. See [Scope](#scope). |
+
+## Sources
+
+### Audio
+
+| Source                | Value                                                              |
+| --------------------- | ------------------------------------------------------------------ |
+| `bass`                | Energy from about 20 to 150 Hz                                     |
+| `mids`                | Energy from about 150 to 2000 Hz                                   |
+| `highs`               | Energy above about 2000 Hz                                         |
+| `rms`                 | Overall loudness                                                   |
+| `onset`               | Transient strength: how much louder now is than a moment ago       |
+| `band:<low>-<high>`   | The level of the spectrum between two frequencies in Hz            |
+
+A band reads the 64 log-spaced spectrum bins that the spectrum visualizer draws, from 30 to
+16000 Hz. Its value is the mean of the bins over the band, each bin weighted by how much of its
+span, in log frequency, lies inside the band. A band narrower than one bin reads that bin. So a
+band is calibrated like the spectrum's bars, works in recorded and live scenes, and scales with
+the live intensity fader like the other audio sources.
+
+The grammar of a band is one rule: `band:` followed by two frequencies in Hz joined by `-`. Each
+frequency is digits with an optional decimal part (`40`, `62.5`), with no sign, exponent or unit,
+and `30 <= low < high <= 16000`.
+
+### Timeline
+
+| Source                  | Value                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `since:<kind>`          | 1 at the latest annotation of that kind, falling to 0 over `window` seconds               |
+| `until:<kind>`          | Climbs to 1 over `window` seconds before the next annotation of that kind; 0 once it lands |
+| `in:<section>`          | `drop`, `breakdown` or `buildup`: rises to 1 over `window` after the section starts and holds until another section begins |
+| `in:<namespace>:<name>` | While an annotation of that namespaced kind with `until` is active: rises to 1 over `window` after its `at` and holds; 0 otherwise |
+
+`<kind>` is a built-in annotation kind (`drop`, `breakdown`, `buildup`, `section_end`, `rewind`,
+`technique`, `note`) or a namespaced kind, `<namespace>:<name>` with two nonempty parts and one
+colon, exactly as the mix accepts it in `annotations:` (`vj:strobe`, `lights:blackout`). A
+namespaced annotation needs `data`; write `data: {}` when it has none.
+
+The two `in:` rules differ because the annotations differ. A section kind is a moment: a
+breakdown has no `until` and lasts until the next section annotation or a `section_end`, so
+`in:breakdown` holds the section. A namespaced annotation may carry its own `until`, and several
+can be active at once, so `in:vj:wash` follows the spans as written. When spans of one kind
+overlap, it follows the one that started first. A namespaced annotation without `until` is a
+moment and is never active, so read it with `since:` or `until:`.
+
+`when:` is unchanged: it takes only the section kinds.
+
+The stage's `--since-*` and `--until-*` variables cover only the built-in kinds. A namespaced
+kind reaches CSS through a route's `--mod-<target>`.
+
+### Tempo
+
+| Source | Value                                                                      |
+| ------ | -------------------------------------------------------------------------- |
+| `beat` | 1 on each beat, falling to 0 just before the next; 0 without `bpm:`         |
+| `bar`  | 1 on each bar's downbeat, falling to 0 just before the next; 0 without `bpm:` |
+
+## Scope
+
+A `scope: mix` route reads mix annotations and the mix's section, and writes a stage variable. A
+`scope: play` route is evaluated for each current panel and writes the variable on that panel. It
+reads annotations scoped to that play (`scope: {plays: [...]}`, and mix drops that name it among
+`participants`) and the play's own section. It resets with the play's run: an annotation before
+the run started does not count after the play returns. This holds for built-in and namespaced
+kinds alike. Audio and tempo sources read the master on a panel too.
+
+```yaml
+annotations:
+  - { kind: vj:spotlight, at: 2:10, scope: { plays: [second] }, data: {} }
+modulation:
+  - { source: since:vj:spotlight, scope: play, target: spotlight, window: 3 }
+```
+
+`.sc-panel { outline: calc(var(--mod-spotlight, 0) * 4px) solid var(--accent); }` then outlines
+only the panel of `second` for three seconds.
+
+## Errors
+
+A source that does not fit the grammar fails loading with a message that names the problem and
+how to write the source. These near misses each get their own message:
+
+| Written        | Problem                                                                  |
+| -------------- | ------------------------------------------------------------------------ |
+| `since:vj`     | No annotation kind of that name; a namespaced kind has two parts         |
+| `since:a:b:c`  | A namespaced kind has exactly two nonempty parts                         |
+| `in:rewind`    | `in:` takes a section (`drop`, `breakdown`, `buildup`) or a namespaced kind |
+| `band:40`      | A band needs two frequencies                                             |
+| `band:40-90hz` | Frequencies are plain numbers in Hz, without a unit                      |
+| `band:90-40`   | The low frequency comes first                                            |
+| `band:10-90`   | Bands lie within 30 to 16000 Hz                                          |
+
+The same schema checks theme patches and the default routes of [effect packages](effect-plugins.md),
+whose errors name the package and the route.
+
+## Warnings
+
+Loading warns, and continues, when a route cannot move:
+
+- A route on a namespaced kind that no annotation in the mix has. The route rests at `range[0]`.
+- An `in:` route on a namespaced kind whose annotations have no `until`. The route rests at
+  `range[0]`.
+- `beat` or `bar` without `bpm:`, `smooth` on a source that is not audio, `window` on an audio
+  source, and `when: drop` in a set without drops.
+
+In a project with recorded `scenes:`, each scene's routes are checked against the project's mix,
+and a warning several scenes share names them all once. Live input has no annotations, so a live
+scene warns that its timeline routes rest.
+
+## Example: a strobe cue
+
+A VJ marks two strobe hits in the mix and flashes the whole frame on each. Add the annotations to
+`annotations:` and the route to `modulation:` in `setcast.yaml`, and name a CSS file:
+
+```yaml
+annotations:
+  - { kind: vj:strobe, at: 0:45, data: {} }
+  - { kind: vj:strobe, at: 0:47, data: {} }
+
+modulation:
+  - { source: since:vj:strobe, target: strobe, window: 0.5, curve: pow2 }
+
+css: strobe.css
+```
+
+`strobe.css`, next to `setcast.yaml`:
+
+```css
+.setcast {
+  filter: brightness(calc(1 + 1.5 * var(--mod-strobe, 0)));
+}
+```
+
+`--mod-strobe` is 1 at each hit and falls to 0 half a second later, so the frame flashes to 2.5
+times its brightness and settles. Check two moments:
+
+```sh
+setcast still --at 0:45 --out out/strobe-hit.png
+setcast still --at 0:46 --out out/strobe-rest.png
+```
+
+To try it in this repository, run `vp run demo-assets`, add the lines above to the existing
+`annotations:` and `modulation:` lists of `examples/demo/setcast.yaml`, add the `css:` key, save
+`strobe.css` in `examples/demo`, and run the two commands from that directory with
+`node ../../packages/cli/bin/setcast.js` in place of `setcast`.
+
+## Example: a kick band
+
+`bass` spans 20 to 150 Hz, which includes the upper bass that a reese bassline fills between the
+kicks. A band around the kick's fundamental leaves most of that out and follows the kick more
+closely. Many themes, and base.css,
+scale the art by `--mod-bg-zoom`, so a route on that target makes the art thump with the kick:
+
+```yaml
+modulation:
+  - { source: band:40-90, target: bg-zoom, range: [1, 1.04], curve: pow2, smooth: 0.05 }
+```
+
+The route replaces the theme's own route on `bg-zoom`, because the project's routes come later.
+Without `when:` it reacts everywhere, not only in drops. Tune the band against your own mix:
+`setcast still --at <a kick>` and `--at <a gap between kicks>` show whether the art moves.

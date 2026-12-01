@@ -361,10 +361,15 @@ modulation:
   - {source: bass, scope: play, target: pulse, when: drop}
 ```
 
-For play routes, `since:<kind>`, `until:<kind>` and `when` use local annotations and sections
-within the current run. Audio sources still read the master bus, including on a panel.
+For play routes, `since:<kind>`, `until:<kind>`, `in:` and `when` use local annotations and
+sections within the current run. Audio sources still read the master bus, including on a panel.
 Tempo sources use the project's stated tempo. Kinds accepted as timeline sources are `drop`,
-`breakdown`, `buildup`, `section_end`, `rewind`, `technique`, and `note`.
+`breakdown`, `buildup`, `section_end`, `rewind`, `technique`, `note` and any namespaced kind
+(`since:vj:strobe`). `in:` takes a section (`in:breakdown`, held until another section begins) or
+a namespaced kind (`in:vj:wash`, active from each annotation's `at` to its `until`). `band:40-90`
+reads the spectrum between two frequencies. The stage's `--since-*` and `--until-*` variables
+cover only the built-in kinds; a namespaced kind reaches CSS through a route's `--mod-<target>`.
+[Modulation](modulation.md) is the full reference of sources, errors and warnings.
 
 ## Importers and inspection
 

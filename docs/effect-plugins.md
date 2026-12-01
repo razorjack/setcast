@@ -381,10 +381,12 @@ target without any route is absent from `modulation`, so read it with a fallback
 
 `routes` uses the keys of a `modulation:` route: `source` and `target` are required; `range`
 (default `[0, 1]`), `curve` (`linear`), `smooth` (0 s), `window` (1 s) and `when` are optional.
-Sources are the audio features `bass`, `mids`, `highs`, `rms` and `onset`; the timeline sources
-`since:<kind>`, `until:<kind>` and `in:<section>`; and the tempo sources `beat` and `bar`. See
-[effects](effects.md#strength-and-reactions) and the [theme contract](theme-plugin-contract.md)
-for their meaning.
+Sources are the audio features `bass`, `mids`, `highs`, `rms` and `onset`; frequency bands such
+as `band:40-90`; the timeline sources `since:<kind>`, `until:<kind>`, `in:<section>` and
+`in:<namespace>:<name>`, on built-in or namespaced annotation kinds; and the tempo sources `beat`
+and `bar`. See [modulation](modulation.md) for their meaning and grammar. A default route on a
+namespaced kind rests until a project writes annotations of that kind, so name the kind in your
+package's documentation.
 
 Setcast checks the routes when the project loads, under the package's name:
 

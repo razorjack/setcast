@@ -175,7 +175,8 @@ annotations:
 modulation:                  # audio and timeline → CSS custom properties (--mod-<target>)
   - { source: bass, target: bg-zoom, range: [1, 1.06], curve: pow2, smooth: 0.08, when: drop }
   - { source: since:drop, target: flash, range: [0, 1], window: 0.8, curve: pow2 }
-  - { source: beat, target: kick, curve: pow3, when: drop }   # 1 on every beat, needs bpm:
+  - { source: beat, target: pulse, curve: pow3, when: drop }   # 1 on every beat, needs bpm:
+  - { source: band:40-90, target: kick, smooth: 0.05 }   # the spectrum between 40 and 90 Hz
 
 visualizer: { name: spectrum, bars: 48, gain: 1 }   # or a list, or leave it to the theme; see Visualizers
 effects: [{ name: grain, amount: 0.5 }]   # whole-frame moods applied in order; see Effects
@@ -483,7 +484,11 @@ which helps when comparing; `setcast still --theme all` includes package themes.
 
 Modulation routes expose audio as `--mod-<target>` variables, so
 `box-shadow: 0 0 calc(var(--mod-panel-glow) * 60px) var(--accent)` reacts to the music with no
-code. The stage root also carries the timeline itself – `data-section`, `data-current-plays`,
+code. A route reads an audio feature (`bass`, `mids`, `highs`, `rms`, `onset`), a frequency band
+(`band:40-90` follows a kick), a built-in annotation (`since:drop`, `until:drop`, `in:breakdown`),
+an annotation kind of your own (`since:vj:strobe` after `{kind: vj:strobe, at: 0:45, data: {}}`
+in `annotations:`) or the tempo (`beat`, `bar`). [Modulation](docs/modulation.md) lists every
+source, its errors and two worked examples. The stage root also carries the timeline itself – `data-section`, `data-current-plays`,
 `--set-progress`, and seconds in `--since-drop`, `--until-drop`, `--until-breakdown`,
 `--since-rewind`, `--section-time` and friends – so `clamp(0, 1 - var(--since-drop) / 0.7, 1)` is
 a flash on a mix drop, `width: calc(var(--set-progress) * 100%)` is a progress bar, and with

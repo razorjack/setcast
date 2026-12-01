@@ -60,7 +60,11 @@ Each effect's built-in reactions are default routes on documented targets (`fx-<
 listed below). They follow the theme's patch and precede the project's routes, so a project route
 on the same target replaces one. A route with `range: [0, 0]` silences a reaction. The
 `in:<section>` source, added for effects but usable anywhere, is 1 while a section is current: it
-climbs over `window` seconds after the section starts and drops to 0 when another begins.
+climbs over `window` seconds after the section starts and drops to 0 when another begins. Any
+route source works on an effect target, including a band (`band:40-90`) and your own annotation
+kinds (`since:vj:strobe`, `in:vj:wash`); [modulation](modulation.md) lists them all. When an effect
+samples a route at an earlier moment, as glitch and signal do, a namespaced kind is read with the
+mix of that moment and a band with the audio of that moment.
 
 Live performance `intensity` scales the audio features that every route reads, so it scales the
 audio reactions of effects as it scales visualizers. It does not scale `amount`. Brightness and

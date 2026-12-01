@@ -42,6 +42,7 @@ a version number from one document does not describe another.
 | --- | --- |
 | Credits, participation, sections and cues | [Finite DJ mix model](dj-mix-model.md) |
 | Appearance, layout and audio response | [Theme/component CSS contract](theme-plugin-contract.md) |
+| Modulation routes: audio, bands, annotations and tempo as CSS variables | [Modulation](modulation.md) |
 | Logo, identity, rotating messages and announcements | [Branding](branding.md) |
 | Live input routing and replay journal | [Live input](live-input.md) |
 | Intensity, brightness, blackout and tempo | [Live performance](live-performance.md) |
