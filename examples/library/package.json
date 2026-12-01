@@ -1,0 +1,13 @@
+{
+  "name": "setcast-library-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@setcast/core": "workspace:*",
+    "@setcast/renderer-browser": "workspace:*",
+    "@setcast/themes": "workspace:*"
+  }
+}

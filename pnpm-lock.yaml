@@ -298,6 +298,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/cli
 
+  examples/library:
+    dependencies:
+      '@setcast/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@setcast/renderer-browser':
+        specifier: workspace:*
+        version: link:../../packages/renderer-browser
+      '@setcast/themes':
+        specifier: workspace:*
+        version: link:../../packages/themes
+
   packages/cli:
     dependencies:
       '@clack/prompts':

@@ -233,6 +233,9 @@ async function installPackages(): Promise<void> {
   const overrides = await packageOverrides();
   const dependencies = {
     '@setcast/cli': overrides['@setcast/cli'],
+    '@setcast/core': overrides['@setcast/core'],
+    '@setcast/themes': overrides['@setcast/themes'],
+    '@setcast/renderer-browser': overrides['@setcast/renderer-browser'],
     'setcast-viz-fixture': pathToFileURL(join(temporary, 'setcast-viz-fixture-1.0.0.tgz')).href,
     'setcast-fx-fixture': pathToFileURL(join(temporary, 'setcast-fx-fixture-1.0.0.tgz')).href,
     'setcast-fx-leak': pathToFileURL(join(temporary, 'setcast-fx-leak-0.1.0.tgz')).href,
@@ -679,6 +682,7 @@ output: {width: 640, height: 360, fps: 30}
 `,
   );
   await checkInstalledPreview(cli, project);
+  await exerciseLibrary(project);
   const clip = join(project, 'clip.mp4');
   await run('clip', project, '--at', '0', '--seconds', '10', '--out', clip);
   const bundle = join(project, 'bundle.mp4');
@@ -689,6 +693,36 @@ output: {width: 640, height: 360, fps: 30}
   assert((await readFile(join(project, 'bundle.txt'), 'utf8')).includes('Short fixture'));
   console.log(
     '  installed defaults: CLI preview, clip and bundled video, thumbnail and description',
+  );
+}
+
+/** examples/library/render.mjs as written, beside the installed packages, on a portrait variant. */
+async function exerciseLibrary(project: string) {
+  const script = join(temporary, 'render.mjs');
+  await writeFile(script, await readFile(join(root, 'examples/library/render.mjs')));
+  const variant = (await readFile(join(project, 'setcast.yaml'), 'utf8')).replace(
+    'output: {width: 640, height: 360, fps: 30}',
+    'output: {width: 360, height: 640, fps: 30, file: out/portrait.mp4}',
+  );
+  await writeFile(join(project, 'portrait.yaml'), variant);
+  await command(process.execPath, [script, project, '--config', 'portrait.yaml'], temporary);
+  const out = join(project, 'out/portrait.mp4');
+  await assertVideoFrames(out, 6);
+  const size = await command('ffprobe', [
+    '-v',
+    'error',
+    '-select_streams',
+    'v',
+    '-show_entries',
+    'stream=width,height',
+    '-of',
+    'csv=p=0',
+    out,
+  ]);
+  assert.equal(size.stdout.trim(), '360,640');
+  report.completed.push('library example on an installed configuration variant');
+  console.log(
+    '  installed library example: portrait variant rendered through package entry points',
   );
 }
 
