@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   normalizeMix,
+  effectRoutes,
   resolveEffectConfig,
   SetcastError,
   type ResolvedProject,
@@ -122,10 +123,10 @@ test('preview effect selections are validated, cached per revision and must matc
   const { preview } = await import('./preview/server.ts');
   let files = project;
   let grain = resolveEffectConfig({ name: 'grain' });
-  const loadWithEffects = vi.fn(async (effects: readonly string[]) => ({
-    ...files,
-    effects: effects.map((name) => (name === 'grain' ? grain : resolveEffectConfig({ name }))),
-  }));
+  const loadWithEffects = vi.fn(async (names: readonly string[]) => {
+    const effects = names.map((name) => (name === 'grain' ? grain : resolveEffectConfig({ name })));
+    return { ...files, effects, modulation: [...effectRoutes(effects), ...files.modulation] };
+  });
   const server = await preview(project, { projectDir: '.', port: 0, loadWithEffects });
   const effects = async (query: string) => {
     const response = await fetch(`${server.url}/project.json?effects=${query}`);
