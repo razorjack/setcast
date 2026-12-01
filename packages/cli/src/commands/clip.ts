@@ -15,7 +15,7 @@ import {
   SetcastError,
   type Annotation,
 } from '@setcast/core';
-import type { LoadedProject } from '@setcast/core/node';
+import { CONFIG_FILE, type LoadedProject } from '@setcast/core/node';
 import {
   CONFIG_OPTION,
   parseAt,
@@ -137,10 +137,17 @@ function clipCenters(loaded: LoadedProject, options: ClipOptions): number[] {
   if (!firstDrop) {
     throw new SetcastError(
       'No drop to cut around',
-      `Add a mix-scoped drop annotation to ${loaded.configFile} (or run \`setcast analyze --write\`), or pass --at.`,
+      `Add a mix-scoped drop annotation to ${loaded.configFile} (or run \`${analyzeCommand(loaded, options)}\`), or pass --at.`,
     );
   }
   return [toSeconds(firstDrop.at)];
+}
+
+/** The `setcast analyze --write` command that writes drops into the configuration this clip read. */
+function analyzeCommand(loaded: LoadedProject, options: ClipOptions): string {
+  const words = ['setcast analyze', JSON.stringify(options.dir ?? '.')];
+  if (loaded.configFile !== CONFIG_FILE) words.push('--config', loaded.configFile!);
+  return [...words, '--write'].join(' ');
 }
 
 async function renderClip(
