@@ -32,7 +32,7 @@ Open the address in Chrome and press **Start input**. Then, in another terminal,
 that your run printed when asked, and fire a drop:
 
 ```sh
-read -r -p 'Token: ' SETCAST_TOKEN && export SETCAST_TOKEN
+printf 'Token: ' && IFS= read -r SETCAST_TOKEN && export SETCAST_TOKEN
 curl -s http://127.0.0.1:3210/events \
   -H "X-Setcast-Token: $SETCAST_TOKEN" \
   -d '{"type":"cue","kind":"drop","id":"drop-1"}'
