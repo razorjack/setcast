@@ -180,9 +180,9 @@ instead: once the dwell and fade are up, the row carries the credit and the pane
 opens again if the row leaves the list. A panel the list has fully taken over is not rendered and
 takes no room in the stack, so `.sc-contributors` can be empty while plays contribute; a play
 without a row keeps its panel for the run. `panel: { dwell: 0 }` keeps every panel up.
-DJ emphasis still reflects focus and dwell. passe-partout's label and patina's caption
-sit beside the art rather than over it, so they stay for the whole run in playlist mode too
-(`--since-entry`, `--until-exit`), unless the tracklist lists their play. A shared drop does not
+DJ emphasis still reflects focus and dwell. The passe-partout label sits below the art,
+so it stays for the whole run in playlist mode too
+(`--since-entry`, `--until-exit`), unless the tracklist lists its play. A shared drop does not
 retrigger an entrance; themes can react to its local `--drop-flash` instead.
 
 `panel: false` renders no panels at all. `.sc-contributors` stays, empty, so a layout anchored to

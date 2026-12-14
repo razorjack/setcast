@@ -8,7 +8,6 @@ import { interference } from './interference.ts';
 import { longExposure } from './long-exposure.ts';
 import { masthead } from './masthead.ts';
 import { passePartout } from './passe-partout.ts';
-import { patina } from './patina.ts';
 import { pirate } from './pirate.ts';
 import { quicksilver } from './quicksilver.ts';
 import { relief } from './relief.ts';
@@ -25,7 +24,6 @@ export {
   longExposure,
   masthead,
   passePartout,
-  patina,
   pirate,
   quicksilver,
   relief,
@@ -39,7 +37,6 @@ export const themes: Record<string, Theme> = Object.fromEntries(
     sterileTech,
     escapement,
     longExposure,
-    patina,
     quicksilver,
     bunker,
     vfd,

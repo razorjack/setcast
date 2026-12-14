@@ -69,7 +69,6 @@ setcast inspect --appearance --theme relief   # another theme's
 | `sterile-tech`  | the default: steel and frosted glass around your art, one rust accent, a scan per drop   |
 | `escapement`    | white paper, your art through a band of cyan glass, pixel capitals, a beat-ticking dial  |
 | `long-exposure` | a night shot of your art: its lamps flaring, one sodium-amber trail, lime lowercase      |
-| `patina`        | a worn, hand-tinted print cropped to its subject, tracked capitals, one string under it  |
 | `quicksilver`   | your art in a cobalt glass orb, set in chrome that mirrors its colors, on bright silver  |
 | `bunker`        | your art through an opening in a concrete wall, lit by a work lamp; hazard tape on drops |
 | `vfd`           | a 90s deck's fluorescent display under your art: dot matrix, level meters (`--phosphor`) |
@@ -455,8 +454,8 @@ walks through building one.
 `tracklist: true` keeps a short tracklist on screen: the two listings before the current one,
 the current one and the two after it, gliding on at each new listing. Every built-in theme styles
 it in its own way and places it clear of its panels. Themes that can set it outside your art show
-it without being asked: anamorphic in its letterbox bar, escapement on its paper, patina in its
-header line, passe-partout on the gallery wall and darkroom along its film edge; `tracklist: false`
+it without being asked: anamorphic in its letterbox bar, escapement on its paper,
+passe-partout on the gallery wall and darkroom along its film edge; `tracklist: false`
 hides it there.
 `tracklist: { before: 4, after: 0 }` sets the counts. The list replaces the "next" card, so
 `after: 0` keeps upcoming tracks a surprise. A row is marked as playing while its track is

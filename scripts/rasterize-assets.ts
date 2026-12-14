@@ -8,7 +8,6 @@ const assets: [source: string, width: number, height: number][] = [
   ['packages/cli/templates/bg.svg', 2304, 1296],
   ['packages/themes/textures/grain.svg', 480, 480],
   ['packages/themes/bunker/concrete.svg', 2400, 1350],
-  ['packages/themes/patina/stains.svg', 2400, 1200],
   ['packages/themes/pirate/toner.svg', 1200, 1200],
 ];
 
