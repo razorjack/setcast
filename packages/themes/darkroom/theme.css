@@ -39,10 +39,10 @@
 .theme-darkroom {
   /* paper for the titles, the safelight's amber for the edge printing */
   --paper: oklch(0.93 0.014 80);
-  --safelight: oklch(0.72 0.15 52);
+  --safelight: #ff9743;
   --accent: var(--safelight);
   --fg: var(--paper);
-  --fg-dim: color-mix(in oklab, var(--paper) 58%, transparent);
+  --fg-dim: #cdc4b9;
   --fg-faint: color-mix(in oklab, var(--paper) 38%, transparent);
   --deck-a: var(--safelight);
   --deck-b: oklch(0.8 0.1 85);
@@ -51,8 +51,8 @@
   --hairline: max(1px, 0.07cqw);
   /* the frame between the rebates */
   --edge-x: 3.4cqw;
-  --rebate-top: 7cqh;
-  --rebate-bottom: 15cqh;
+  --rebate-top: 8.5cqh;
+  --rebate-bottom: 18cqh;
   /* the art shows at this brightness wherever the music is loudest */
   --art-luma: 0.42;
   --exposure: pow(
@@ -65,18 +65,30 @@
   background: #000;
 }
 
-/* the print: the art cropped to the frame, too faint to see at first, developing through the
-   set to a quarter of its brightness */
+/* the print: the art cropped to the frame, developing from a faint image to a third of its brightness */
 .theme-darkroom .sc-bg {
   inset: var(--rebate-top) 0 var(--rebate-bottom);
   overflow: clip;
 }
 .theme-darkroom .sc-bg-img {
-  opacity: calc(0.04 + var(--set-progress, 0) * 0.22);
+  opacity: calc(0.22 + var(--set-progress, 0) * 0.11);
   filter: brightness(var(--exposure)) grayscale(0.3);
 }
 .theme-darkroom .sc-bg-vignette {
   background: radial-gradient(120% 110% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55));
+}
+
+.theme-darkroom .sc-bg::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.35cqh;
+  background: linear-gradient(
+    to right,
+    var(--safelight) calc(100% * var(--set-progress, 0)),
+    #7a523a55 0
+  );
+  z-index: 1;
 }
 
 /* the exposure: the last 8 s of the spectrum across the frame, the art where it is loud */
@@ -85,6 +97,7 @@
   height: calc(100cqh - var(--rebate-top) - var(--rebate-bottom));
   color: var(--paper);
   filter: url(./paper.svg#grade) brightness(var(--exposure));
+  opacity: 0.94;
 }
 /* without art the music exposes plain paper */
 .theme-darkroom[data-background='none'] .sc-spectrogram {
@@ -118,7 +131,7 @@
 
 /* the credit: the artist in edge printing, the title in paper, the label quieter */
 .theme-darkroom .sc-panel {
-  --title-gap: 1cqw;
+  --title-gap: 0.56cqw;
   left: var(--edge-x);
   bottom: calc(var(--rebate-bottom) / 2);
   max-width: 56cqw;
@@ -145,7 +158,7 @@
 }
 .theme-darkroom .sc-artist {
   margin-bottom: var(--title-gap);
-  font-size: 0.9cqw;
+  font-size: 1.16cqw;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -153,8 +166,12 @@
   text-box: trim-both cap alphabetic;
 }
 .theme-darkroom .sc-title {
-  font-size: 2.6cqw;
-  font-weight: 500;
+  font-size: 3.35cqw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: clip;
+  overflow-clip-margin: 0.3em;
+  font-weight: 600;
   line-height: 1.04;
   letter-spacing: 0.01em;
   text-box: trim-both cap alphabetic;
@@ -190,15 +207,15 @@
   overflow: clip visible;
 }
 .theme-darkroom[data-presentation='dj'] .sc-panel {
-  --title-gap: 0.8cqw;
+  --title-gap: 0.56cqw;
   width: max-content;
-  max-width: 24cqw;
+  max-width: calc(68cqw / max(1, var(--current-plays)));
   padding-right: 3cqw;
   opacity: 1;
   translate: none;
 }
 .theme-darkroom[data-presentation='dj'] .sc-title {
-  font-size: 2cqw;
+  font-size: clamp(1.8cqw, 5cqw - var(--current-plays) * 0.85cqw, 3.35cqw);
 }
 .theme-darkroom[data-presentation='dj'] .sc-panel[data-focused='false'] {
   color: var(--fg-dim);
@@ -250,14 +267,14 @@
 /* the tracklist: edge printing along the upper rebate, one frame per listing, the current one in
    the middle; it moves on by a frame with each listing, as film does through the camera */
 .theme-darkroom .sc-tracklist {
-  --frame: 22cqw;
+  --frame: 25cqw;
   top: 0;
   right: 0;
   left: 0;
   width: auto;
   height: var(--rebate-top);
   font-family: var(--font-display);
-  font-size: 0.9cqw;
+  font-size: 1.05cqw;
   color: var(--fg-dim);
   mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
 }
