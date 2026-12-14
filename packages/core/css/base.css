@@ -102,7 +102,8 @@
   opacity: var(--level, 0);
 }
 
-.sc-mycelium {
+.sc-mycelium,
+.sc-spill {
   position: absolute;
   pointer-events: none;
   mix-blend-mode: plus-lighter;

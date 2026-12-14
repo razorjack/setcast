@@ -208,6 +208,12 @@ export const MyceliumConfigSchema = visualizerSchema('mycelium', {
 });
 export type MyceliumConfig = z.infer<typeof MyceliumConfigSchema>;
 
+export const SpillConfigSchema = visualizerSchema('spill', {
+  gain: numberSetting('gain', 0.1, 4).default(1),
+  lights: numberSetting('lights', 0.005, 0.3).default(0.052),
+});
+export type SpillConfig = z.infer<typeof SpillConfigSchema>;
+
 const bloomBandsError = `bands must be one or two audio features: ${FEATURE_SOURCES.join(', ')}.`;
 
 /** The art's own lights, glowing with the music. */
@@ -278,6 +284,7 @@ visualizers.add({ name: 'ridgeline', schema: RidgelineConfigSchema });
 visualizers.add({ name: 'overview', schema: OverviewConfigSchema, wholeSet: true, audio: false });
 visualizers.add({ name: 'bloom', schema: BloomConfigSchema });
 visualizers.add({ name: 'mycelium', schema: MyceliumConfigSchema });
+visualizers.add({ name: 'spill', schema: SpillConfigSchema });
 visualizers.add({ name: 'field', schema: FieldConfigSchema });
 visualizers.add({ name: 'tunnel', schema: TunnelConfigSchema });
 visualizers.add({ name: 'constellation', schema: ConstellationConfigSchema });

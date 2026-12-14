@@ -7,11 +7,12 @@ import { escapement } from './escapement.ts';
 import { interference } from './interference.ts';
 import { longExposure } from './long-exposure.ts';
 import { masthead } from './masthead.ts';
-import { passePartout } from './passe-partout.ts';
 import { mycelium } from './mycelium.ts';
+import { passePartout } from './passe-partout.ts';
 import { pirate } from './pirate.ts';
 import { quicksilver } from './quicksilver.ts';
 import { relief } from './relief.ts';
+import { spill } from './spill.ts';
 import { sterileTech } from './sterile-tech.ts';
 
 export {
@@ -23,11 +24,12 @@ export {
   interference,
   longExposure,
   masthead,
-  passePartout,
   mycelium,
+  passePartout,
   pirate,
   quicksilver,
   relief,
+  spill,
   sterileTech,
 };
 
@@ -47,6 +49,7 @@ export const themes: Record<string, Theme> = Object.fromEntries(
     anamorphic,
     relief,
     mycelium,
+    spill,
     darkroom,
   ].map((theme) => [theme.name, theme]),
 );

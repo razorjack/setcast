@@ -2,6 +2,7 @@ import './css.ts';
 
 export { Background } from './components/Background.tsx';
 export { Mycelium, MyceliumConfigSchema, type MyceliumConfig } from './components/Mycelium.tsx';
+export { Spill, SpillConfigSchema, type SpillConfig } from './components/Spill.tsx';
 export { Bloom, BloomConfigSchema, type BloomConfig } from './components/Bloom.tsx';
 export {
   Constellation,
