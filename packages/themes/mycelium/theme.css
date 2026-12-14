@@ -61,7 +61,8 @@
       0 0.1cqw 0.65cqw #000,
       0 0 1.8cqw #000;
   }
-  .sc-contributors:has(.sc-slot)::before {
+  &[data-presentation='dj'] .sc-contributors:has(.sc-slot)::before,
+  &[data-presentation='playlist'] .sc-slot::before {
     content: '';
     position: absolute;
     inset: -16cqh -6cqw -10cqh -10cqw;
@@ -190,7 +191,8 @@
       bottom: 5cqh;
       --stack-gap: 1.25cqh;
     }
-    .sc-contributors:has(.sc-slot)::before {
+    &[data-presentation='dj'] .sc-contributors:has(.sc-slot)::before,
+    &[data-presentation='playlist'] .sc-slot::before {
       background: linear-gradient(transparent, #030607a8 40%, #030607ed);
     }
     .sc-title {
