@@ -76,7 +76,11 @@ const surroundingRadius = ({ width, height }: Size) =>
   Math.max(1, Math.round((Math.max(width, height) * SURROUNDINGS) / 2));
 
 /** The mean of the square of `radius` around each pixel, clipped to the image, from running sums. */
-function boxMeans(values: Float32Array, { width, height }: Size, radius: number): Float32Array {
+export function boxMeans(
+  values: Float32Array,
+  { width, height }: Size,
+  radius: number,
+): Float32Array {
   const stride = width + 1;
   const sums = new Float64Array(stride * (height + 1));
   for (let row = 0; row < height; row++) {
