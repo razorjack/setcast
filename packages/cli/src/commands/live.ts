@@ -42,7 +42,7 @@ export async function run(argv: string[]): Promise<void> {
   const loaded = await loadLiveProject(positionals[0] ?? '.', { themes, theme: values.theme });
   loaded.warnings.forEach((warning) => log.warn(warning));
   const catalog: ThemeCatalog = {
-    choices: themeChoices(loaded.packageThemes),
+    choices: themeChoices(loaded),
     load: async (theme, effects) => {
       if (effects) {
         throw new SetcastError(

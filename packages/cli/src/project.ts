@@ -1,5 +1,10 @@
 import { resolve } from 'node:path';
-import type { RenderOptions, ResolvedProject, RendererName } from '@setcast/core';
+import {
+  hasImageBackground,
+  type RenderOptions,
+  type ResolvedProject,
+  type RendererName,
+} from '@setcast/core';
 import {
   CONFIG_FILE,
   loadProject,
@@ -7,7 +12,7 @@ import {
   readWholeSet,
   readsWholeSet,
   type LoadedProject,
-  type PackageThemeListing,
+  type LoadedLiveProject,
   type WholeSetReader,
 } from '@setcast/core/node';
 import { themes } from '@setcast/themes';
@@ -57,8 +62,11 @@ function sourcedWarning({ configFile }: LoadedProject, warning: string): string 
 }
 
 /** The themes a loaded project can name, as a theme menu lists them: built-ins, then its packages'. */
-export function themeChoices(packageThemes: readonly PackageThemeListing[]) {
-  const builtIn = Object.values(themes).map(({ name, description }) => ({ name, description }));
+export function themeChoices({ packageThemes, project }: LoadedProject | LoadedLiveProject) {
+  const hasImage = hasImageBackground(project.background, project.mix?.plays);
+  const builtIn = Object.values(themes)
+    .filter((theme) => !theme.requiresImage || hasImage)
+    .map(({ name, description }) => ({ name, description }));
   const packaged = packageThemes.map(({ name, description }) => ({ name, description }));
   return [...builtIn, ...packaged];
 }

@@ -65,6 +65,17 @@ export function backgroundKind(path: string | null): 'none' | 'image' | 'video' 
   return isVideoFile(path) ? 'video' : 'image';
 }
 
+export function hasImageBackground(
+  background: string | null | undefined,
+  plays: readonly { background?: string }[] = [],
+): boolean {
+  return (
+    !!background &&
+    !isVideoFile(background) &&
+    !plays.some((play) => play.background && isVideoFile(play.background))
+  );
+}
+
 export type BackgroundFit = 'auto' | 'cover' | 'contain';
 
 export interface Size {

@@ -122,6 +122,24 @@ annotations: [{ kind: drop, at: 14 }]
     });
   });
 
+  test('themes that read a photograph require still art, including play overrides', async () => {
+    const photo = { test: { ...theme, requiresImage: true } };
+    const yaml = 'audio: assets/mix.wav\ntheme: test\n';
+    const image = 'background: assets/bg.png\n';
+    for (const art of [
+      '',
+      'background: clip.mp4',
+      image + 'plays: [{ at: 0, title: X, background: clip.mp4 }]',
+    ]) {
+      await expect(load(yaml + art, 'photo', photo)).rejects.toThrow(
+        /requires a still image background/,
+      );
+    }
+    await expect(load(yaml + image, 'photo', photo)).resolves.toMatchObject({
+      project: { theme: 'test' },
+    });
+  });
+
   test('a track background must exist too', async () => {
     await expect(
       load(

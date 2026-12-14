@@ -12,6 +12,7 @@ import type { Registry } from '../registry.ts';
 import {
   brandingWarnings,
   requirePluginAssets,
+  requireThemeImage,
   composeCss,
   parseConfigYaml,
   readConfigText,
@@ -62,6 +63,7 @@ export async function loadLiveProject(
   await requireSequencePresets(root, config);
   const themeSource = options.theme === undefined ? LIVE_CONFIG : THEME_OPTION;
   const theme = await resolveTheme(options.theme ?? config.theme, root, themes, themeSource);
+  requireThemeImage(theme, config);
   if (config.background) await requireFile(root, config.background, 'background', LIVE_CONFIG);
   if (config.branding?.logo)
     await requireFile(root, config.branding.logo, 'branding.logo', LIVE_CONFIG);

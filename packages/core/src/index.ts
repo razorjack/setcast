@@ -215,6 +215,7 @@ export {
   REFERENCE_LUMA,
   artBehind,
   backgroundKind,
+  hasImageBackground,
   backgroundVars,
   backgroundWarnings,
   coverCrop,

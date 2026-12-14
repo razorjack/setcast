@@ -64,7 +64,7 @@ export async function run(argv: string[]): Promise<void> {
  */
 function themeCatalog(loaded: LoadedProject, own: string | undefined): ThemeCatalog {
   return {
-    choices: themeChoices(loaded.packageThemes),
+    choices: themeChoices(loaded),
     load: (theme, effects) =>
       loadSelection(loaded.dir, { configFile: loaded.configFile!, theme: theme ?? own, effects }),
     builtIns: themes,

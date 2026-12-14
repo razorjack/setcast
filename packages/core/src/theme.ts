@@ -10,6 +10,8 @@ export interface Theme {
   description?: string;
   /** Absolute path to the theme stylesheet. Relative `url()`s inside it are inlined at load. */
   cssFile: string;
+  /** The theme needs a still image as its backdrop throughout the set. */
+  requiresImage?: boolean;
   modulation: ModRouteInput[];
   /**
    * What the theme draws when `setcast.yaml` has no `visualizer:` key, written the same way: one
@@ -44,6 +46,7 @@ export interface Theme {
 export function extendTheme(parent: Theme, child: Theme): Theme {
   return {
     ...child,
+    requiresImage: child.requiresImage ?? parent.requiresImage,
     modulation: [...parent.modulation, ...child.modulation],
     visualizer: child.visualizer ?? parent.visualizer,
     effects: child.effects ?? parent.effects,

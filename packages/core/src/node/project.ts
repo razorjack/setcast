@@ -12,7 +12,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { ProjectConfigSchema, type ProjectConfig, type ProjectConfigInput } from '../config.ts';
-import { backgroundWarnings } from '../background.ts';
+import { backgroundWarnings, hasImageBackground } from '../background.ts';
 import { isVideoFile } from '../export/file-types.ts';
 import { logoEnlargement, type Announcement, type Branding } from '../branding.ts';
 import { ConfigError, SetcastError, describeValue, zodIssues } from '../errors.ts';
@@ -160,6 +160,7 @@ async function loadFrom(
   const themeSource = themeOverride === undefined ? source.label : THEME_OPTION;
   const theme = await resolveTheme(themeName, root, packages.themes, themeSource);
 
+  requireThemeImage(theme, config);
   await requireAssets(root, config, source.label);
   const mix = compileMix(config, await probeDuration(config.audio, root));
   requireAnnouncements(config.announcements, toSeconds(mix.duration));
@@ -188,6 +189,18 @@ async function loadFrom(
     packageThemes,
     warnings: await loadWarnings(root, project, { config, input, label: source.label }),
   };
+}
+
+export function requireThemeImage(
+  theme: Theme,
+  config: { background?: string; plays?: readonly { background?: string }[] },
+) {
+  if (theme.requiresImage && !hasImageBackground(config.background, config.plays)) {
+    throw new SetcastError(
+      `${themeLabel(theme)} requires a still image background.`,
+      'Set background to an image file and use images for any per-play backgrounds.',
+    );
+  }
 }
 
 async function loadWarnings(

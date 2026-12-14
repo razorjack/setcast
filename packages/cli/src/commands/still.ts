@@ -84,7 +84,7 @@ async function runCommand(options: StillCommandOptions, loaded: LoadedProject): 
  * user's art: the built-ins, then its package themes.
  */
 async function grabEveryTheme(options: StillCommandOptions, loaded: LoadedProject): Promise<void> {
-  const names = themeChoices(loaded.packageThemes).map((theme) => theme.name);
+  const names = themeChoices(loaded).map((theme) => theme.name);
   const stills = await planEveryTheme(options, names);
   const column = Math.max(...names.map((name) => name.length));
   const reader = new WholeSetReader();

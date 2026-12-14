@@ -15,6 +15,13 @@ beforeAll(async () => {
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
+test('a live image theme needs a still background too', async () => {
+  const photo = { ...themes['sterile-tech']!, requiresImage: true };
+  await expect(loadLiveProject(dir, { themes: { 'sterile-tech': photo } })).rejects.toThrow(
+    /requires a still image background/,
+  );
+});
+
 test('loads defaults without a configuration, audio file or duration probe', async () => {
   const { project, warnings } = await loadLiveProject(dir, { themes });
   expect(project).toMatchObject({
