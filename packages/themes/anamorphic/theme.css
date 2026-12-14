@@ -1,6 +1,3 @@
-/* anamorphic: the set as a film. The art in a 2.39:1 band between bars of its own deepest tone,
-   the credits set in the bars; a drop opens the frame, a breakdown narrows it. */
-
 @font-face {
   font-family: 'Jost';
   font-style: normal;
@@ -17,523 +14,178 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
 .theme-anamorphic {
-  /* the bars take the art's hue at the depth of a projected black */
-  --tint: var(--bg-color-1, oklch(0.5 0.01 250));
-  --matte-color: oklch(from var(--tint) 0.075 0.014 h);
-  --ink: oklch(from var(--tint) 0.94 0.012 h);
-  --accent: oklch(from var(--tint) 0.8 0.07 h);
-  --fg: var(--ink);
-  --fg-dim: color-mix(in oklab, var(--ink) 56%, transparent);
-  --fg-faint: color-mix(in oklab, var(--ink) 40%, transparent);
-  --deck-a: var(--accent);
-  --font-display: 'Jost', 'Futura', 'Century Gothic', sans-serif;
-  --font-mono: var(--font-display);
-  --hairline: max(1px, 0.06cqw);
-
-  /* a drop pulls the bars back over about a beat; they return over the next 8 s */
-  --open-in: clamp(0, var(--since-drop, 60) / 0.4, 1);
-  --open-out: clamp(0, 1 - (var(--since-drop, 60) - 0.4) / 8, 1);
-  --open: calc(
-    var(--open-in) * (2 - var(--open-in)) * var(--open-out) * var(--open-out) *
-      (3 - 2 * var(--open-out)) * var(--drop-intensity, 1)
-  );
-  /* the credits leave the bars as they open and come back as they close */
-  --in-matte: clamp(0, 1 - var(--open) * 1.8, 1);
-
-  /* a breakdown narrows the band to 2.76:1 over 3 s, and so do the 10 s before a drop */
-  --breakdown-in: clamp(0, var(--since-breakdown, 60) / 3, 1);
-  --buildup-in: clamp(0, var(--since-buildup, 60) / 3, 1);
-  --narrowing: max(var(--narrow-section, 0), var(--tension) * 0.6);
-  --narrow: calc(var(--narrowing) * var(--narrowing) * (3 - 2 * var(--narrowing)));
-  --band-aspect: calc(2.39 + var(--narrow) * 0.37);
-
-  /* the bars' height (--bar is the stage's tempo signal); lengths resolve where they are used */
-  --matte: calc((100cqh - 100cqw / var(--band-aspect)) / 2 * (1 - var(--open)));
-
-  font-family: var(--font-display);
-  color: var(--ink);
-  background: var(--matte-color);
-}
-.theme-anamorphic[data-section='breakdown'] {
-  --narrow-section: var(--breakdown-in);
-}
-/* a buildup keeps the narrow band of the breakdown before it, or narrows on its own */
-.theme-anamorphic[data-section='buildup'] {
-  --after-breakdown: clamp(0, (var(--since-drop, 60) - var(--since-breakdown, 60)) * 1000, 1);
-  --narrow-section: max(var(--after-breakdown) * var(--breakdown-in), var(--buildup-in));
-}
-
-/* the bars: one box whose top and bottom borders cover the art outside the band */
-.theme-anamorphic::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-block: var(--matte) solid var(--matte-color);
-  pointer-events: none;
-}
-.theme-anamorphic
-  :is(.sc-spectrum, .sc-header, .sc-contributors, .sc-panel, .sc-next, .sc-tracklist) {
-  z-index: 2;
-}
-
-/* the art untouched */
-.theme-anamorphic .sc-bg-img {
-  filter: brightness(pow(var(--bg-exposure, 1), var(--bg-correction, 0)));
-}
-/* Framed "common top", like a film cropped to 2.39:1: the bars hide the art's bottom, where
-   heads and horizons rarely are, unless its detail sits low. It tilts back to center as they
-   open. The art's height is a lower bound, as tall as the frame or as wide art shown whole. */
-.theme-anamorphic[data-background='image'] .sc-bg-img {
-  --art-height: min(100cqh, 100cqw / var(--bg-aspect));
-  --art-hidden: max(0px, (var(--art-height) - 100cqw / 2.39) / 2);
-  --focus-shift: clamp(
-    -1 * var(--art-hidden),
-    1.15 * (0.12 * var(--art-height) - (var(--bg-focus-y) - 0.5) * 100cqh),
-    var(--art-hidden)
-  );
-  translate: 0 calc(var(--focus-shift) * (1 - var(--open)));
-}
-/* without art the band is a lit screen with nothing projected on it yet */
-.theme-anamorphic[data-background='none'] .sc-bg {
-  background: radial-gradient(
-    90% 120% at 50% 45%,
-    oklch(from var(--tint) 0.19 0.01 h),
-    oklch(from var(--tint) 0.12 0.01 h)
-  );
-}
-.theme-anamorphic .sc-bg-vignette {
-  background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgb(0 0 0 / 0.28));
-}
-.theme-anamorphic .sc-bloom-glow {
-  filter: brightness(1.2);
-}
-
-/* the lower bar's edge is the spectrum: the bar itself rises with the music */
-.theme-anamorphic .sc-spectrum {
-  bottom: calc(var(--matte) - 1px);
-  height: 5.5cqh;
-}
-.theme-anamorphic .sc-spectrum-area {
-  fill: var(--matte-color);
-}
-.theme-anamorphic .sc-spectrum-line {
-  stroke: color-mix(in oklab, var(--accent) 55%, transparent);
-  stroke-width: var(--hairline);
-}
-
-/* the upper bar: the set's title and clock at its ends, up next between them */
-.theme-anamorphic .sc-header {
-  top: calc(var(--matte) / 2);
-  align-items: center;
-  translate: 0 -50%;
-  font-size: 0.74cqw;
-  font-weight: 500;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--fg-dim);
-  opacity: var(--in-matte);
-}
-/* a long title wraps into two lines short of the tracklist's first column and up next */
-.theme-anamorphic .sc-set-title {
-  max-width: 22cqw;
-  line-height: 1.7;
-  text-wrap: balance;
-}
-.theme-anamorphic .sc-clock {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.14em;
-}
-.theme-anamorphic .sc-clock-total {
-  opacity: 0.55;
-}
-.theme-anamorphic .sc-next {
-  top: calc(var(--matte) / 2);
-  right: auto;
-  bottom: auto;
-  left: 50%;
-  max-width: 50cqw;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 0.9cqw;
-  translate: -50% -50%;
-  white-space: nowrap;
-  opacity: calc(clamp(0, (10 - var(--until-next, 60)) / 1.5, 1) * var(--in-matte));
-}
-.theme-anamorphic .sc-next-label {
-  font-size: 0.66cqw;
-  font-weight: 500;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.theme-anamorphic .sc-next-artist {
-  font-size: 0.9cqw;
-  letter-spacing: 0.03em;
-  color: var(--fg-dim);
-}
-.theme-anamorphic .sc-next-title {
-  font-size: 1.15cqw;
-  font-weight: 300;
-  letter-spacing: 0.06em;
-}
-
-/* the credits: centered in the lower bar like an opening title, fading in as they space out.
-   The artist is the one line in capitals; the label below the title is quieter than it. */
-.theme-anamorphic .sc-panel {
-  --entering: clamp(0, 1 - var(--presence, 1), 1);
-  --title-gap: 1.1cqw;
-  opacity: calc(clamp(0, var(--presence, 1) * 1.3 - 0.15, 1) * var(--in-matte));
-  text-align: center;
-}
-.theme-anamorphic[data-presentation='playlist'] .sc-panel {
-  left: 0;
-  right: 0;
-  bottom: calc(var(--matte) / 2);
-  max-width: none;
-  translate: 0 50%;
-}
-.theme-anamorphic .sc-panel-head {
-  display: none;
-}
-.theme-anamorphic .sc-artist {
-  margin-bottom: var(--title-gap);
-  padding-left: 0.26em;
-  font-size: 0.8cqw;
-  font-weight: 500;
-  letter-spacing: calc(0.26em + var(--entering) * 0.24em);
-  text-transform: uppercase;
-  color: var(--fg-dim);
-  text-box: trim-both cap alphabetic;
-}
-.theme-anamorphic .sc-title {
-  font-size: 2cqw;
-  font-weight: 300;
-  line-height: 1.1;
-  letter-spacing: 0.07em;
-  text-box: trim-both cap alphabetic;
-}
-.theme-anamorphic .sc-label,
-.theme-anamorphic .sc-credit-details {
-  margin-top: var(--title-gap);
-  font-size: 0.78cqw;
-  letter-spacing: 0.03em;
-  color: var(--fg-faint);
-  text-box: trim-both cap alphabetic;
-}
-.theme-anamorphic .sc-label + .sc-credit-details {
-  margin-top: 0.6cqw;
-}
-
-/* DJ: the current plays as co-credits side by side, a hairline between them. Their lines share
-   subgrid rows, so the titles sit on one line; a slot opens in width, so the row re-centers. */
-.theme-anamorphic[data-presentation='dj'] .sc-contributors {
-  left: 50%;
-  bottom: calc(var(--matte) / 2);
-  width: max-content;
-  max-width: 94cqw;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(5, auto);
-  justify-content: center;
-  translate: -50% 50%;
-}
-.theme-anamorphic[data-presentation='dj'] :is(.sc-slot, .sc-panel) {
-  grid-row: 1 / -1;
-  display: grid;
-  grid-template-rows: subgrid;
-  justify-items: center;
-  align-items: start;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-slot {
-  position: relative;
-  width: calc-size(max-content, size * var(--fit));
-  height: auto;
-  margin: 0;
-  padding-inline: calc(var(--fit) * 2.4cqw);
-  overflow: clip visible;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-slot + .sc-slot::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 15%;
-  bottom: 15%;
-  width: var(--hairline);
-  background: var(--fg-dim);
-  opacity: calc(var(--fit) * 0.5 * var(--in-matte));
-}
-.theme-anamorphic[data-presentation='dj'] .sc-panel {
-  --title-gap: 0.9cqw;
-  width: max-content;
-  max-width: 28cqw;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-panel[data-focused='false'] {
-  color: color-mix(in oklab, var(--ink) 62%, transparent);
-}
-.theme-anamorphic[data-presentation='dj'] .sc-panel-head {
-  grid-row: 1;
-  display: flex;
-  margin-bottom: 0.5cqw;
-  font-size: 0.56cqw;
-  font-weight: 600;
-  letter-spacing: 0.3em;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-eyebrow {
-  display: none;
-}
-.theme-anamorphic .sc-deck {
-  text-transform: uppercase;
-  color: var(--deck);
-}
-.theme-anamorphic[data-presentation='dj'] .sc-artist {
-  grid-row: 2;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-title {
-  grid-row: 3;
-  font-size: 1.55cqw;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-label {
-  grid-row: 4;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-credit-details {
-  grid-row: 5;
-}
-.theme-anamorphic[data-presentation='dj'] .sc-panel:not(:has(.sc-label)) .sc-credit-details {
-  grid-row: 4;
-}
-.theme-anamorphic .sc-contributor-count {
-  display: none;
-}
-.theme-anamorphic .sc-overflow {
-  grid-row: 1 / -1;
-  align-self: center;
-  padding-left: 2.4cqw;
-  font-size: 0.6cqw;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-
-/* the tracklist: an end-credits roll in the upper bar, artist and title either side of a center
-   line, cue number and time at its ends. Each line sits by its distance from the current listing,
-   so the roll moves up a line with each listing, and the bar's edges fade the lines beyond. */
-.theme-anamorphic .sc-tracklist {
-  --step: 3.1cqh;
-  top: 0;
-  right: auto;
-  left: 50%;
-  width: 46cqw;
-  height: var(--matte);
-  translate: -50% 0;
-  font-family: var(--font-display);
-  color: var(--ink);
-  opacity: var(--in-matte);
-  mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
-}
-.theme-anamorphic .sc-tracklist-heading {
-  display: none;
-}
-.theme-anamorphic .sc-tracklist-rows {
-  position: absolute;
-  inset: 0;
-}
-.theme-anamorphic .sc-tracklist-row {
-  --distance: min(abs(var(--row-offset)), 3);
-  --tier: 0.62;
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: auto;
-  display: grid;
-  grid-template-columns: 3.4em minmax(0, 1fr) 2.6em minmax(0, 1fr) 3.4em;
-  grid-template-areas: 'index artist gutter title time';
-  align-items: baseline;
-  column-gap: 0;
-  padding-block: 0.35cqw;
-  overflow: visible;
-  translate: 0 calc(-50% + var(--row-offset) * var(--step));
-  font-size: 0.62cqw;
-  line-height: 1.2;
-  white-space: nowrap;
-  opacity: calc(var(--row-presence) * var(--tier) * (1 - var(--distance) * 0.24));
-}
-.theme-anamorphic .sc-tracklist-row[data-state='played'] {
-  --tier: 0.45;
-}
-/* a current line brightens over a second as its play comes in and dims over the last second of
-   its run, so the roll changes light the way end credits do, never in a cut */
-.theme-anamorphic .sc-tracklist-row[data-state='current'] {
-  --tier: min(
-    0.62 + 0.38 * clamp(0, var(--since-entry, 60), 1),
-    0.45 + 0.55 * clamp(0, var(--until-exit, 60), 1)
-  );
-}
-.theme-anamorphic :is(.sc-tracklist-index, .sc-tracklist-time) {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.12em;
-  color: var(--fg-dim);
-}
-.theme-anamorphic .sc-tracklist-index {
-  grid-area: index;
-}
-.theme-anamorphic .sc-tracklist-time {
-  display: block;
-  grid-area: time;
-  justify-self: end;
-}
-.theme-anamorphic .sc-tracklist-artist {
-  grid-area: artist;
-  overflow: hidden;
-  font-size: 0.86cqw;
-  letter-spacing: 0.03em;
-  text-align: right;
-  text-overflow: ellipsis;
-  color: var(--fg-dim);
-}
-.theme-anamorphic .sc-tracklist-title {
-  grid-area: title;
-  overflow: hidden;
-  font-size: 1.1cqw;
-  font-weight: 300;
-  letter-spacing: 0.06em;
-  text-overflow: ellipsis;
-  color: var(--ink);
-}
-/* the current lines: a hairline under them that opens from the center as the listing runs, and
-   in DJ mode the deck on the center line */
-.theme-anamorphic .sc-tracklist-row[data-state='current'] {
-  background: linear-gradient(var(--accent), var(--accent)) center bottom /
-    calc(var(--row-progress) * 50%) var(--hairline) no-repeat;
-}
-.theme-anamorphic .sc-tracklist-row[data-state='current'] .sc-tracklist-artist {
-  color: color-mix(in oklab, var(--ink) 80%, transparent);
-}
-.theme-anamorphic .sc-tracklist-row[data-state='current'] .sc-tracklist-title {
-  font-weight: 400;
-}
-.theme-anamorphic .sc-tracklist-row[data-state='current'][data-deck]::after {
-  content: attr(data-deck);
-  grid-area: gutter;
-  justify-self: center;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--deck);
-}
-
-/* portrait (9:16): the band is a window across the middle, the credits below it, and a drop
-   opens it only part of the way, so the credits stay */
-@container (aspect-ratio < 1) {
-  .theme-anamorphic::after,
-  .theme-anamorphic
-    :is(.sc-spectrum, .sc-header, .sc-contributors, .sc-panel, .sc-next, .sc-tracklist) {
-    --matte: calc((100cqh - 100cqw / var(--band-aspect)) / 2 * (1 - var(--open) * 0.25));
-    --in-matte: 1;
+  --font-display: Jost;
+  --font-mono: Jost;
+  --accent: #e7c99b;
+  --fg: #fff5e3;
+  background: #080807;
+  --matte: calc(15cqh - 6cqh * var(--drop-flash));
+  .sc-bg {
+    inset: var(--matte) 0;
   }
-  .theme-anamorphic .sc-spectrum {
-    height: 2.4cqh;
+  .sc-bg-img {
+    filter: brightness(calc(0.96 * pow(var(--bg-exposure, 1), var(--bg-correction, 0.38))))
+      sepia(0.24) saturate(0.75);
   }
-  .theme-anamorphic .sc-header {
-    font-size: 1.6cqw;
+  .sc-bg-vignette {
+    background:
+      radial-gradient(ellipse at center, #04081291, transparent 75%),
+      linear-gradient(180deg, #09142444, transparent 55%, #090a0d70);
   }
-  .theme-anamorphic .sc-set-title {
-    max-width: none;
+  .sc-bloom {
+    opacity: 0.14;
   }
-  .theme-anamorphic .sc-next {
-    top: auto;
-    bottom: calc(100cqh - var(--matte) + 5cqh);
-    max-width: 88cqw;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.6cqh;
-    translate: -50% 0;
+  .sc-header {
+    top: 6cqh;
+    letter-spacing: 0.23em;
+    font-size: 1.1cqw;
+  }
+  &[data-presentation] .sc-contributors {
+    inset: 50% auto auto 5cqw;
+    width: 90cqw;
+    translate: 0 -50%;
     text-align: center;
-    white-space: normal;
+    text-shadow:
+      0 0.14cqw 0.65cqw #000,
+      0 0 3cqw #000;
   }
-  .theme-anamorphic .sc-next-label {
-    font-size: 1.5cqw;
+  .sc-panel {
+    padding-block: 1.2cqh;
   }
-  .theme-anamorphic .sc-next-artist {
-    font-size: 2.1cqw;
+  .sc-artist {
+    font-weight: 450;
+    font-size: 1.6cqw;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
   }
-  .theme-anamorphic .sc-next-title {
-    font-size: 3.4cqw;
+  .sc-title {
+    font-size: 6.25cqw;
+    font-weight: 320;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin: 1.1cqw 0 1cqw;
+    padding-left: 0.16em;
+    padding-inline: 0.16em;
   }
-  .theme-anamorphic[data-presentation='playlist'] .sc-panel {
-    left: 7cqw;
-    right: 7cqw;
-    text-wrap: balance;
+  .sc-label,
+  .sc-credit-details {
+    font-weight: 400;
+    font-size: 1.45cqw;
+    color: #ffefd6;
+    letter-spacing: 0.05em;
   }
-  .theme-anamorphic .sc-panel {
-    --title-gap: 3.6cqw;
+  .sc-spectrum {
+    height: 6cqh;
+    bottom: var(--matte);
+    opacity: 0.84;
   }
-  .theme-anamorphic .sc-artist {
-    font-size: 2.1cqw;
+  .sc-spectrum-line {
+    stroke-width: 0.09cqw;
+    stroke: var(--accent);
   }
-  .theme-anamorphic .sc-title {
-    font-size: 6.4cqw;
-  }
-  .theme-anamorphic :is(.sc-label, .sc-credit-details) {
-    font-size: 2cqw;
-  }
-  .theme-anamorphic[data-presentation='dj'] .sc-contributors {
-    width: 86cqw;
-    display: block;
-  }
-  .theme-anamorphic[data-presentation='dj'] :is(.sc-slot, .sc-panel) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .theme-anamorphic[data-presentation='dj'] .sc-slot {
+  .sc-tracklist {
+    inset: auto 4.5cqw 3cqh;
     width: auto;
-    height: calc-size(auto, size * var(--fit));
-    margin-top: calc(var(--fit) * 3cqh);
-    padding: 0;
-    overflow: visible clip;
+    letter-spacing: 0.05em;
+    font-size: 1.25cqw;
+    height: 2.4em;
+    mask-image: linear-gradient(to right, transparent, #000 10% 90%, transparent);
   }
-  .theme-anamorphic[data-presentation='dj'] .sc-slot:first-of-type {
-    margin-top: 0;
+  .sc-tracklist-row {
+    gap: 0.7cqw;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 30cqw;
+    height: auto;
+    justify-content: center;
+    align-items: baseline;
+    translate: calc(-50% + var(--row-offset) * 31cqw) 0;
+    padding-inline: 0.4em;
   }
-  .theme-anamorphic[data-presentation='dj'] .sc-slot + .sc-slot::before {
-    inset: calc(var(--fit) * -1.5cqh) auto auto 50%;
-    width: 8cqw;
-    height: var(--hairline);
-    translate: -50% 0;
+  .sc-tracklist-time {
+    display: none;
   }
-  /* the slot clips its height, so the panel keeps room for the label's descenders */
-  .theme-anamorphic[data-presentation='dj'] .sc-panel {
-    --title-gap: 2.8cqw;
-    max-width: none;
-    padding-bottom: 1cqw;
+  .sc-tracklist-index {
+    margin-right: 0.4cqw;
   }
-  .theme-anamorphic[data-presentation='dj'] .sc-panel-head {
-    font-size: 1.3cqw;
-    margin-bottom: 2cqw;
+  .sc-spectrum-area {
+    fill: none;
   }
-  .theme-anamorphic[data-presentation='dj'] .sc-title {
-    font-size: 4.6cqw;
+  .sc-header,
+  .sc-tracklist {
+    text-shadow: 0 0.1em 0.35em #000;
   }
-  /* the roll between the header and the band */
-  .theme-anamorphic .sc-tracklist {
-    --step: 3.3cqh;
-    top: calc(var(--matte) / 2 + 2.5cqh);
-    width: 86cqw;
-    height: calc(var(--matte) / 2 - 5cqh);
+  .sc-panel-head {
+    position: static;
+    float: none;
+    justify-content: center;
+    margin-bottom: 0.4em;
   }
-  .theme-anamorphic .sc-tracklist-row {
-    padding-block: 0.8cqw;
-    font-size: 1.35cqw;
+  .sc-tracklist-rows {
+    position: relative;
   }
-  .theme-anamorphic .sc-tracklist-artist {
-    font-size: 1.9cqw;
+  .sc-tracklist-row[data-state='current'] {
+    color: var(--accent);
   }
-  .theme-anamorphic .sc-tracklist-title {
-    font-size: 2.6cqw;
+  .sc-next {
+    inset: auto 4.5cqw 2cqh auto;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 1em;
+    text-shadow: 0 0.1em 0.3em black;
+  }
+  .sc-next-label {
+    grid-row: 1/3;
+    align-self: center;
+  }
+  .sc-next-title {
+    grid-column: 2;
+  }
+  @container (aspect-ratio >= 1) {
+    &[data-presentation] .sc-contributors:has(.sc-slot ~ .sc-slot) {
+      --stack-gap: 1cqh;
+      .sc-title {
+        font-size: 4.45cqw;
+        margin: 0.55cqw 0;
+      }
+    }
+    &[data-presentation] .sc-contributors:has(.sc-slot ~ .sc-slot ~ .sc-slot) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2cqw;
+      .sc-title {
+        font-size: 3.2cqw;
+      }
+    }
+    .sc-slot:only-of-type .sc-title {
+      font-size: clamp(3.2cqw, 202cqw / max(1, var(--title-length)), 6.25cqw);
+    }
+  }
+  @container (aspect-ratio < 1) {
+    .sc-header {
+      font-size: 2.45cqw;
+    }
+    .sc-title {
+      font-size: 7.8cqw;
+      letter-spacing: 0.08em;
+    }
+    .sc-artist {
+      font-size: 3cqw;
+    }
+    .sc-label,
+    .sc-credit-details {
+      font-size: 2.7cqw;
+    }
+    .sc-tracklist {
+      inset: auto 4.5cqw 4cqh;
+      width: auto;
+      font-size: 2.7cqw;
+    }
+    .sc-tracklist-row {
+      width: 72cqw;
+      translate: calc(-50% + var(--row-offset) * 76cqw) 0;
+    }
   }
 }
