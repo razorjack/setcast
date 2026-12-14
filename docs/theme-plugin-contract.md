@@ -149,6 +149,10 @@ over its height, so `width: min(80cqw, 70cqh * var(--bg-aspect))` fits it in a b
 neither. Visualizers that draw with the art itself (`fill: art`, `bloom`) follow the art the theme
 shows: `.sc-art` when it is displayed, else `.sc-bg-img`.
 
+The `.sc-mycelium` and `.sc-spill` canvases draw additive light over the fitted photograph.
+Their themes disable image drift. The visualizers skip video, missing art and transparent output.
+A theme with `requiresImage: true` requires a project image and permits only images as play overrides.
+
 Stage variables include `--current-plays`, `--set-progress`, `--section-time`,
 `--since-drop`, `--until-drop`, `--since-breakdown`, `--until-breakdown`,
 `--since-buildup`, `--until-buildup`, `--since-rewind`, `--until-rewind`,

@@ -14,7 +14,7 @@ track, a clock runs through the set, and the visuals move with the music.
 
 It is made for DJs who publish their mixes on YouTube and want more than a still image over the
 audio, without spending an evening in a video editor for every set. You describe the set in one
-YAML file and pick a built-in theme. Themes are plain CSS, so if you can edit a stylesheet you can
+YAML file and pick one of 15 themes. Themes are plain CSS, so if you can edit a stylesheet you can
 change anything on screen, and you never need JavaScript. The default look is dark, sterile
 sci-fi, made for neurofunk, techstep and jungle; the other themes range from a photocopied rave
 flyer to the fluorescent display of a 90s CD deck.
@@ -50,7 +50,7 @@ flyer to the fluorescent display of a 90s CD deck.
 
 Switch themes with one line in `setcast.yaml` (`theme: afterhours`), or try one without editing
 anything: `setcast still --theme afterhours`. `setcast still --theme all` grabs the same moment in
-every theme, one image each, to see which one suits your art. Each theme brings its own
+each compatible theme, one image each, to see which one suits your art. Each theme brings its own
 visualizers and reactions, so the name alone gives you the look as designed. A theme can also be
 a path to your own `.css`, or come from a [plugin package](docs/theme-plugins.md) that you list in
 `plugins:`; a package theme can extend a built-in one and change only what it declares.
@@ -68,17 +68,37 @@ setcast inspect --appearance --theme relief   # another theme's
 | --------------- | ---------------------------------------------------------------------------------------- |
 | `sterile-tech`  | the default: steel and frosted glass around your art, one rust accent, a scan per drop   |
 | `escapement`    | white paper, your art through a band of cyan glass, pixel capitals, a beat-ticking dial  |
-| `long-exposure` | a night shot of your art: its lamps flaring, one sodium-amber trail, lime lowercase      |
+| `long-exposure` | a slanting amber oscilloscope trail across a night photograph, with lime lowercase type  |
 | `quicksilver`   | your art in a cobalt glass orb, set in chrome that mirrors its colors, on bright silver  |
-| `bunker`        | your art through an opening in a concrete wall, lit by a work lamp; hazard tape on drops |
-| `interference`  | your art in color on a corrupted signal: channels split with the bass, tears on the drop |
-| `pirate`        | a photocopied rave flyer: grey copy, taped slips, a torn fluoro strip (`--fluoro`)       |
+| `bunker`        | a yellow stencil poster, diagonal hazard stripes, monochrome art and three level meters  |
+| `interference`  | cyan tears across a cropped image, a split white trace and offset magenta lettering      |
+| `pirate`        | a hot-pink photocopy with tilted strips of type, yellow tape and a torn black spectrum   |
 | `afterhours`    | warm and late: your art in amber evening light, its lamps glowing, credits on rose glass |
-| `passe-partout` | your art untouched as a framed print on a wall in its colors, a museum label beside it   |
+| `passe-partout` | a framed print with an italic caption and a typeset tracklist on ivory paper             |
 | `masthead`      | your art full bleed, the track set in its emptiest part like a magazine's cover lines    |
-| `anamorphic`    | the set as a film: your art in a 2.39:1 band, the credits in the bars, drops open it     |
-| `relief`        | the music as a ridgeline plot: lines in your art's colors, raised into its terrain       |
-| `darkroom`      | the music exposes your art: a spectrogram prints it where the set is loud, black between |
+| `anamorphic`    | centered film titles over a widescreen picture, with a tracklist in the lower matte      |
+| `relief`        | a ridgeline plot on gridded paper, with an orange playhead and a column for credits      |
+| `darkroom`      | a spectrogram exposes the picture between black film edges as an orange line marks time  |
+| `mycelium`      | gold and cyan pulses follow the edges in your photo, with italic credits at lower right   |
+| `spill`         | shafts of light from your photo’s highlights, with condensed type at lower left           |
+
+### Using your own photograph
+
+Mycelium and Spill require a still image in `background`. A play can supply its own image
+in `plays[].background`. When that play takes focus, Setcast recomputes the paths or light
+sources for the new picture. The players and `still --theme all` omit these two built-ins
+if the project has no background or uses a video.
+
+```yaml
+theme: mycelium
+background: assets/forest.jpg
+backgroundFit: cover
+tracklist: true
+```
+
+Set `tracklist: false` for the now-playing layout alone. Set `panel: { dwell: 0 }` to keep
+the current credit visible throughout the play, including beside the tracklist. Relief uses
+the same controls, with the list beside its plot in landscape and below it in portrait.
 
 ## Get started
 
@@ -377,6 +397,8 @@ visualizer:
 | `spectrogram`  | the last seconds of spectrum scrolling left, bass at the bottom                     | `seconds: 4` (at most 8), `gain: 1`, `fill: theme` (or `art`)                                              |
 | `ridgeline`    | the last seconds of spectrum as stacked lines rising up the frame, over the art's relief | `lines: 44`, `seconds: 6` (at most 8), `gain: 1`, `relief: 0.5` (0 to 1), `spread: 0.7`, `fill: theme` (or `art`) |
 | `overview`     | the whole set as a strip under the header, with track and drop marks and a playhead | none                                                                                                       |
+| `mycelium`     | bass and treble attacks traveling along the picture's contours | `gain: 1`, `x: 0.46`, `y: 0.45`, `travel: 0.32` (seconds) |
+| `spill`        | light beams cast by the brightest parts of the picture | `gain: 1`, `lights: 0.052` (share of pixels) |
 | `bloom`        | the art's own lamps, signs and suns glowing with the music                          | `bands: [bass, highs]` (one or two), `gain: 1`, `lights: 0.05` (share of the art), `radius: 0.015`, `smooth: 0.1` |
 | `field` | broad audio-reactive contours drawn with WebGL 2 | `seed: 1`, `speed: 0.3`, `scale: 1`, `gain: 1`, `resolution: 0.5` |
 | `tunnel` | a perspective tunnel of rings and wall spokes flying toward the viewer, WebGL 2 | `seed: 1`, `speed: 0.25`, `sides: 6` (0 is round), `rings: 6`, `spokes: 12`, `twist: 0`, `spin: 3`, `gain: 1`, `resolution: 0.5` |
@@ -401,6 +423,13 @@ which takes a few seconds for a long set. Bloom finds the lights of an image bac
 parts clearly brighter than their surroundings, and lights them with the bands: the first band
 the lights in the art's main color and the white ones, the second those in its second color. A
 video background or a set without art has nothing for it to light.
+
+Mycelium measures attacks in the stereo waveform. Bass sends a broad gold pulse across
+the picture in `travel` seconds (0.05 to 2). The thinner cyan treble pulse takes 55% of
+that time. Set `x` and `y` from 0 to 1 to move the origin across and down the visible
+picture. A drop annotation cannot launch a pulse. Spill traces light from windows, lamps
+and other highlights. Bass and sudden rises in level strengthen the beams, and high
+frequencies brighten the sources. Both visualizers draw only over still images.
 
 Placement and appearance are CSS. Set `--radial-size` and `--vectorscope-size` on `.setcast`,
 which keeps the vectorscope centered in the ring, or `--spectrum-height`, `--meters-top`,
@@ -454,7 +483,7 @@ walks through building one.
 the current one and the two after it, gliding on at each new listing. Every built-in theme styles
 it in its own way and places it clear of its panels. Themes that can set it outside your art show
 it without being asked: anamorphic in its letterbox bar, escapement on its paper,
-passe-partout on the gallery wall and darkroom along its film edge; `tracklist: false`
+passe-partout beside the caption and darkroom along its film edge; `tracklist: false`
 hides it there.
 `tracklist: { before: 4, after: 0 }` sets the counts. The list replaces the "next" card, so
 `after: 0` keeps upcoming tracks a surprise. A row is marked as playing while its track is

@@ -29,8 +29,8 @@ Renders one frame as an image, ready to upload as the YouTube thumbnail.
   --at      the moment to grab; defaults to the first drop, or a quarter into the set
   --out     .png, .jpg or .webp; default: output.file with .png for transparency, otherwise .jpg
   --theme   a built-in theme, a theme of the project's plugins or a .css file to use instead
-            of the configuration's theme:; all grabs one still per theme, built-in and from the
-            project's plugins, named after it (thumb-pirate.jpg)
+            of the configured theme. all grabs one still per compatible built-in and project
+            plugin theme, named after it (thumb-pirate.jpg)
   --config  a YAML file in <dir>, by name only, to read instead of setcast.yaml`;
 
 const EVERY_THEME = 'all';

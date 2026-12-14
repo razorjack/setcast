@@ -172,6 +172,9 @@ A derived theme resolves as follows:
 | `visualizer`, `effects`, `tracklist` | The child's value when it defines the key, including `[]` and `false`; otherwise the parent's |
 | `description` | The child's |
 
+A child of `mycelium` or `spill` inherits the requirement for a still image background.
+This applies even when the child changes the default visualizer.
+
 A child's rules come after its parent's with the same selector, so they win: the example's
 `--accent` replaces `sterile-tech`'s. A derived theme does not have to repeat the parent's fonts;
 they arrive with the parent's CSS.

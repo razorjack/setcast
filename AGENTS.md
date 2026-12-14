@@ -303,7 +303,7 @@ Gotchas:
 - A regular high-contrast pattern over the whole frame (a halftone dot screen, fine stripes) is
   hard to watch: the eye cannot settle on it, and at about 10–20 px per period on a 1080p frame
   it sits where visual strain peaks. Give textures an irregular structure, low contrast or low
-  coverage (pirate's toner dust, not a dot grid).
+  coverage.
 - A theme variable must not reuse the name of a variable the stage sets inline (`--bar`, `--beat`,
   `--since-*`, `--travel-*`, `--bg-*`, …): the inline value overrides the theme's rule on the root, and every
   use of it breaks without an error. Anamorphic calls its bar height `--matte` for that reason.
@@ -320,7 +320,7 @@ Gotchas:
   without it). Keep backdrop blur on small elements such as the panel.
 - A visualizer's `<svg>` is a replaced element: absolutely positioned with `width: auto`, it
   keeps its own width and ignores `right`. To span from `left` to `right`, add
-  `justify-self: stretch` (bristol's overview). The spectrogram's `<canvas>` is one too: with
+  `justify-self: stretch`. The spectrogram's `<canvas>` is one too: with
   `height: auto` between `top` and `bottom` it stays 150 px tall, so give it a `height`.
 - base.css styles the tracklist in `@layer fallback`, so a theme that never styles it still shows
   it in its own type. Any theme rule wins over the layer whatever its specificity, but the
@@ -514,7 +514,7 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
   (`defineEffect`; grain ✓, grade ✓, crt ✓, haze ✓, glitch ✓, vhs ✓, signal ✓); `effects:` takes one block or a list applied in order; see
   `docs/effects.md`. Effects from plugin packages ✓ (`plugins:`, `docs/effect-plugins.md`)
 - visualizers `(RenderFrame, config) → JSX` (spectrum ✓, radial ✓, meters ✓, oscilloscope ✓,
-  vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, field ✓, tunnel ✓,
+  vectorscope ✓, spectrogram ✓, ridgeline ✓, overview ✓, bloom ✓, mycelium ✓, spill ✓, field ✓, tunnel ✓,
   constellation ✓); `visualizer:` takes one block
   or a list drawn in order. Visualizers from plugin packages ✓ (`plugins:`,
   `docs/visualizer-plugins.md`), including overlays ✓ (`examples/setcast-viz-lower-third`)
@@ -522,7 +522,7 @@ list; implemented today: effect, visualizer, theme, tracklist importer):
   providing any number of visualizers, effects, themes and importers, with peers from the host
   and a stylesheet per visualizer or effect ✓ (`docs/plugins.md`)
 - themes: CSS variables + fonts + default modulation patch + default visualizers + layout
-  (16 built in, listed in the README ✓; a bare `.css` path is also a valid theme); themes from
+  (15 built in, listed in the README ✓; a bare `.css` path is also a valid theme); themes from
   plugin packages, optionally extending a built-in or package theme ✓ (`docs/theme-plugins.md`)
 - tracklist importers: plain "MM:SS Artist - Title" ✓ (`ID - ID` dubs ✓), `.cue` ✓, importers
   from plugin packages ✓ (`docs/plugins.md#importers`); Rekordbox/Serato/Traktor history
@@ -788,6 +788,17 @@ milestones in [the delivery history](docs/rendering-and-live-history.md), with h
 and session instructions clearly distinguished from current work. Do not duplicate the backlog here.
 
 ## Decisions
+
+- `withCredits` uses `extendTheme` with the private `credits` parent. Its CSS supplies common
+  playlist and DJ positioning, row motion and typography. Only the children appear in the catalog.
+  The title exposes `--title-length` in Unicode code points so narrow columns can scale the type.
+- Mycelium and Spill declare `requiresImage`. Recorded and live loaders check the project image
+  and play overrides. Theme menus and bulk stills skip incompatible built-ins. `usePhotoLight`
+  prepares each map from the fitted image, retains it through `usePrepared` and draws only the
+  light on a smaller canvas. Both themes disable drift to keep the photograph still between hits.
+- Mycelium measures short stereo waveform windows because the smoothed spectrum can hide attacks
+  under sustained bass. Each contour samples the attack history at its own delay. Keep the
+  calculation independent of annotations, tempo, previous frames and wall time.
 
 - Effects (`effects:`) are scene appearance, resolved like `visualizer:`: the project's key
   replaces `Theme.effects` wholesale, and errors name `effects[i]`. Core registers each effect's
@@ -1519,8 +1530,7 @@ and session instructions clearly distinguished from current work. Do not duplica
   The gaps above and below the title are about two thirds of its cap height. List rows are
   separated by padding, not a hairline each; only the current row keeps its progress rule.
   A designer's review found these problems in every theme: stacked eyebrows, wide tracking and
-  too little room around the title. Bunker's label tape and vfd's annunciator keep their
-  capitals because they imitate hardware that prints them.
+  too little room around the title.
 - Archived research under `docs/research/` is excluded from formatting. Preserve its bytes.
 - `vp run mix-stills` renders tease, shared-drop, overlap, portrait and overflow acceptance images.
 - Composition frame counts exclude any final frame whose time rounds to mix end in microseconds.
@@ -1704,27 +1714,17 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
 - Long-exposure's light trail (the oscilloscope with all its history traces) uses two chained drop
   shadows. Each shadow filters the preceding result, so adding a third wide blur is expensive on
   this large SVG. Tune the two radii for the halo; compare both a drop flash and sustained
-  playback. The trail is drawn in perspective (`rotateY`), with a mask fading its far end toward
-  the credits, so it never crosses the type.
-- Long-exposure puts its vignette above the bloom (`z-index: 1`, everything drawn on the
-  photograph at 2). Bloom glows come from the unfiltered art, so over a darkened, vignetted edge
-  they would otherwise float as white blotches. For the same reason the glow takes the art's
-  correction, and `--lamps` turns it down on bright art: lamps glow in a dark scene, hardly in
-  daylight. Afterhours does the same.
-- Relief never shows the art; its ridgeline reads it. The lines take the art's colors
-  (`fill: art`) and its terrain (`relief: 0.8`), so sets with different art look different
-  although no image is on screen, and a set without art becomes a plain ridgeline plot in warm
-  grey. The plot fills the frame above a band for the credits, so no type sits on the lines; in
-  DJ mode the credits stand side by side in the band. A drop lights the older lines for 1.6 s
-  instead of flashing the frame.
-- Darkroom shows the art only where the music exposes it: a full-frame spectrogram with
+  playback. The diagonal is a 2D rotation, with the credits below the trail.
+- Relief reads the art's terrain with `relief: 0.8` and uses the theme's graphite strokes. The
+  credit column sits to the left of the grid in landscape and below it in portrait.
+- Darkroom uses a spectrogram with
   `fill: art` between two black film rebates. An SVG `feFuncA` in `paper.svg` is its paper grade,
   a contrast curve on the cells' opacity, so quiet cells stay black and loud ones print the art;
   without it, music that is loud across the spectrum exposed the whole frame and the theme read as
   the art behind a filter. The grade is CSS, so a user can soften or replace it. It is tuned on
   real drum and bass (the Stakka & Skynet excerpt); the demo synth is loud in nearly every bin and
-  prints far more of the frame. The art behind the cells, `.sc-bg-img`, develops from 4% to 26%
-  opacity with `--set-progress`, so the set opens on black and ends over a faint print. Both share
+  prints far more of the frame. The art behind the cells, `.sc-bg-img`, develops from 22% to 33%
+  opacity with `--set-progress`, with an orange progress line below the image. Both share
   one `--exposure`, a correction toward luma 0.42, because the cells are the only place the art
   is seen at full strength. The tracklist runs along the upper rebate like edge printing and
   moves on a frame with each listing (`--row-offset` along x).
@@ -1740,15 +1740,8 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   art keeps its colors; a `color` blend layer, clear on the center line and cyan toward the
   edges, makes the band read as cyan glass. Tinting the band with `--bg-color-1` turned beige art
   into mud and neon art into a flat print.
-- Pirate shows `.sc-art` as a picture pasted on the sheet: it fills the frame while that keeps 70%
-  of the art (the `backgroundFit: auto` threshold, computed in CSS with `round()`), else it shows
-  the picture whole on paper, because the copy filter turns the blurred fill of contained art
-  into grey smudges. It therefore ignores an explicit `backgroundFit`. Its spectrum is a strip of
-  fluoro paper torn by an SVG displacement filter, `filter: url(./torn.svg#torn)`; `loadCss`
-  keeps the fragment when it inlines the file, and Chrome applies a filter from a data URI.
-- Bristol prints the art in two inks the same way, through a gradient map in
-  `filter: url(./print.svg#print)`. Its stage root is a bottom-justified flex column, so its
-  stripes stack and an opening stripe lifts the contour.
+- Pirate multiplies the monochrome image into pink paper. Its spectrum uses the SVG displacement
+  filter `url(./torn.svg#torn)`. Keep the fragment when inlining the file.
 - The tracklist's rows are listings, the editorial tracklist; unlisted teases stay out of it, and
   the panel credits them while they play. Position follows listings, state follows
   contributions: the window is anchored on the latest listing group at or before now, and a row
@@ -1761,12 +1754,9 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   has no `tracklist:` key. The project's counts win key by key, and `false` turns a theme's
   default off. The tracklist replaces up next: the stage does not render `.sc-next` with it,
   rather than leaving every theme to hide it, and `after: 0` then shows nothing ahead.
-- Every built-in theme designs its tracklist, but only themes that set it outside the art show it
-  by default (`Theme.tracklist`): anamorphic in its upper bar, escapement on the paper's top left
-  corner, patina in its header line, passe-partout on the wall above the label, darkroom along
-  its upper film rebate. Switching to any
-  theme therefore never covers more of the user's art than the theme already did. The others,
-  which put the list over the art, show it when the project sets `tracklist: true`.
+- Anamorphic, escapement, passe-partout and darkroom show the tracklist by default in the
+  lower matte, on the paper, beside the caption and along the upper film rebate respectively.
+  The other themes show it when the project sets `tracklist: true`.
 - The tracklist glides by interpolating the window's anchor and both edges between the previous
   and the current listing group, so `--row-offset` and `--row-presence` change together and a
   still at any moment shows the same frame as playback. Listing groups closer together than the
@@ -1778,7 +1768,7 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   theme's CSS: hiding a panel with CSS would make it jump, and a play whose row leaves the window
   (or that has none) must keep a panel. Its weight follows the row's `--row-presence`, so the
   panel reopens smoothly when the window glides past its row. `data-listed` lets a theme treat
-  listed credits differently in playlist mode too (passe-partout and patina keep unlisted labels up
+  listed credits differently in playlist mode too (passe-partout keeps unlisted labels up
   for the run). `panel: false` removes panels entirely; loading warns when nothing then credits a
   play.
 - `setcast chapters` preserves compiled timestamps on stdout and prints platform constraints to
@@ -1821,31 +1811,15 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
 - Each theme starts the filter of the art it shows (`.sc-bg-img`, or `.sc-art`) with an exposure
   correction whose strength is `--bg-correction`, the theme's default in the fallback so users can
   override it. The default is applied only where it fixes something visible, judged against the
-  test images. Pirate corrects fully toward `REFERENCE_LUMA`: its `brightness(5.4) contrast(2.1)`
-  turns any bright image into blank paper otherwise. escapement corrects halfway (0.5) toward its
-  own `--art-luma` (0.3), so a dark sleeve and a sunny image both read in its band. long-exposure
-  corrects halfway (0.5): full correction darkens bright art until it disappears. quicksilver
-  leaves the art untouched (0): it shows it in a glass orb on bright silver, where art of any
-  brightness reads. sterile-tech corrects a fifth of the way (0.2), so a sunny image dims a little
-  and keeps its color. afterhours only dims: it corrects halfway toward its own `--art-luma` (0.2)
-  and never brightens darker art, so a dark sleeve stays as it is and a sunny image turns to
-  evening light. bunker also only dims, at 0.6 toward its own `--art-luma` (0.2); its lamp pool
-  and the bloom do the rest. interference corrects halfway (0.5) toward its own `--art-luma` (0.3)
-  and keeps the art's colors; caption boxes keep its type legible. vfd also corrects halfway
-  toward 0.3: the art is the room its display sits in. patina corrects fully toward its own
-  `--art-luma` (0.3), the brightness at which its print shows art; at the demo's 0.09 it showed
-  dark art, the usual drum and bass art, as nothing. bristol corrects fully toward its own
-  `--art-luma` (0.42) before printing the art through its gradient map (`print.svg`), so dark and
-  bright art both use every ink. Verify changes against real art, not the demo art, which is
-  nearly black and flat; the gitignored `demos/backgrounds/` holds a local test set when present
-  (never commit those images).
+  test images. Compare a dark sleeve and bright artwork with and without correction. Local test
+  images live under `demos/backgrounds/` and stay out of version control. Quicksilver leaves the
+  art untouched in the glass orb. Sterile-tech corrects a fifth of the way, so sunny images retain
+  their color. Afterhours only dims. It corrects halfway toward its own `--art-luma` (0.2) and
+  leaves darker art alone. Its bloom comes from the unfiltered file, so reduce the glow over
+  bright art to keep the lamps from turning into white blotches.
 - The art's hues come from a 24-bin hue histogram weighted by chroma times saturation, so a dark
-  but saturated scene still reads as its color, with a minimum share so a few stray pixels in grey
-  art give none. sterile-tech's accents, masthead's and anamorphic's ink, passe-partout's wall,
-  quicksilver's chrome (a sky from the first hue over a ground from the second) and the faint tint
-  of vfd's glass reflection take them, at the theme's own lightness and chroma so contrast stays
-  as designed. interference shows the art in its own colors and keeps its RGB-split ghosts magenta
-  and cyan, and themes whose palette is their identity do not take art colors.
+  but saturated scene still reads as its color. A minimum share excludes stray pixels in grey
+  art. Sterile-tech, masthead and quicksilver use the result at their own lightness and chroma.
 - `--bg-luma-behind` is measured per element, not for fixed zones of the frame: zones would bind
   every theme to the built-in layout, while an element's box follows whatever layout its theme
   gives it. A theme cannot add elements and pseudo-elements inherit from their host, so the fixed
@@ -1877,7 +1851,7 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
 - Loading warns about art the frame enlarges more than 1.5×, naming the side that limits it, and
   notes when `auto` shows art whole. `readImageSize` reads PNG, JPEG and WebP headers itself
   rather than adding an image dependency; other formats are skipped.
-- `setcast still --theme all` loads the project once per built-in theme and names each file
+- `setcast still --theme all` loads the project once per compatible built-in theme and names each file
   after it (`thumb-pirate.jpg`). The CLI prints each configuration warning once per process.
 - Configuration warnings distinguish explicitly written `panel.fade` from its schema default;
   `panel: { dwell: 0 }` is valid without a warning about an unused default fade.
@@ -1895,7 +1869,7 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   names `visualizer[1].bars`, not the list.
 - Built-in themes are one folder each (`theme.css` plus any SVG it draws with) and one
   `src/<name>.ts` with the modulation patch and default visualizers. `escapement`,
-  `long-exposure`, `bristol`, `patina` and `quicksilver` nod to classic drum & bass sleeves
+  `long-exposure` and `quicksilver` nod to classic drum & bass sleeves
   through composition, palette and type only: no artist, title, label or logo, and OFL
   lookalike fonts rather than the sleeve fonts. Textures are SVG turbulence with
   `color-interpolation-filters="sRGB"`; the linearRGB default renders them far lighter than
@@ -1931,14 +1905,10 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   `.sc-bg-img`; reveal renders a copy of each and shows the one that matches, and bloom reads its
   lights from the file itself, so its glow fits either (over a contained background it covers only
   the file). Themes position visualizers
-  and move the background freely (bunker insets and shakes `.sc-bg`, interference translates the
-  image, pirate drops the drift), and CSS alone cannot align a layer with another element's box.
-  interference shows `.sc-art` as a moving ghost, so art copies and bloom follow its offset;
-  quicksilver clips `.sc-art` itself to its orb, so they follow that clip.
-  A clip on `.sc-bg` (escapement, or patina's `overflow: clip` around a `.sc-art`
-  larger than its print) does not apply to the copy, so the shapes show the art also where the
-  theme hides it. Rotating `.sc-bg-img` or the SVG would misplace the copy, so pirate pads and
-  rotates its spectrum only without `fill: art` (`[data-fill='theme']`).
+  and move the background freely. CSS alone cannot align a layer with another element's box.
+  Interference shows `.sc-art` as a moving ghost, so art copies and bloom follow its offset.
+  Quicksilver clips `.sc-art` itself to its orb, so they follow that clip. A clip on `.sc-bg`
+  does not apply to the copy. Rotating `.sc-bg-img` or the SVG would misplace the copy.
 - The spectrogram is a 2D canvas: 120 columns of 64 bins
   is 7,680 cells a frame, too many DOM nodes. It repaints entirely in a layout effect every frame
   from `useAudioHistory`, so it keeps no state across frames, and takes its color from CSS
