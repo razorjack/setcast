@@ -188,6 +188,9 @@ retrigger an entrance; themes can react to its local `--drop-flash` instead.
 `panel: false` renders no panels at all. `.sc-contributors` stays, empty, so a layout anchored to
 `--contributors` keeps its place; without a tracklist, nothing credits the plays.
 
+The title element (`.sc-title`) exposes `--title-length`, the number of Unicode code points in
+the title. Themes can reduce the type size for longer titles without measuring layout.
+
 Each panel sits in a `.sc-slot` that carries its `--presence`. In DJ mode base.css stacks the
 slots in play order, anchored at the bottom of `.sc-contributors`, and sets each slot's height
 to `--presence` times its panel's height. The stack opens as a panel rises into its slot and

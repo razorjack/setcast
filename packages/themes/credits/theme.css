@@ -1,0 +1,185 @@
+.theme-credits {
+  --margin: 4.5cqw;
+  --stack-gap: 1.6cqh;
+  --fg-dim: color-mix(in srgb, var(--fg) 78%, transparent);
+  --font-mono: 'JetBrains Mono', monospace;
+  --caption: 1.12cqw;
+  --brand-top: 12cqh;
+  --brand-bottom: 7cqh;
+}
+
+.theme-credits .sc-bg {
+  overflow: clip;
+}
+.theme-credits :is(.sc-header, .sc-contributors, .sc-tracklist, .sc-next) {
+  z-index: 3;
+}
+.theme-credits
+  :is(.sc-header, .sc-panel-head, .sc-label, .sc-credit-details, .sc-tracklist, .sc-next) {
+  font: 500 var(--caption) / 1.35 var(--font-mono);
+}
+.theme-credits .sc-header {
+  top: 6cqh;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  gap: 2em;
+}
+.theme-credits .sc-clock {
+  flex: none;
+}
+.theme-credits .sc-clock-total {
+  opacity: 0.65;
+}
+
+/* Both presentations position the group. A playlist has one slot in normal flow. */
+.theme-credits[data-presentation] .sc-contributors {
+  position: absolute;
+  left: var(--margin);
+  bottom: 8cqh;
+  width: 44cqw;
+}
+.theme-credits[data-presentation='playlist'] .sc-panel {
+  position: relative;
+  inset: auto;
+  max-width: 100%;
+}
+.theme-credits .sc-slot {
+  opacity: var(--presence);
+  min-width: 0;
+}
+.theme-credits .sc-panel[data-returning='false']:not(:has(.sc-deck)) .sc-panel-head,
+.theme-credits .sc-panel[data-returning='false'] .sc-eyebrow,
+.theme-credits .sc-tracklist-heading {
+  display: none;
+}
+.theme-credits .sc-panel-head {
+  float: right;
+  gap: 1cqw;
+  color: var(--deck);
+}
+.theme-credits .sc-panel[data-focused='false'] {
+  opacity: 0.8;
+}
+.theme-credits .sc-artist {
+  font-size: 2cqw;
+  line-height: 1.15;
+}
+.theme-credits .sc-title {
+  font-size: 5cqw;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  margin: 0.55cqw 0 1.05cqw;
+}
+.theme-credits
+  :is(.sc-artist, .sc-title, .sc-label, .sc-set-title, .sc-tracklist-artist, .sc-next > *) {
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: 0.18em;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.theme-credits :is(.sc-label, .sc-credit-details) {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--fg-dim);
+}
+.theme-credits .sc-label:has(+ .sc-credit-details) {
+  max-width: 60%;
+}
+.theme-credits .sc-label + .sc-credit-details {
+  margin-left: 1cqw;
+}
+.theme-credits .sc-next {
+  top: 15cqh;
+  bottom: auto;
+  gap: 0.25em;
+  opacity: clamp(0, (8 - var(--until-next, 60)) / 1.5, 1);
+}
+.theme-credits .sc-next-label {
+  font-size: 0.8em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.theme-credits .sc-next-title {
+  font-weight: 700;
+  font-size: 1.28em;
+}
+.theme-credits .sc-tracklist {
+  top: 15cqh;
+  width: 36cqw;
+  color: var(--fg);
+  max-height: 60cqh;
+  overflow: clip;
+}
+.theme-credits .sc-tracklist-row {
+  gap: 0.8em;
+  line-height: 2;
+}
+.theme-credits .sc-tracklist-artist {
+  max-width: 42%;
+}
+.theme-credits .sc-tracklist-title {
+  color: inherit;
+}
+.theme-credits .sc-tracklist-index {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.theme-credits .sc-tracklist-row[data-state='current'] {
+  font-weight: 700;
+  background: linear-gradient(var(--deck), var(--deck)) left bottom /
+    calc(100% * var(--row-progress)) max(1px, 0.07cqw) no-repeat;
+}
+.theme-credits .sc-tracklist-row:not([data-state='current']) {
+  opacity: calc(0.72 * var(--row-presence));
+}
+.theme-credits .sc-tracklist-time {
+  display: inline;
+  order: 5;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (aspect-ratio < 1) {
+  .theme-credits :is(.sc-header, .sc-contributors, .sc-next, .sc-tracklist) {
+    --caption: 2.45cqw;
+  }
+  .theme-credits[data-presentation] .sc-contributors {
+    width: 91cqw;
+  }
+  .theme-credits .sc-header {
+    top: 4cqh;
+  }
+  .theme-credits .sc-tracklist {
+    top: 11cqh;
+    width: 91cqw;
+    max-height: 32cqh;
+  }
+  .theme-credits .sc-next {
+    top: 11cqh;
+    max-width: 70cqw;
+  }
+}
+
+.theme-credits {
+  .sc-slot:only-of-type .sc-title {
+    overflow-clip-margin: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--title-lines, 2);
+  }
+  .sc-overflow,
+  .sc-contributor-count {
+    font-size: var(--caption);
+    grid-column: 1/-1;
+  }
+  .sc-overflow {
+    margin-top: 0.5em;
+  }
+  .sc-contributor-count {
+    margin-bottom: 0.5em;
+  }
+}

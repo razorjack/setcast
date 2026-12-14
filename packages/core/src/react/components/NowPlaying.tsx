@@ -185,7 +185,9 @@ function Credit({ current }: { current: CurrentPlay }) {
   return (
     <>
       {recording.artist && <p className="sc-artist">{recording.artist}</p>}
-      <h1 className="sc-title">{recording.title}</h1>
+      <h1 className="sc-title" style={{ '--title-length': Array.from(recording.title).length }}>
+        {recording.title}
+      </h1>
       {label && <p className="sc-label">{label}</p>}
       {(contribution.tags?.length || contribution.parts?.length || contribution.tail) && (
         <p className="sc-credit-details">
