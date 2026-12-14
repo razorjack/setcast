@@ -1,6 +1,3 @@
-/* long-exposure: the art as a night shot, its lamps flaring with the music, one sodium-amber light
-   trail through the dark half of the frame, the credits lit in lime lowercase. */
-
 @font-face {
   font-family: 'Unbounded';
   font-style: normal;
@@ -49,868 +46,152 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
 .theme-long-exposure {
-  --black: #030303;
-  --core: #fff3c4;
-  --amber: #ffb400;
-  --orange: #ff5a1f;
-  --red: #b3160b;
-  --lime: #7dff3a;
-  --fg: #f4f0e6;
-  --fg-dim: #8c877c;
-  --accent: var(--amber);
-  --accent-2: var(--lime);
-  --deck-a: var(--amber);
-  --deck-b: var(--lime);
-  --deck-c: var(--orange);
-  --deck-d: #c04bff;
-  --font-display: 'Unbounded', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --hairline: max(1px, 0.05cqw);
-  --art-gain: pow(var(--bg-exposure, 1), var(--bg-correction, 0.5));
-  /* lamps burn in a dark scene and hardly show in daylight: 1 on dark art, 0.2 on bright art */
-  --lamps: clamp(0.2, (0.55 - var(--bg-luma, 0)) * 3.5, 1);
-  --oscilloscope-height: 16cqh;
-
-  /* how bright the trail burns: the drop blows the exposure out, the run-up to it charges it */
-  --burn: calc(var(--mod-trail-glow, 1) * (1 + var(--drop-flash) * 0.8 + var(--tension) * 0.4));
-  /* 1 for the length of a rewind, when the trail runs mirrored */
-  --rewinding: clamp(0, (0.6 - var(--since-rewind, 60)) * 1000, 1);
-
-  /* the credits hang in the darkest, emptiest part of the shot; bottom left without art. Up next
-     takes the other end of their row. The trail runs through the half away from them, tilted
-     away from them, and recedes toward them, so it has faded before it reaches them. */
-  --credits-top: auto;
-  --credits-right: auto;
-  --credits-bottom: var(--margin);
-  --credits-left: var(--margin);
-  --credits-margin: 0;
-  --credits-align: start;
-  --slide: -6cqw;
-  --next-top: auto;
-  --next-right: var(--margin);
-  --next-bottom: var(--margin);
-  --next-left: auto;
-  --next-align: end;
-  --header-top: var(--margin);
-  --header-bottom: auto;
-  --trail-y: 36cqh;
-  --trail-tilt: 5deg;
-  --trail-turn: -38deg;
-  --trail-far: to right;
-  background: var(--black);
-}
-.theme-long-exposure[data-bg-calm$='right'] {
-  --credits-left: auto;
-  --credits-right: var(--margin);
-  --credits-align: end;
-  --slide: 6cqw;
-  --next-left: var(--margin);
-  --next-right: auto;
-  --next-align: start;
-  --trail-tilt: -5deg;
-  --trail-turn: 38deg;
-  --trail-far: to left;
-}
-.theme-long-exposure:is([data-bg-calm='top'], [data-bg-calm='bottom']) {
-  --credits-left: 0;
-  --credits-right: 0;
-  --credits-margin: 0 auto;
-  --credits-align: center;
-  --slide: 0cqw;
-  --trail-tilt: 0deg;
-}
-/* credits along the top push the set's name and clock down to the bottom edge */
-.theme-long-exposure[data-bg-calm^='top'] {
-  --credits-top: var(--margin);
-  --credits-bottom: auto;
-  --next-top: var(--margin);
-  --next-bottom: auto;
-  --header-top: auto;
-  --header-bottom: var(--margin);
-  --trail-y: 62cqh;
-  --trail-tilt: -5deg;
-}
-.theme-long-exposure[data-bg-calm='top-right'] {
-  --trail-tilt: 5deg;
-}
-.theme-long-exposure:is([data-bg-calm='left'], [data-bg-calm='right']) {
-  --credits-top: 0;
-  --credits-bottom: 0;
-  --credits-margin: auto 0;
-  --next-top: calc(var(--margin) + 5cqh);
-  --next-bottom: auto;
-  --trail-y: 81cqh;
-  --trail-tilt: 2deg;
-}
-.theme-long-exposure[data-bg-calm='right'] {
-  --trail-tilt: -2deg;
-}
-.theme-long-exposure[data-bg-calm='bottom'] {
-  --next-top: calc(var(--margin) + 5cqh);
-  --next-bottom: auto;
-}
-.theme-long-exposure[data-bg-calm='top'] {
-  --next-top: auto;
-  --next-bottom: calc(var(--margin) + 5cqh);
-}
-
-/* a breakdown lets the trail cool from sodium to embers */
-.theme-long-exposure[data-section='breakdown'] {
-  --core: #ffb08a;
-  --amber: #ff5a1f;
-  --orange: #c42412;
-  --red: #5e0a05;
-}
-
-/* background: the art as a night photograph, its shadows deep, its colors rich */
-.theme-long-exposure .sc-bg-img {
-  filter: brightness(var(--art-gain)) saturate(1.45) contrast(1.4)
-    brightness(calc(0.66 + var(--mod-exposure, 0) + var(--drop-flash) * 0.5));
-}
-/* the vignette is the lens, so it darkens the flaring lamps too: it sits over the bloom, and
-   everything drawn on the photograph sits over it */
-.theme-long-exposure .sc-bg-vignette {
-  z-index: 1;
-  background:
-    radial-gradient(120% 100% at 60% 45%, transparent 35%, rgb(0 0 0 / 0.75) 95%),
-    linear-gradient(to top, rgb(0 0 0 / 0.6), transparent 35%);
-}
-.theme-long-exposure
-  :is(
-    .sc-oscilloscope,
-    .sc-vectorscope,
-    .sc-spectrum,
-    .sc-radial,
-    .sc-meters,
-    .sc-spectrogram,
-    .sc-overview,
-    .sc-header,
-    .sc-tracklist,
-    .sc-panel,
-    .sc-contributors,
-    .sc-next
-  ) {
-  z-index: 2;
-}
-/* without art: an empty night sky, the city's sodium glow low on the horizon */
-.theme-long-exposure[data-background='none'] .sc-bg {
-  background:
-    radial-gradient(70% 45% at 55% 108%, rgb(255 110 20 / 0.2), transparent),
-    radial-gradient(140% 70% at 50% 110%, rgb(120 50 10 / 0.25), transparent);
-}
-/* the art's own lamps burn with the music, the way they flare in a long exposure. The glow comes
-   from the art as it is, so it takes the art's correction too. */
-.theme-long-exposure .sc-bloom-glow {
-  filter: brightness(calc(1.9 * var(--art-gain) * var(--lamps))) saturate(1.3);
-}
-/* the moment of a drop, and every hard hit after it, flashes the whole frame warm */
-.theme-long-exposure::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  background: radial-gradient(90% 90% at 35% 70%, var(--core), var(--orange) 45%, transparent 80%);
-  mix-blend-mode: screen;
-  opacity: calc(var(--drop-flash) * 0.28 + var(--mod-flare, 0) * 0.08);
-}
-
-/* the scopes: light painted with a hand-held torch, hottest at the core */
-.theme-long-exposure .sc-vectorscope,
-.theme-long-exposure .sc-oscilloscope {
-  mix-blend-mode: screen;
-  filter: drop-shadow(0 0 calc(0.22cqw * var(--burn)) var(--amber))
-    drop-shadow(0 0 calc(1.1cqw * var(--burn)) var(--orange));
-}
-.theme-long-exposure .sc-vectorscope-line,
-.theme-long-exposure .sc-oscilloscope-line {
-  stroke: var(--core);
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.theme-long-exposure .sc-vectorscope-trail,
-.theme-long-exposure .sc-oscilloscope-trail {
-  stroke: color-mix(in oklab, var(--amber), var(--red) calc(var(--age) * 100%));
-  stroke-linejoin: round;
-  opacity: calc((1 - var(--age)) * 0.7);
-}
-.theme-long-exposure .sc-vectorscope-grid,
-.theme-long-exposure .sc-oscilloscope-axis {
-  stroke: none;
-}
-.theme-long-exposure .sc-vectorscope {
-  scale: calc(1 - 2 * var(--rewinding)) 1;
-}
-.theme-long-exposure .sc-vectorscope-line {
-  stroke-width: 2.4;
-}
-.theme-long-exposure .sc-vectorscope-trail {
-  stroke-width: 1.6;
-}
-/* one streak through the half the credits leave dark, nearest the camera at the edge away
-   from them */
-.theme-long-exposure .sc-oscilloscope {
-  top: calc(var(--trail-y) - var(--oscilloscope-height) / 2);
-  bottom: auto;
-  left: -12cqw;
-  width: 124cqw;
-  rotate: var(--trail-tilt);
-  scale: calc(1 - 2 * var(--rewinding)) 1;
-  transform: perspective(70cqw) rotateY(var(--trail-turn));
-  mask-image: linear-gradient(var(--trail-far), transparent 6%, #000 36%);
-}
-.theme-long-exposure .sc-oscilloscope-line {
-  stroke-width: 0.1cqw;
-}
-.theme-long-exposure .sc-oscilloscope-trail {
-  stroke-width: 0.06cqw;
-}
-
-/* the other visualizers burn in the same sodium light */
-.theme-long-exposure .sc-spectrum,
-.theme-long-exposure .sc-radial,
-.theme-long-exposure .sc-meters,
-.theme-long-exposure .sc-spectrogram {
-  mix-blend-mode: screen;
-  filter: drop-shadow(0 0 calc(0.6cqw * var(--burn)) var(--orange));
-}
-.theme-long-exposure .sc-spectrum rect,
-.theme-long-exposure .sc-radial line {
-  fill: var(--amber);
-  stroke: var(--amber);
-}
-.theme-long-exposure .sc-spectrum-line,
-.theme-long-exposure .sc-radial-line {
-  stroke: var(--core);
-  stroke-width: 0.14cqw;
-}
-.theme-long-exposure .sc-spectrum-area,
-.theme-long-exposure .sc-radial-area {
-  fill: color-mix(in srgb, var(--orange) 30%, transparent);
-}
-.theme-long-exposure .sc-radial circle {
-  stroke: color-mix(in srgb, var(--amber) 40%, transparent);
-}
-.theme-long-exposure .sc-spectrum-peaks rect,
-.theme-long-exposure .sc-meter-peak {
-  fill: var(--core);
-  background: var(--core);
-}
-.theme-long-exposure .sc-spectrogram {
-  color: var(--amber);
-}
-.theme-long-exposure .sc-meter-bar {
-  background: color-mix(in srgb, var(--amber) 10%, transparent);
-}
-.theme-long-exposure .sc-meter-level {
-  background: var(--amber);
-}
-.theme-long-exposure .sc-meter-label {
-  margin-top: 1cqh;
-  font-family: var(--font-display);
-  font-size: 0.8cqw;
-  color: var(--lime);
-}
-.theme-long-exposure .sc-overview-bass,
-.theme-long-exposure .sc-overview-high {
-  fill: color-mix(in srgb, var(--fg-dim) 25%, transparent);
-}
-.theme-long-exposure .sc-overview-played .sc-overview-bass,
-.theme-long-exposure .sc-overview-played .sc-overview-high {
-  fill: var(--amber);
-}
-.theme-long-exposure .sc-overview-mark[data-type='drop'] {
-  stroke: var(--lime);
-  stroke-width: 0.12cqw;
-}
-.theme-long-exposure .sc-overview-head {
-  stroke: var(--core);
-  stroke-width: 0.12cqw;
-}
-
-/* how bright the art is behind each piece of type once the night has darkened it; bright or busy
-   art behind it gets a dark halo, and a deeper pool under the credits */
-.theme-long-exposure :is(.sc-set-title, .sc-clock, .sc-panel, .sc-next, .sc-tracklist) {
-  --glare: clamp(
-    0,
-    (var(--bg-luma-behind, 0) * var(--art-gain) - 0.1) * 4 + var(--bg-detail-behind, 0) * 8,
-    1
-  );
-  --halo:
-    0 0 0.2em rgb(0 0 0 / calc(0.3 + var(--glare) * 0.7)),
-    0 0 0.8em rgb(0 0 0 / calc(0.2 + var(--glare) * 0.6));
-}
-
-/* header: lowercase and wide, the set lit in lime, the clock in sodium */
-.theme-long-exposure .sc-header {
-  top: var(--header-top);
-  bottom: var(--header-bottom);
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 1.05cqw;
-  letter-spacing: 0.02em;
-  text-transform: lowercase;
-  color: var(--lime);
-}
-.theme-long-exposure .sc-set-title {
-  text-shadow:
-    0 0 0.5em color-mix(in srgb, var(--lime) 60%, transparent),
-    var(--halo);
-}
-.theme-long-exposure .sc-clock {
-  font-variant-numeric: tabular-nums;
-  color: var(--amber);
-  text-shadow:
-    0 0 0.5em color-mix(in srgb, var(--amber) 60%, transparent),
-    var(--halo);
-}
-.theme-long-exposure .sc-clock-total {
-  color: color-mix(in oklab, var(--fg) 45%, var(--fg-dim));
-}
-
-/* now playing: no glass, the type floats on a pool of darkness */
-.theme-long-exposure[data-presentation='playlist'] .sc-panel,
-.theme-long-exposure[data-presentation='dj'] .sc-contributors {
-  inset: var(--credits-top) var(--credits-right) var(--credits-bottom) var(--credits-left);
-  height: fit-content;
-  margin: var(--credits-margin);
-  text-align: var(--credits-align);
-}
-.theme-long-exposure[data-presentation='playlist'] .sc-panel {
-  anchor-name: --credits;
-  width: fit-content;
-  max-width: 64cqw;
-}
-.theme-long-exposure .sc-panel {
-  --pool: calc(0.62 + var(--glare) * 0.33);
-  isolation: isolate;
-  opacity: clamp(0, var(--presence, 1) * 1.4, 1);
-  transform: translateX(calc((1 - var(--presence, 1)) * var(--slide)));
-}
-.theme-long-exposure .sc-panel::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -6cqw -9cqw;
-  background: radial-gradient(closest-side, rgb(0 0 0 / var(--pool)) 35%, transparent);
-}
-.theme-long-exposure .sc-panel-head {
-  justify-content: var(--credits-align);
-  gap: 1cqw;
-  margin-bottom: 1.5cqw;
-  font-family: var(--font-mono);
-  font-size: 0.85cqw;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
-  color: var(--fg-dim);
-}
-/* the head shows the deck and where the credit is in the list; it says "now playing" only for
-   a return, and leaves no gap when it has nothing to show */
-.theme-long-exposure .sc-panel[data-returning='false'] .sc-eyebrow {
-  display: none;
-}
-.theme-long-exposure
-  .sc-panel[data-returning='false']
-  .sc-panel-head:not(:has(.sc-deck, .sc-index)) {
-  display: none;
-}
-.theme-long-exposure :is(.sc-panel-head, .sc-label, .sc-credit-details) {
-  text-shadow: var(--halo);
-}
-/* the deck in a thin boxed square, like a label mark */
-.theme-long-exposure .sc-deck {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2.2cqw;
-  height: 2.2cqw;
-  padding-inline: 0.35em;
-  white-space: nowrap;
-  border: 0.1cqw solid color-mix(in srgb, var(--fg) 45%, transparent);
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 1.1cqw;
-  text-transform: lowercase;
-  color: var(--deck);
-  text-shadow: 0 0 0.4em var(--deck);
-}
-.theme-long-exposure .sc-index {
-  font-variant-numeric: tabular-nums;
-}
-.theme-long-exposure .sc-index-sep {
-  margin: 0 0.3em;
-}
-.theme-long-exposure .sc-artist {
-  margin-bottom: 0.5cqw;
-  padding-inline: 0.4cqw;
-  font-weight: 500;
-  font-size: 1.9cqw;
-  letter-spacing: -0.01em;
-  text-transform: lowercase;
-  color: var(--lime);
-  -webkit-text-stroke: 0.1em var(--black);
-  paint-order: stroke fill;
-  transform: skewX(-10deg);
-}
-/* black letters lit from behind: a pale outline and a lime halo */
-.theme-long-exposure .sc-title {
-  font-weight: 900;
-  font-size: 5cqw;
-  line-height: 1.02;
-  letter-spacing: -0.02em;
-  text-transform: lowercase;
-  color: var(--black);
-  -webkit-text-stroke: 0.07em #effce2;
-  paint-order: stroke fill;
-  text-shadow:
-    0 0 0.1em var(--lime),
-    0 0 0.3em color-mix(in srgb, var(--lime) calc(55% + var(--drop-flash) * 45%), transparent);
-  transform: skewX(-10deg);
-  text-wrap: balance;
-}
-.theme-long-exposure .sc-label {
-  margin-top: 1.5cqw;
-  padding-inline: 0.4cqw;
-  font-family: var(--font-mono);
-  font-size: 0.9cqw;
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-  color: var(--amber);
-}
-
-/* up next: the other end of the credits' row */
-.theme-long-exposure .sc-next {
-  inset: var(--next-top) var(--next-right) var(--next-bottom) var(--next-left);
-  height: fit-content;
-  align-items: var(--next-align);
-  gap: 0.55cqw;
-  text-align: var(--next-align);
-  opacity: clamp(0, (8 - var(--until-next, 60)) / 1.5, 1);
-}
-.theme-long-exposure .sc-next-label {
-  font-family: var(--font-mono);
-  font-size: 0.8cqw;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
-  color: var(--fg-dim);
-  text-shadow: var(--halo);
-}
-.theme-long-exposure .sc-next-artist {
-  font-weight: 500;
-  font-size: 1.2cqw;
-  text-transform: lowercase;
-  color: var(--lime);
-  text-shadow: var(--halo);
-}
-.theme-long-exposure .sc-next-title {
-  font-weight: 900;
-  font-size: 2cqw;
-  text-transform: lowercase;
-  color: var(--black);
-  -webkit-text-stroke: 0.07em #effce2;
-  paint-order: stroke fill;
-  text-shadow: 0 0 0.25em var(--lime);
-}
-
-/* tracklist: a row of signs down a night street, where up next would stand. The one playing is
-   lit and paints its own light trail as it runs; those played still glow as they cool, those to
-   come stand unlit. While the list moves on, every sign streaks like a light in a long exposure. */
-.theme-long-exposure .sc-tracklist {
-  --pool: calc(0.55 + var(--glare) * 0.4);
-  --list-align: var(--next-align);
-  inset: var(--next-top) var(--next-right) var(--next-bottom) var(--next-left);
-  width: 27cqw;
-  height: fit-content;
-  isolation: isolate;
-  font-family: var(--font-mono);
-  color: var(--fg-dim);
-  text-align: var(--list-align);
-  text-transform: lowercase;
-}
-/* credits in the middle of an edge leave the trail's near end beside them; the list stands at its
-   faded far end instead */
-.theme-long-exposure:is([data-bg-calm='top'], [data-bg-calm='bottom']) .sc-tracklist {
-  --list-align: start;
-  inset: calc(var(--margin) + 5cqh) auto auto var(--margin);
-}
-.theme-long-exposure[data-bg-calm='top'] .sc-tracklist {
-  inset: auto auto calc(var(--margin) + 5cqh) var(--margin);
-}
-.theme-long-exposure .sc-tracklist::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -4cqw -7cqw;
-  background: radial-gradient(closest-side, rgb(0 0 0 / var(--pool)) 40%, transparent);
-}
-.theme-long-exposure .sc-tracklist-heading {
-  margin-bottom: 0.4cqw;
-  font-size: 0.8cqw;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
-  text-shadow: var(--halo);
-}
-/* a row reaches past the list's edges so its halo is not cut, and the edge a row closes or opens
-   at fades rather than slicing through the letters */
-.theme-long-exposure .sc-tracklist-row {
-  --near: clamp(0.3, 1.15 - abs(var(--row-offset)) * 0.2, 1);
-  --moving: sin(mod(var(--row-offset), 1) * 180deg);
-  --sign: color-mix(in oklab, var(--fg) 58%, var(--black));
-  --streak: 0 calc(var(--moving) * 0.35em) calc(var(--moving) * 0.25em)
-    color-mix(in srgb, currentColor calc(var(--moving) * 45%), transparent);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: var(--list-align);
-  column-gap: 0.6cqw;
-  margin-inline: -1.5cqw;
-  padding: calc(0.4cqw * var(--row-presence)) 1.5cqw;
-  line-height: 1.25;
-  opacity: calc(var(--row-presence) * var(--near));
-  mask-image: linear-gradient(#000 calc(100% - (1 - var(--row-presence)) * 3cqw), transparent);
-}
-/* artist and times on the first line, the title on its own below them, as wide as its words */
-.theme-long-exposure .sc-tracklist-row::after {
-  content: '';
-  flex-basis: 100%;
-  order: 1;
-}
-.theme-long-exposure :is(.sc-tracklist-index, .sc-tracklist-time, .sc-tracklist-artist) {
-  font-size: 0.72cqw;
-  letter-spacing: 0.06em;
-  text-shadow: var(--halo);
-}
-.theme-long-exposure .sc-tracklist-index {
-  font-variant-numeric: tabular-nums;
-}
-/* times stamped in sodium orange, like the date a camera burns into the corner of a night shot */
-.theme-long-exposure .sc-tracklist-time {
-  display: inline;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in oklab, var(--amber) 45%, var(--fg-dim));
-}
-.theme-long-exposure .sc-tracklist-artist {
-  overflow: hidden;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-/* padded so the clip that cuts a long title short leaves its glow whole */
-.theme-long-exposure .sc-tracklist-title {
-  order: 2;
-  position: relative;
-  min-width: 0;
-  max-width: calc(100% + 1.2cqw);
-  margin-inline: -0.6cqw;
-  padding: 0.3cqw 0.6cqw 0.45cqw;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 1.25cqw;
-  letter-spacing: 0.01em;
-  color: var(--sign);
-  text-shadow: var(--streak), var(--halo);
-}
-.theme-long-exposure .sc-tracklist-row[data-state='upcoming'] .sc-tracklist-artist {
-  color: color-mix(in oklab, var(--fg-dim) 80%, var(--black));
-}
-/* the afterglow cools from sodium to embers the longer ago it played */
-.theme-long-exposure .sc-tracklist-row[data-state='played'] {
-  --age: clamp(0, (-0.5 - var(--row-offset)) / 3, 1);
-  --sign: color-mix(
-    in oklab,
-    color-mix(in oklab, var(--amber), var(--red) calc(var(--age) * 100%)) 50%,
-    var(--fg-dim)
-  );
-}
-.theme-long-exposure .sc-tracklist-row[data-state='current'] {
-  --sign: var(--lime);
-}
-.theme-long-exposure .sc-tracklist-row[data-state='current'][data-deck] {
-  --sign: var(--deck);
-}
-.theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-title {
-  text-shadow:
-    var(--streak),
-    0 0 0.5em color-mix(in srgb, var(--sign) 60%, transparent),
-    var(--halo);
-}
-.theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-time {
-  color: var(--amber);
-}
-.theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-artist {
-  color: var(--fg);
-}
-/* the index in the thin boxed square of the deck mark */
-.theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-index {
-  padding: 0 0.3em;
-  border: 0.08cqw solid color-mix(in srgb, var(--fg) 45%, transparent);
-  color: var(--sign);
-  text-shadow: 0 0 0.4em var(--sign);
-}
-/* the light trail the playing title paints under itself, its hot head where it has got to */
-.theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-title::after {
-  content: '';
-  position: absolute;
-  left: 0.6cqw;
-  bottom: 0.18cqw;
-  width: calc((100% - 1.2cqw) * var(--row-progress));
-  height: 0.12cqw;
-  border-radius: 0.06cqw;
-  background: linear-gradient(to right, transparent, var(--amber) 55%, var(--core));
-  box-shadow: 0 0 0.25cqw var(--orange);
-}
-.theme-long-exposure
-  .sc-tracklist-row[data-state='current'][data-focused='false']
+  --font-display: Unbounded;
+  --accent: #ff9e38;
+  --fg: #f7ffd0;
+  background: #020603;
+  .sc-bg-img {
+    filter: brightness(pow(var(--bg-exposure, 1), var(--bg-correction, 0.38))) sepia(0.42)
+      hue-rotate(15deg) saturate(1.5);
+  }
+  .sc-bg-vignette {
+    background:
+      linear-gradient(#040604aa, transparent 28%, #05080666 53%, #040604 97%),
+      linear-gradient(110deg, #3b580944, transparent 55%, #b8441222);
+  }
+  .sc-header {
+    font-size: 1.15cqw;
+    text-shadow: 0 0 0.5cqw #000;
+  }
+  .sc-clock {
+    color: #e1ff76;
+  }
+  .sc-oscilloscope {
+    height: 30cqh;
+    bottom: 45cqh;
+    rotate: -7deg;
+    scale: 1.16;
+    filter: drop-shadow(0 0 0.25cqw #ff5300)
+      drop-shadow(0 0 calc(1.2cqw * var(--mod-trail-glow, 1)) #ff5b00);
+  }
+  .sc-oscilloscope-line {
+    stroke: #fff1b7;
+    stroke-width: 0.22cqw;
+  }
+  .sc-oscilloscope-trail {
+    stroke: color-mix(in srgb, #ff4717, #ffcb00 calc(100% * var(--age)));
+    translate: 0 calc(var(--age) * 5cqh);
+    opacity: calc(0.85 - 0.7 * var(--age));
+    stroke-width: 0.09cqw;
+  }
+  &[data-presentation] .sc-contributors {
+    display: flex;
+    align-items: end;
+    gap: 3cqw;
+    width: 92cqw;
+    bottom: 8cqh;
+  }
+  .sc-slot {
+    flex: 1;
+  }
+  .sc-panel {
+    padding-block: 1cqh;
+    text-transform: lowercase;
+    padding-inline: 1cqw;
+  }
+  .sc-artist {
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    color: #e3fc84;
+  }
+  .sc-title {
+    font-size: clamp(4cqw, calc(11cqw - var(--current-plays) * 3.2cqw), 8cqw);
+    font-weight: 900;
+    letter-spacing: -0.06em;
+    line-height: 1.12;
+    transform: skewX(-11deg);
+    transform-origin: left bottom;
+    color: #eeffad;
+    text-shadow: 0 0 2.4cqw #e3ff6350;
+    padding-inline: 0.07em;
+  }
+  .sc-label {
+    color: #ffb860;
+    font-size: var(--caption);
+  }
+  .sc-bloom {
+    opacity: 0.4;
+  }
+  .sc-header,
+  .sc-contributors {
+    text-shadow: 0 0.1cqw 0.65cqw #000;
+  }
+  .sc-next,
+  .sc-tracklist {
+    background: #030604d9;
+    color: #f7ffd0;
+    padding: 1.15cqw 1.6cqw;
+  }
+  .sc-tracklist-row[data-state='current'] {
+    color: #e3fc84;
+  }
   .sc-tracklist-title {
-  text-shadow: var(--streak), var(--halo);
-}
-
-/* portrait: the credits take the calm top or bottom band, left aligned; the streak crosses the
-   middle, where art of another shape sits */
-@container (aspect-ratio < 1) {
-  .theme-long-exposure :is(.sc-panel, .sc-contributors) {
-    --credits-left: var(--margin);
-    --credits-right: auto;
-    --credits-margin: 0;
-    --credits-align: start;
-    --slide: -6cqw;
+    font-family: var(--font-display);
+    font-size: 0.92em;
+    letter-spacing: -0.03em;
   }
-  .theme-long-exposure .sc-oscilloscope {
-    --oscilloscope-height: 8cqh;
-    --trail-y: 56cqh;
-    --trail-tilt: -10deg;
-    left: -20cqw;
-    width: 140cqw;
-    transform: perspective(120cqw) rotateY(var(--trail-turn));
+  @container (aspect-ratio >= 1) {
+    &[data-presentation] .sc-contributors {
+      left: 3.5cqw;
+    }
+    .sc-slot {
+      height: auto;
+      margin: 0;
+    }
+    .sc-panel-head {
+      float: none;
+      margin-bottom: 0.5em;
+    }
+    .sc-artist {
+      font-size: clamp(1.25cqw, 3cqw - var(--current-plays) * 0.5cqw, 2cqw);
+    }
+    .sc-tracklist {
+      max-height: 40cqh;
+    }
+    .sc-contributors:has(.sc-slot ~ .sc-slot ~ .sc-slot) .sc-title {
+      font-size: 2.45cqw;
+    }
+    .sc-slot:only-of-type .sc-title {
+      font-size: clamp(4.5cqw, 220cqw / max(1, var(--title-length)), 8cqw);
+    }
   }
-  .theme-long-exposure .sc-next {
-    position-anchor: --credits;
-    inset: auto auto calc(anchor(top) + 4cqw) var(--margin);
-    align-items: start;
-    text-align: start;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-next {
-    position-anchor: --contributors;
-  }
-  .theme-long-exposure[data-bg-calm^='top'] .sc-next {
-    inset: calc(anchor(bottom) + 4cqw) auto auto var(--margin);
-  }
-  .theme-long-exposure .sc-header {
-    font-size: 2cqw;
-  }
-  .theme-long-exposure[data-presentation='playlist'] .sc-panel {
-    max-width: 88cqw;
-  }
-  .theme-long-exposure .sc-panel-head {
-    margin-bottom: 2.8cqw;
-    font-size: 1.7cqw;
-  }
-  .theme-long-exposure .sc-deck {
-    min-width: 4cqw;
-    height: 4cqw;
-    font-size: 2cqw;
-  }
-  .theme-long-exposure .sc-artist {
-    margin-bottom: 1cqw;
-    font-size: 3.6cqw;
-  }
-  .theme-long-exposure .sc-title {
-    font-size: 8.4cqw;
-  }
-  .theme-long-exposure .sc-label {
-    margin-top: 2.8cqw;
-    font-size: 1.8cqw;
-  }
-  .theme-long-exposure .sc-next-label {
-    font-size: 1.6cqw;
-  }
-  .theme-long-exposure .sc-next-artist {
-    font-size: 2.4cqw;
-  }
-  .theme-long-exposure .sc-next-title {
-    font-size: 3.6cqw;
-  }
-  /* the list takes the band the credits leave: under the set's name, or above it when the
-     credits hang along the top */
-  .theme-long-exposure .sc-tracklist,
-  .theme-long-exposure[data-bg-calm='bottom'] .sc-tracklist {
-    --list-align: start;
-    inset: calc(var(--margin) + 6cqw) var(--margin) auto;
-    width: auto;
-  }
-  .theme-long-exposure[data-bg-calm^='top'] .sc-tracklist {
-    inset: auto var(--margin) calc(var(--margin) + 6cqw);
-  }
-  .theme-long-exposure .sc-tracklist::before {
-    inset: -8cqw -6cqw;
-  }
-  .theme-long-exposure .sc-tracklist-heading {
-    margin-bottom: 0.8cqw;
-    font-size: 1.6cqw;
-  }
-  .theme-long-exposure .sc-tracklist-row {
-    column-gap: 1.3cqw;
-    margin-inline: -3cqw;
-    padding: calc(0.8cqw * var(--row-presence)) 3cqw;
-    mask-image: linear-gradient(#000 calc(100% - (1 - var(--row-presence)) * 6cqw), transparent);
-  }
-  .theme-long-exposure :is(.sc-tracklist-index, .sc-tracklist-time, .sc-tracklist-artist) {
-    font-size: 1.55cqw;
-  }
-  .theme-long-exposure .sc-tracklist-title {
-    max-width: calc(100% + 2.4cqw);
-    margin-inline: -1.2cqw;
-    padding: 0.6cqw 1.2cqw 0.9cqw;
-    font-size: 2.7cqw;
-  }
-  .theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-index {
-    border-width: 0.16cqw;
-  }
-  .theme-long-exposure .sc-tracklist-row[data-state='current'] .sc-tracklist-title::after {
-    left: 1.2cqw;
-    bottom: 0.36cqw;
-    width: calc((100% - 2.4cqw) * var(--row-progress));
-    height: 0.24cqw;
-    box-shadow: 0 0 0.5cqw var(--orange);
-  }
-}
-
-/* DJ: one pool of darkness under the stack, as deep as the calm area's brightness asks; the
-   focused title is lit, the others are unlit signs */
-.theme-long-exposure[data-presentation='dj'] .sc-contributors {
-  --stack-gap: 1.3cqw;
-  --slot-bleed: 1.2cqw;
-  --calm-glare: clamp(
-    0,
-    (var(--bg-calm-luma, 0) * var(--art-gain) - 0.1) * 4 + var(--bg-calm-detail, 0) * 8,
-    1
-  );
-  isolation: isolate;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-contributors::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -6cqw -10cqw;
-  background: radial-gradient(
-    closest-side,
-    rgb(0 0 0 / calc(0.66 + var(--calm-glare) * 0.3)) 35%,
-    transparent
-  );
-}
-/* deck, artist / title / label, details: each line wraps only when it has something on it */
-.theme-long-exposure[data-presentation='dj'] .sc-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: var(--credits-align);
-  column-gap: 0.7cqw;
-  transform: none;
-  translate: calc((1 - var(--presence, 1)) * var(--slide) / 2) 0;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-title {
-  flex-basis: 100%;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-panel::before {
-  content: none;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-panel-head {
-  gap: 0.7cqw;
-  margin: 0;
-  font-size: 0.75cqw;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-eyebrow {
-  color: var(--amber);
-}
-.theme-long-exposure[data-presentation='dj'] .sc-deck {
-  min-width: 1.6cqw;
-  height: 1.6cqw;
-  font-size: 0.85cqw;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-artist {
-  margin-bottom: 0.4cqw;
-  font-size: 1.3cqw;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-title {
-  font-size: 3cqw;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-label {
-  margin-top: 1cqw;
-  font-size: 0.8cqw;
-}
-.theme-long-exposure .sc-credit-details {
-  margin-top: 1cqw;
-  padding-inline: 0.4cqw;
-  font-size: 0.8cqw;
-  letter-spacing: 0.04em;
-  color: var(--fg-dim);
-}
-/* the lights are off on everything but the focused credit: pale letters, no glow */
-.theme-long-exposure[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-title {
-  color: color-mix(in oklab, var(--fg) 54%, var(--black));
-  -webkit-text-stroke-color: var(--black);
-  text-shadow: none;
-}
-.theme-long-exposure[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-artist {
-  color: var(--fg-dim);
-}
-.theme-long-exposure[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-label {
-  color: color-mix(in srgb, var(--amber) 55%, var(--fg-dim));
-}
-.theme-long-exposure[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-deck {
-  text-shadow: none;
-}
-.theme-long-exposure .sc-contributor-count,
-.theme-long-exposure .sc-overflow {
-  font-size: 0.75cqw;
-  letter-spacing: 0.06em;
-}
-.theme-long-exposure .sc-contributor-count {
-  margin-bottom: 0.3cqw;
-}
-.theme-long-exposure .sc-overflow {
-  margin-top: 1cqw;
-  color: var(--amber);
-}
-
-@container (aspect-ratio < 1) {
-  .theme-long-exposure[data-presentation='dj'] .sc-contributors {
-    --stack-gap: 2.6cqw;
-    --slot-bleed: 2.4cqw;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-panel-head,
-  .theme-long-exposure[data-presentation='dj'] .sc-label,
-  .theme-long-exposure .sc-credit-details,
-  .theme-long-exposure .sc-contributor-count,
-  .theme-long-exposure .sc-overflow {
-    font-size: 1.5cqw;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-panel {
-    column-gap: 1.4cqw;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-deck {
-    min-width: 3.2cqw;
-    height: 3.2cqw;
-    font-size: 1.7cqw;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-artist {
-    margin-bottom: 0.8cqw;
-    font-size: 2.8cqw;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-title {
-    font-size: 6.2cqw;
-  }
-  .theme-long-exposure[data-presentation='dj'] .sc-label,
-  .theme-long-exposure .sc-credit-details {
-    margin-top: 2cqw;
-  }
-}
-
-/* Branding insets clear this theme's own furniture; .setcast outranks base.css's header rule. */
-.setcast.theme-long-exposure {
-  --brand-top: calc(var(--margin) + 19cqh);
-}
-@container (aspect-ratio < 1) {
-  .theme-long-exposure :is(.sc-brand-identity, .sc-brand-message) {
-    --brand-bottom: 24cqh;
+  @container (aspect-ratio < 1) {
+    .sc-oscilloscope {
+      bottom: 39cqh;
+      height: 26cqh;
+    }
+    &[data-presentation] .sc-contributors {
+      display: block;
+      bottom: 5cqh;
+    }
+    .sc-title {
+      font-size: 8cqw;
+    }
+    .sc-artist {
+      font-size: 3.6cqw;
+    }
+    .sc-bg-vignette {
+      background: linear-gradient(#040604aa, transparent 30%, #04060433 45%, #040604 97%);
+    }
+    .sc-header {
+      font-size: var(--caption);
+    }
+    .sc-contributors {
+      --stack-gap: 0.7cqh;
+    }
+    .sc-slot:not(:only-of-type) .sc-title {
+      font-size: 6.5cqw;
+    }
   }
 }
