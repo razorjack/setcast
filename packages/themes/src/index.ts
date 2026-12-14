@@ -12,7 +12,6 @@ import { pirate } from './pirate.ts';
 import { quicksilver } from './quicksilver.ts';
 import { relief } from './relief.ts';
 import { sterileTech } from './sterile-tech.ts';
-import { vfd } from './vfd.ts';
 
 export {
   afterhours,
@@ -28,7 +27,6 @@ export {
   quicksilver,
   relief,
   sterileTech,
-  vfd,
 };
 
 /** Built-in themes by name, in the order `setcast init` offers them. */
@@ -39,7 +37,6 @@ export const themes: Record<string, Theme> = Object.fromEntries(
     longExposure,
     quicksilver,
     bunker,
-    vfd,
     interference,
     pirate,
     afterhours,

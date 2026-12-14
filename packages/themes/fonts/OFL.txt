@@ -6,7 +6,6 @@ full below.
 - Big Shoulders Stencil: Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
 - Bodoni Moda: Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
 - Courier Prime: Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime)
-- Doto: Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
 - Fraunces: Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
 - Hanken Grotesk: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
 - Instrument Sans: Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
