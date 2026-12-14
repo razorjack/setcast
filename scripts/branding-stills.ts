@@ -1,7 +1,7 @@
 // Renders branding over examples/demo for each built-in theme: the identity block in several
 // positions and sizes, a rotating message, an announcement and a large centered logo, in landscape
 // and portrait, then tiles each theme's landscape stills.
-// Run: vp run branding-stills [--theme bristol]   (writes examples/demo/out/branding/<theme>/)
+// Run: vp run branding-stills [--theme afterhours]   (writes examples/demo/out/branding/<theme>/)
 import { spawnSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';

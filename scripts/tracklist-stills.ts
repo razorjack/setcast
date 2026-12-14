@@ -1,7 +1,7 @@
 // Renders the tracklist of each built-in theme over examples/demo with a ten-listing mix, in
 // playlist and DJ mode, landscape and portrait, mid-glide and with panel: false, then tiles each
 // theme's stills. In DJ mode an unlisted loop and a tease play over the blend.
-// Run: vp run tracklist-stills [--theme bristol]   (writes examples/demo/out/tracklist/<theme>/)
+// Run: vp run tracklist-stills [--theme afterhours]   (writes examples/demo/out/tracklist/<theme>/)
 import { spawnSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';

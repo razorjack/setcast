@@ -530,6 +530,8 @@ async function exerciseCache(
   run: (...args: string[]) => Promise<{ stdout: string; stderr: string }>,
   project: string,
 ) {
+  const config = await readFile(join(project, 'setcast.yaml'), 'utf8');
+  await writeFile(join(project, 'cache.yaml'), `${config}\nvisualizer: { name: overview }\n`);
   const cache = join(temporary, 'render-cache');
   const first = join(temporary, 'cached-first.mp4');
   const second = join(temporary, 'cached-second.mp4');
@@ -538,8 +540,8 @@ async function exerciseCache(
     project,
     '--renderer',
     'browser',
-    '--theme',
-    'bristol',
+    '--config',
+    'cache.yaml',
     '--range',
     '0-0.2',
     '--cache',

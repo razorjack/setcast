@@ -1,6 +1,6 @@
 // Renders the same moment of a project in every built-in theme, then tiles the stills into one
 // contact sheet when ffmpeg is available, so themes can be compared side by side.
-// Run: vp run theme-stills [dir] [--at 1:51] [--at 0:40] [--theme bristol]
+// Run: vp run theme-stills [dir] [--at 1:51] [--at 0:40] [--theme afterhours]
 // dir defaults to examples/demo; without --at each still is the first drop.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';

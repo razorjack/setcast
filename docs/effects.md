@@ -145,7 +145,7 @@ Effects draw in two ways:
 - **Filters**: an SVG filter per effect and frame. A `scope: frame` filter applies to a wrapper
   outside `.setcast` (`.sc-fx-frame`), so no theme selector, container query or containing block
   changes. A `scope: art` filter applies to `.sc-bg` through `--fx-art-filter`. It applies after
-  the theme's own filter on `.sc-bg-img`, so bristol's two inks are graded or glitched as printed.
+  the theme's own filter on `.sc-bg-img`, so the effect processes the theme's color treatment.
   A theme whose `.sc-bg` rule sets its own `filter` appends `var(--fx-art-filter,)`; no built-in
   theme does. While an art-scoped effect is configured, `.sc-bg` always has a filter (an
   identity filter between bursts), so the stacking of the art's own layers never changes between

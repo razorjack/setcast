@@ -168,7 +168,7 @@ const loaded = await loadProject(projectDir, {
   probeDuration,
   config: {
     audio: 'assets/mix.wav',
-    theme: 'bristol',
+    theme: 'afterhours',
     plays: [{ at: 0, title: 'First' }, { at: '3:20', title: 'Second' }],
     output: { width: 1080, height: 1920, file: 'out/portrait.mp4' },
   },

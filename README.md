@@ -14,14 +14,14 @@ track, a clock runs through the set, and the visuals move with the music.
 
 It is made for DJs who publish their mixes on YouTube and want more than a still image over the
 audio, without spending an evening in a video editor for every set. You describe the set in one
-YAML file and pick one of 16 themes. Themes are plain CSS, so if you can edit a stylesheet you can
+YAML file and pick a built-in theme. Themes are plain CSS, so if you can edit a stylesheet you can
 change anything on screen, and you never need JavaScript. The default look is dark, sterile
 sci-fi, made for neurofunk, techstep and jungle; the other themes range from a photocopied rave
 flyer to the fluorescent display of a 90s CD deck.
 
-[![One DJ set shown in each of Setcast's 16 built-in themes. Click to watch the video on YouTube.](docs/assets/setcast-themes-video.jpg)](https://youtu.be/Sm0AdiVEKpo)
+[![One DJ set shown in 16 original Setcast themes. Click to watch the video on YouTube.](docs/assets/setcast-themes-video.jpg)](https://youtu.be/Sm0AdiVEKpo)
 
-▶ [Watch one set in all 16 themes on YouTube](https://youtu.be/Sm0AdiVEKpo) (5:31)
+▶ [Watch one set in the original 16 themes on YouTube](https://youtu.be/Sm0AdiVEKpo) (5:31)
 
 ## What you get
 
@@ -48,8 +48,8 @@ flyer to the fluorescent display of a 90s CD deck.
 
 ## Themes
 
-Switch themes with one line in `setcast.yaml` (`theme: bristol`), or try one without editing
-anything: `setcast still --theme bristol`. `setcast still --theme all` grabs the same moment in
+Switch themes with one line in `setcast.yaml` (`theme: afterhours`), or try one without editing
+anything: `setcast still --theme afterhours`. `setcast still --theme all` grabs the same moment in
 every theme, one image each, to see which one suits your art. Each theme brings its own
 visualizers and reactions, so the name alone gives you the look as designed. A theme can also be
 a path to your own `.css`, or come from a [plugin package](docs/theme-plugins.md) that you list in
@@ -69,7 +69,6 @@ setcast inspect --appearance --theme relief   # another theme's
 | `sterile-tech`  | the default: steel and frosted glass around your art, one rust accent, a scan per drop   |
 | `escapement`    | white paper, your art through a band of cyan glass, pixel capitals, a beat-ticking dial  |
 | `long-exposure` | a night shot of your art: its lamps flaring, one sodium-amber trail, lime lowercase      |
-| `bristol`       | your art printed in teal and grey inks, a white contour, the set told in green stripes   |
 | `patina`        | a worn, hand-tinted print cropped to its subject, tracked capitals, one string under it  |
 | `quicksilver`   | your art in a cobalt glass orb, set in chrome that mirrors its colors, on bright silver  |
 | `bunker`        | your art through an opening in a concrete wall, lit by a work lamp; hazard tape on drops |
@@ -309,7 +308,7 @@ and readiness inspection, local reference-image comparison and automatic project
 Browser is the default for exports and preview. `--renderer remotion` selects the optional compatibility adapter.
 
 `play`, `preview`, `render`, `clip` and `still` take `--theme <name>` to try a theme without editing
-`setcast.yaml`, e.g. `setcast still --theme bristol --out bristol.jpg`. Run
+`setcast.yaml`, e.g. `setcast still --theme afterhours --out afterhours.jpg`. Run
 `setcast <command> --help` for every option.
 
 One project can have several configurations, for example a 16:9 video and a 9:16 vertical cut of

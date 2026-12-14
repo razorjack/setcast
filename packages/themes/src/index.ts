@@ -1,7 +1,6 @@
 import type { Theme } from '@setcast/core';
 import { afterhours } from './afterhours.ts';
 import { anamorphic } from './anamorphic.ts';
-import { bristol } from './bristol.ts';
 import { bunker } from './bunker.ts';
 import { darkroom } from './darkroom.ts';
 import { escapement } from './escapement.ts';
@@ -19,7 +18,6 @@ import { vfd } from './vfd.ts';
 export {
   afterhours,
   anamorphic,
-  bristol,
   bunker,
   darkroom,
   escapement,
@@ -41,7 +39,6 @@ export const themes: Record<string, Theme> = Object.fromEntries(
     sterileTech,
     escapement,
     longExposure,
-    bristol,
     patina,
     quicksilver,
     bunker,
