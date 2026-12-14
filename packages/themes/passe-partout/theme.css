@@ -69,6 +69,12 @@
     left: 4cqw;
     width: 49cqw;
   }
+  &[data-presentation='playlist'] .sc-slot:has(.sc-panel:not([data-listed='true'])) {
+    opacity: 1;
+    .sc-panel {
+      opacity: min(clamp(0, var(--since-entry) / 1.4, 1), clamp(0, var(--until-exit) / 0.6, 1));
+    }
+  }
   .sc-artist {
     font: 600 1.4cqw 'Instrument Sans';
   }
