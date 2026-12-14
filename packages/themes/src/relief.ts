@@ -1,11 +1,11 @@
-import type { Theme } from '@setcast/core';
+import { withCredits } from './credits.ts';
 import { packaged } from './packaged.ts';
 
-export const relief: Theme = {
+export const relief = withCredits({
   name: 'relief',
   description:
-    'The music as a ridgeline plot engraved over your art: its bright parts raise the lines.',
+    'A graphite ridgeline plot on gridded paper, with an orange playhead and a separate column for credits.',
   cssFile: packaged('relief/theme.css'),
   modulation: [],
-  visualizer: { name: 'ridgeline', relief: 0.8, fill: 'art' },
-};
+  visualizer: { name: 'ridgeline', relief: 0.8 },
+});
