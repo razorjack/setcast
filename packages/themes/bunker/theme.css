@@ -1,6 +1,3 @@
-/* bunker: the art seen through an opening in a concrete wall, lit by a work lamp; stencil on the
-   wall, riveted plates, hazard tape on the drop, and the whole room shaking with it. */
-
 @font-face {
   font-family: 'Big Shoulders Stencil';
   font-style: normal;
@@ -49,991 +46,195 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
 .theme-bunker {
-  --hazard: #ffcc00;
-  --rust: #c2361b;
-  --bone: #e8e4da;
-  --dim: #8b877c;
-  --steel: #232421;
-  --fg: var(--bone);
-  --fg-dim: var(--dim);
-  --accent: var(--hazard);
-  --accent-2: var(--rust);
-  --deck-a: var(--hazard);
-  --deck-b: var(--bone);
-  --deck-c: var(--rust);
-  --deck-d: #5fbf4a;
-  --font-display: 'Big Shoulders Stencil', Impact, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --hairline: max(1px, 0.06cqw);
+  --title-lines: 4;
+  --font-display: 'Big Shoulders Stencil';
+  --fg: #201e18;
+  --accent: #2f2c1f;
+  background: #ffbc13;
+  .sc-bg {
+    inset: 0 0 0 38cqw;
+    clip-path: polygon(15% 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .sc-bg-img {
+    filter: brightness(calc(1.28 * pow(var(--bg-exposure, 1), var(--bg-correction, 0.5))))
+      grayscale(0.95) contrast(1.13);
+  }
+  .sc-bg-vignette {
+    background:
+      linear-gradient(0deg, #12110e 0%, transparent 39%),
+      radial-gradient(ellipse at 70% 25%, #ffb20020, #100e04ab);
+  }
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(43% 0, 46% 0, 36.7% 100%, 33.7% 100%);
+    background: repeating-linear-gradient(45deg, #161712 0 1.65cqw, transparent 1.65cqw 3.3cqw);
+  }
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: url(../textures/grain.png) 0 0/44cqw;
+    mix-blend-mode: multiply;
+    opacity: 0.29;
+  }
+  .sc-header {
+    right: 60cqw;
+    left: 3.5cqw;
+    top: 7cqh;
+    border-bottom: 0.26cqw solid;
+    padding-bottom: 1cqw;
+    font-weight: 750;
+  }
+  &[data-presentation] .sc-contributors {
+    bottom: 9cqh;
+    left: 3.5cqw;
+    width: 30cqw;
+    --stack-gap: 4cqh;
+  }
+  .sc-panel {
+    padding-block: 1cqh;
+    text-transform: uppercase;
+    padding-inline-end: 0.4cqw;
+  }
+  .sc-artist {
+    font: 800 1.8cqw 'JetBrains Mono';
+    letter-spacing: -0.05em;
+  }
+  .sc-title {
+    font-size: 7.4cqw;
+    line-height: 0.96;
+    font-weight: 700;
+    margin: 0.8cqw 0 1.45cqw;
+  }
+  .sc-label {
+    background: #141611;
+    color: #fed361;
+    padding: 0.22cqw 0.65cqw;
+    font-size: 1cqw;
+  }
+  .sc-meters {
+    inset: auto 4cqw 7cqh auto;
+    height: 29cqh;
+    --meter-width: 2.2cqw;
+  }
+  .sc-meter-bar {
+    background: #161410c9;
+    outline: 0.09cqw solid #fee09d7a;
+    mask: repeating-linear-gradient(0deg, black 0 5%, transparent 5% 6%);
+  }
+  .sc-meter-level {
+    background: #ffc21c;
+  }
+  .sc-meter-label {
+    color: #ffd76b;
+    font: 600 1cqw 'JetBrains Mono';
+    margin-top: 0.7cqw;
+    text-transform: uppercase;
+  }
+  &[data-current-plays='2'] .sc-title {
+    font-size: 6cqw;
+  }
+  .sc-panel-head {
+    font-weight: 700;
+  }
 
-  /* the wall around the opening, and how far the room reaches past the frame so a shake never
-     shows its edge */
-  --wall-top: 6.6cqh;
-  --wall-bottom: 9cqh;
-  --wall-side: 2.2cqw;
-  --bevel: 2cqw;
-  --bleed: 2cqw;
-  --margin: calc(var(--wall-side) + 1.6cqw);
-  --tape: 1.5cqh;
-  --spectrum-height: 9cqh;
-  --lamp: var(--mod-lamp, 0);
-  /* how much the art is darkened: bright art is brought down toward --art-luma, dark art is never
-     lifted, the lamp does that */
-  --art-luma: 0.2;
-  --art-gain: pow(
-    clamp(0.1, var(--art-luma) / var(--bg-luma, var(--art-luma)), 1),
-    var(--bg-correction, 0.6)
-  );
-
-  /* a hard jolt at the drop, then the bass keeps the room rattling while it lasts */
-  --jolt: calc(var(--drop-flash) * 0.9cqw + var(--mod-shake, 0) * 1cqw);
-  --shake-x: calc(sin(var(--set-progress, 0) * 51413 + var(--since-drop, 60) * 97) * var(--jolt));
-  --shake-y: calc(cos(var(--set-progress, 0) * 37199 + var(--since-drop, 60) * 83) * var(--jolt));
-  /* one stripe along per beat, so the tape runs like a conveyor in time */
-  --conveyor: calc((var(--beat, 0) + round(down, var(--bar, 0) * 4, 1)) * 2.4cqw);
-  /* the tape is strung across the opening when a drop lands, and only while it lasts */
-  --unroll: 0;
-
-  --rivet: radial-gradient(circle, #77746c 0.2cqw, #161614 0.28cqw, transparent 0.32cqw);
-  --steel-face:
-    repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.025) 0 1px, transparent 0 3px),
-    linear-gradient(160deg, #3a3b37, var(--steel) 45%, #1b1c19);
-  background: #11110f;
-}
-.theme-bunker[data-section='drop'] {
-  --unroll: clamp(0, var(--since-drop, 60) / 0.4, 1);
-}
-/* a breakdown switches to the red emergency light */
-.theme-bunker[data-section='breakdown'] {
-  --hazard: #8a6d00;
-  --emergency: 0.45;
-}
-
-/* the room beyond the wall, shaking as one */
-.theme-bunker .sc-bg {
-  inset: calc(-1 * var(--bleed));
-  translate: var(--shake-x) var(--shake-y);
-}
-/* without art the lamp lights the bunker's far wall */
-.theme-bunker[data-background='none'] .sc-bg {
-  background:
-    linear-gradient(rgb(10 10 9 / 0.55) 0 0),
-    url(./concrete.png) center / cover;
-}
-
-/* the art in its own color, a little cold and darker, as a work lamp shows it */
-.theme-bunker .sc-bg-img {
-  inset: var(--bleed);
-  width: 100cqw;
-  height: 100cqh;
-  filter: brightness(var(--art-gain)) saturate(0.85)
-    brightness(calc(0.95 + var(--rewind-flash) * 0.8 + var(--drop-flash) * 0.5));
-}
-
-/* the opening: the inner faces of the cut in the wall (the lintel in shadow, the sill lit), the
-   shadow they cast, and the lamp, a pool of light on the art's subject that swells with every hit */
-.theme-bunker .sc-bg-vignette {
-  --pool-x: calc(var(--bg-focus-x, 0.5) * 100%);
-  --pool-y: calc(var(--bg-focus-y, 0.45) * 100%);
-  inset: calc(var(--bleed) + var(--wall-top)) calc(var(--bleed) + var(--wall-side))
-    calc(var(--bleed) + var(--wall-bottom));
-  border-radius: var(--bevel);
-  corner-shape: bevel;
-  background: radial-gradient(
-    calc(58% + var(--lamp) * 16%) calc(76% + var(--lamp) * 16%) at var(--pool-x) var(--pool-y),
-    transparent 20%,
-    rgb(3 6 9 / calc(0.7 - var(--lamp) * 0.22)) 100%
-  );
-  /* Chrome draws a bevelled border with sides of different colors wrongly; inset shadows
-     without blur draw the faces instead */
-  box-shadow:
-    inset 0 1.1cqh 0 #121211,
-    inset 0 -1.5cqh 0 #4d4a43,
-    inset 0.6cqw 0 0 #2a2926,
-    inset -0.6cqw 0 0 #2a2926,
-    inset 0 0 2.4cqw 0.4cqw rgb(0 0 0 / 0.7),
-    inset 0 3.4cqh 2cqh -0.8cqh rgb(0 0 0 / 0.65);
-}
-.theme-bunker .sc-bg-vignette::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    40% 56% at var(--pool-x) var(--pool-y),
-    rgb(255 205 140 / 0.8),
-    transparent
-  );
-  mix-blend-mode: soft-light;
-  opacity: calc(0.35 + var(--lamp) * 0.65);
-}
-/* red light: steady in a breakdown, pulsing on the beat as a drop gets close; weaker over bright
-   art, which a dodge would bleach */
-.theme-bunker .sc-bg-vignette::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(90% 80% at 50% 0%, var(--rust), transparent 75%);
-  mix-blend-mode: color-dodge;
-  opacity: calc((var(--emergency, 0) + var(--tension) * var(--beat-pulse) * 0.6) * var(--art-gain));
-}
-
-/* the wall: bare concrete around an opening with chamfered corners */
-.theme-bunker .sc-bg::after {
-  --hole-left: calc(var(--bleed) + var(--wall-side));
-  --hole-right: calc(100% - var(--bleed) - var(--wall-side));
-  --hole-top: calc(var(--bleed) + var(--wall-top));
-  --hole-bottom: calc(100% - var(--bleed) - var(--wall-bottom));
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 140% at 50% 50%, transparent 40%, rgb(0 0 0 / 0.45)),
-    linear-gradient(rgb(30 29 27 / 0.62) 0 0),
-    url(./concrete.png) center / cover;
-  clip-path: polygon(
-    evenodd,
-    0 0,
-    100% 0,
-    100% 100%,
-    0 100%,
-    0 0,
-    calc(var(--hole-left) + var(--bevel)) var(--hole-top),
-    calc(var(--hole-right) - var(--bevel)) var(--hole-top),
-    var(--hole-right) calc(var(--hole-top) + var(--bevel)),
-    var(--hole-right) calc(var(--hole-bottom) - var(--bevel)),
-    calc(var(--hole-right) - var(--bevel)) var(--hole-bottom),
-    calc(var(--hole-left) + var(--bevel)) var(--hole-bottom),
-    var(--hole-left) calc(var(--hole-bottom) - var(--bevel)),
-    var(--hole-left) calc(var(--hole-top) + var(--bevel)),
-    calc(var(--hole-left) + var(--bevel)) var(--hole-top)
-  );
-}
-
-/* hazard tape strung across the sill, unrolled when a drop lands and running in time */
-.theme-bunker .sc-bg::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  left: calc(var(--bleed) + var(--wall-side));
-  right: calc(var(--bleed) + var(--wall-side));
-  bottom: calc(var(--bleed) + var(--wall-bottom) - var(--tape) / 2);
-  height: var(--tape);
-  background: repeating-linear-gradient(-45deg, var(--hazard) 0 1.2cqw, #111 0 2.4cqw)
-    var(--conveyor) 0 / 3.394cqw 100%;
-  box-shadow: 0 0.3cqh 0.6cqh rgb(0 0 0 / 0.6);
-  clip-path: inset(-1cqh calc((1 - var(--unroll)) * 100%) -1cqh 0);
-}
-
-/* the art's own lights flicker with the power, inside the opening only, dimmed with the art */
-.theme-bunker .sc-bloom {
-  clip-path: inset(var(--wall-top) var(--wall-side) var(--wall-bottom));
-}
-.theme-bunker .sc-bloom-glow {
-  filter: brightness(var(--art-gain));
-}
-
-/* warning lamps set into the wall below the opening, one per band */
-.theme-bunker .sc-meters {
-  --meters-gap: 2.4cqw;
-  top: auto;
-  left: auto;
-  right: var(--margin);
-  bottom: calc(var(--wall-bottom) / 2);
-  height: auto;
-  align-items: center;
-  translate: var(--shake-x) calc(var(--shake-y) + 50%);
-}
-.theme-bunker .sc-meter {
-  --lamp-color: var(--hazard);
-  flex-direction: row;
-  gap: 0.7cqw;
-  height: auto;
-}
-.theme-bunker .sc-meter[data-band='bass'] {
-  --lamp-color: #ff5a1f;
-}
-.theme-bunker .sc-meter-bar {
-  flex: none;
-  width: 4cqh;
-  height: 4cqh;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 40% 35%,
-    color-mix(in oklab, var(--lamp-color) 24%, #1c1814),
-    #0e0d0c 75%
-  );
-  box-shadow:
-    0 0 0 0.3cqh #0b0b0a,
-    0 0 0 0.65cqh #4a4842,
-    0 0.4cqh 0.8cqh 0.6cqh rgb(0 0 0 / 0.6);
-}
-/* the guard over the glass */
-.theme-bunker .sc-meter-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    linear-gradient(
-      90deg,
-      transparent 31%,
-      #1a1917 31% 37%,
-      transparent 37% 63%,
-      #1a1917 63% 69%,
-      transparent 69%
-    ),
-    linear-gradient(transparent 46%, #1a1917 46% 54%, transparent 54%);
-}
-.theme-bunker .sc-meter-level {
-  inset: 0;
-  height: auto;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 40% 35%,
-    #fff6d8,
-    var(--lamp-color) 45%,
-    color-mix(in oklab, var(--lamp-color) 55%, #000)
-  );
-  opacity: calc(var(--level) * var(--level));
-  box-shadow: 0 0 calc(var(--level) * 4cqh) calc(var(--level) * 0.8cqh) var(--lamp-color);
-}
-.theme-bunker .sc-meter-peak {
-  inset: 0;
-  height: auto;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 0.4cqh var(--lamp-color);
-  opacity: calc(var(--peak, 0) * 0.8);
-}
-.theme-bunker .sc-meter-label {
-  font-weight: 700;
-  font-size: 1.3cqw;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-/* other visualizers in hazard yellow, standing on the sill */
-.theme-bunker .sc-spectrum {
-  bottom: var(--wall-bottom);
-  translate: var(--shake-x) var(--shake-y);
-  filter: drop-shadow(0 0 calc(0.3cqw + var(--drop-flash) * 0.8cqw) rgb(255 204 0 / 0.5));
-}
-.theme-bunker .sc-spectrum rect {
-  fill: var(--hazard);
-}
-.theme-bunker .sc-spectrum-peaks rect {
-  fill: var(--bone);
-}
-.theme-bunker .sc-spectrum-line,
-.theme-bunker .sc-radial-line,
-.theme-bunker .sc-oscilloscope-line,
-.theme-bunker .sc-vectorscope-line {
-  stroke: var(--hazard);
-  stroke-width: 0.14cqw;
-}
-.theme-bunker .sc-vectorscope-line {
-  stroke-width: 3;
-}
-.theme-bunker .sc-oscilloscope-trail,
-.theme-bunker .sc-vectorscope-trail {
-  stroke: var(--rust);
-  opacity: calc(1 - var(--age));
-}
-.theme-bunker .sc-spectrum-area,
-.theme-bunker .sc-radial-area {
-  fill: rgb(255 204 0 / 0.2);
-}
-.theme-bunker .sc-radial line {
-  stroke: var(--hazard);
-  stroke-width: 6;
-}
-.theme-bunker .sc-radial circle,
-.theme-bunker .sc-oscilloscope-axis,
-.theme-bunker .sc-vectorscope-grid {
-  stroke: rgb(232 228 218 / 0.25);
-  stroke-width: var(--hairline);
-}
-.theme-bunker .sc-oscilloscope {
-  --oscilloscope-bottom: calc(var(--wall-bottom) + 2cqh);
-}
-.theme-bunker .sc-radial,
-.theme-bunker .sc-oscilloscope,
-.theme-bunker .sc-vectorscope,
-.theme-bunker .sc-spectrogram {
-  translate: var(--shake-x) var(--shake-y);
-}
-.theme-bunker .sc-radial,
-.theme-bunker .sc-vectorscope {
-  translate: var(--shake-x) calc(var(--shake-y) - 50%);
-  transform: none;
-}
-.theme-bunker .sc-spectrogram {
-  bottom: var(--wall-bottom);
-  color: var(--hazard);
-}
-.theme-bunker .sc-overview {
-  --overview-top: calc(var(--wall-top) + 2cqh);
-}
-.theme-bunker .sc-overview-bass,
-.theme-bunker .sc-overview-high {
-  fill: rgb(232 228 218 / 0.2);
-}
-.theme-bunker .sc-overview-played .sc-overview-bass,
-.theme-bunker .sc-overview-played .sc-overview-high {
-  fill: var(--hazard);
-}
-.theme-bunker .sc-overview-mark[data-type='drop'] {
-  stroke: var(--rust);
-  stroke-width: 0.16cqw;
-}
-.theme-bunker .sc-overview-head {
-  stroke: var(--bone);
-  stroke-width: 0.14cqw;
-}
-
-/* header: stenciled on the wall above the opening */
-.theme-bunker .sc-header {
-  top: calc(var(--wall-top) / 2);
-  align-items: center;
-  font-weight: 700;
-  font-size: 1.5cqw;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--bone);
-  translate: var(--shake-x) calc(var(--shake-y) - 50%);
-  opacity: 0.85;
-  text-shadow: 0 0 0.25cqw rgb(232 228 218 / 0.35);
-}
-.theme-bunker .sc-clock {
-  font-family: var(--font-mono);
-  font-size: 0.8em;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--hazard);
-  text-shadow: 0 0 0.25cqw rgb(255 204 0 / 0.35);
-}
-.theme-bunker .sc-clock-total {
-  color: var(--dim);
-  text-shadow: none;
-}
-
-/* now playing: a riveted steel plate bolted over the sill, a strip of hazard paint along the top */
-.theme-bunker .sc-panel {
-  anchor-name: --plate;
-  bottom: calc(var(--wall-bottom) * 0.42);
-  padding: 2.4cqw 2.6cqw 2cqw;
-  background:
-    var(--rivet) left 0.5cqw top 1.4cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) right 0.5cqw top 1.4cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) left 0.5cqw bottom 0.5cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) right 0.5cqw bottom 0.5cqw / 1cqw 1cqw no-repeat,
-    var(--steel-face);
-  border-radius: 1.2cqw;
-  corner-shape: bevel;
-  box-shadow:
-    0 1cqw 2.5cqw rgb(0 0 0 / 0.7),
-    inset 0 0 0 0.12cqw rgb(255 255 255 / 0.06);
-  opacity: clamp(0, var(--presence, 1) * 1.5, 1);
-  translate: var(--shake-x) calc(var(--shake-y) + (1 - var(--presence, 1)) * 4cqh);
-}
-/* the paint runs only while a drop lasts */
-.theme-bunker .sc-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0 1.2cqw auto;
-  height: 0.8cqh;
-  background: repeating-linear-gradient(-45deg, var(--hazard) 0 0.7cqw, #111 0 1.4cqw) 0 0 / 1.98cqw
-    100%;
-}
-.theme-bunker[data-section='drop'] .sc-panel::before {
-  background-position: var(--conveyor) 0;
-}
-.theme-bunker .sc-panel-head {
-  gap: 1cqw;
-  margin-bottom: 1.5cqw;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.85cqw;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-/* the head shows the deck and where the credit is in the list; it says "now playing" only for
-   a return, and leaves no gap when it has nothing to show */
-.theme-bunker .sc-panel[data-returning='false'] .sc-eyebrow {
-  display: none;
-}
-.theme-bunker .sc-panel[data-returning='false'] .sc-panel-head:not(:has(.sc-deck, .sc-index)) {
-  display: none;
-}
-/* the deck as a warning lamp; in a drop it turns into a rotating beacon */
-.theme-bunker .sc-deck {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2.3cqw;
-  height: 2.3cqw;
-  padding-inline: 0.4em;
-  border-radius: 1.15cqw;
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 1.3cqw;
-  letter-spacing: 0;
-  color: #111;
-  background: var(--deck);
-  box-shadow: 0 0 calc(0.4cqw + var(--lamp) * 1cqw) var(--deck);
-}
-.theme-bunker .sc-panel[data-section='drop'] .sc-deck {
-  background: conic-gradient(
-    from calc(var(--bar, 0) * 360deg),
-    var(--deck) 0 25%,
-    #3a2c00 0 50%,
-    var(--deck) 0 75%,
-    #3a2c00 0
-  );
-}
-.theme-bunker .sc-index {
-  font-variant-numeric: tabular-nums;
-}
-.theme-bunker .sc-index-sep {
-  margin: 0 0.3em;
-}
-.theme-bunker .sc-artist {
-  margin-bottom: 0.8cqw;
-  font-weight: 700;
-  font-size: 2.3cqw;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--hazard);
-}
-.theme-bunker .sc-title {
-  font-weight: 900;
-  font-size: 5.6cqw;
-  line-height: 0.92;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  color: var(--bone);
-  text-wrap: balance;
-}
-/* the label on a strip of embossing tape */
-.theme-bunker .sc-label {
-  display: inline-block;
-  margin-top: 1.6cqw;
-  padding: 0.35cqw 0.8cqw;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.95cqw;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #f4f4f0;
-  text-shadow: 0 -0.05em 0 rgb(0 0 0 / 0.8);
-  background: #0c0c0c;
-  border-radius: 0.2cqw;
-  rotate: -1.2deg;
-}
-
-/* the plate goes on the side where the art is calmer; up next and the lamps take the other */
-.theme-bunker[data-bg-calm$='right'][data-presentation='playlist'] .sc-panel,
-.theme-bunker[data-bg-calm$='right'][data-presentation='dj'] .sc-contributors {
-  left: auto;
-  right: var(--margin);
-}
-.theme-bunker[data-bg-calm$='right'] .sc-meters {
-  left: var(--margin);
-  right: auto;
-}
-.theme-bunker[data-bg-calm$='right'] .sc-next {
-  left: var(--margin);
-  right: auto;
-  align-items: start;
-  text-align: left;
-}
-
-/* up next: a smaller plate above the lamps */
-.theme-bunker .sc-next {
-  bottom: calc(var(--wall-bottom) + 3cqh);
-  gap: 0.45cqw;
-  padding: 1.4cqw 1.8cqw 1.2cqw;
-  background:
-    var(--rivet) left 0.3cqw top 0.9cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) right 0.3cqw top 0.9cqw / 1cqw 1cqw no-repeat,
-    var(--steel-face);
-  border-radius: 0.8cqw;
-  corner-shape: bevel;
-  box-shadow:
-    0 0.8cqw 2cqw rgb(0 0 0 / 0.7),
-    inset 0 0 0 0.12cqw rgb(255 255 255 / 0.06);
-  translate: var(--shake-x) var(--shake-y);
-  opacity: clamp(0, (8 - var(--until-next, 60)) / 1.5, 1);
-}
-.theme-bunker .sc-next-label {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.8cqw;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--hazard);
-}
-.theme-bunker .sc-next-artist {
-  font-weight: 700;
-  font-size: 1.4cqw;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.theme-bunker .sc-next-title {
-  font-weight: 900;
-  font-size: 2.4cqw;
-  line-height: 0.95;
-  text-transform: uppercase;
-  color: var(--bone);
-}
-
-/* tracklist: a riveted manifest plate bolted under the lintel, across from the credits, its name on
-   embossing tape. Each row has an indicator lamp; a playing row lights it in its deck's color and
-   runs a strip of hazard paint under itself as far as the track has got. */
-.theme-bunker .sc-tracklist {
-  inset: calc(var(--wall-top) + 2.4cqh) var(--margin) auto auto;
-  width: 27cqw;
-  padding: 1.5cqw 1.8cqw 1cqw;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--dim);
-  background:
-    var(--rivet) left 0.3cqw top 0.3cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) right 0.3cqw top 0.3cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) left 0.3cqw bottom 0.3cqw / 1cqw 1cqw no-repeat,
-    var(--rivet) right 0.3cqw bottom 0.3cqw / 1cqw 1cqw no-repeat,
-    var(--steel-face);
-  border-radius: 0.8cqw;
-  corner-shape: bevel;
-  box-shadow:
-    0 0.8cqw 2cqw rgb(0 0 0 / 0.7),
-    inset 0 0 0 0.12cqw rgb(255 255 255 / 0.06);
-  translate: var(--shake-x) var(--shake-y);
-}
-.theme-bunker[data-bg-calm$='right'] .sc-tracklist {
-  inset: calc(var(--wall-top) + 2.4cqh) auto auto var(--margin);
-}
-.theme-bunker .sc-tracklist-heading {
-  width: fit-content;
-  margin-bottom: 0.7cqw;
-  padding: 0.3cqw 0.7cqw;
-  font-size: 0.75cqw;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #f4f4f0;
-  text-shadow: 0 -0.05em 0 rgb(0 0 0 / 0.8);
-  background: #0c0c0c;
-  border-radius: 0.2cqw;
-  rotate: -1.2deg;
-}
-/* the edge a row closes or opens at fades rather than slicing through the letters */
-.theme-bunker .sc-tracklist-row {
-  --near: clamp(0.35, 1.15 - abs(var(--row-offset)) * 0.2, 1);
-  --ink: color-mix(in srgb, var(--bone) 72%, var(--dim));
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    'lamp title time'
-    'lamp artist artist';
-  align-items: center;
-  column-gap: 0.9cqw;
-  padding-block: calc(0.6cqw * var(--row-presence)) calc(0.65cqw * var(--row-presence));
-  line-height: 1.1;
-  opacity: calc(var(--row-presence) * var(--near));
-  mask-image: linear-gradient(#000 calc(100% - (1 - var(--row-presence)) * 3cqw), transparent);
-}
-/* the index on an unlit lamp: dark glass, its number dim behind it */
-.theme-bunker .sc-tracklist-index {
-  display: inline-grid;
-  grid-area: lamp;
-  place-items: center;
-  min-width: 1.7cqw;
-  height: 1.7cqw;
-  padding-inline: 0.3em;
-  border-radius: 0.85cqw;
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 0.95cqw;
-  letter-spacing: 0.02em;
-  color: color-mix(in srgb, var(--dim) 80%, transparent);
-  background: #1a1b18;
-  box-shadow:
-    inset 0 0 0 0.1cqw rgb(232 228 218 / 0.12),
-    inset 0 0 0.4cqw rgb(0 0 0 / 0.9);
-}
-/* title and artist clip a long name short; their padding keeps accents on capitals inside the clip */
-.theme-bunker .sc-tracklist-title {
-  grid-area: title;
-  overflow: hidden;
-  margin-block: -0.2em;
-  padding-block: 0.2em;
-  font-family: var(--font-display);
-  font-size: 1.5cqw;
-  letter-spacing: 0.04em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--ink);
-}
-.theme-bunker .sc-tracklist-time {
-  display: block;
-  grid-area: time;
-  padding-left: 0.6cqw;
-  font-size: 0.68cqw;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.1em;
-}
-.theme-bunker .sc-tracklist-artist {
-  grid-area: artist;
-  overflow: hidden;
-  margin-block: calc(0.3cqw - 0.3em) -0.3em;
-  padding-block: 0.3em;
-  font-size: 0.78cqw;
-  letter-spacing: 0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.theme-bunker .sc-tracklist-row[data-state='played'] {
-  --ink: color-mix(in srgb, var(--bone) 40%, var(--dim));
-}
-.theme-bunker .sc-tracklist-row[data-state='played'] :is(.sc-tracklist-artist, .sc-tracklist-time) {
-  color: color-mix(in srgb, var(--dim) 75%, transparent);
-}
-.theme-bunker .sc-tracklist-row[data-state='current'] {
-  --ink: var(--bone);
-  padding-bottom: calc(0.95cqw * var(--row-presence));
-}
-.theme-bunker .sc-tracklist-row[data-state='current'] .sc-tracklist-index {
-  color: #111;
-  background: var(--deck);
-  box-shadow: 0 0 calc(0.3cqw + var(--lamp) * 0.8cqw) var(--deck);
-}
-/* the focused lamp turns into a rotating beacon while a drop lasts, as on the plate */
-.theme-bunker[data-section='drop']
-  .sc-tracklist-row[data-state='current'][data-focused='true']
+  .sc-tracklist,
+  .sc-next {
+    background: #ffbc13;
+    color: #161712;
+    padding: 1.1cqw 1.5cqw;
+    box-shadow: 0.4cqw 0.4cqw #171610;
+  }
+  .sc-tracklist {
+    top: 7cqh;
+    width: 39cqw;
+  }
+  .sc-tracklist-row {
+    letter-spacing: -0.04em;
+  }
+  .sc-tracklist-row[data-state='current'] {
+    background: #191915;
+    color: #ffcb3d;
+  }
+  .sc-tracklist-row[data-state='current'] .sc-tracklist-index {
+    color: inherit;
+  }
   .sc-tracklist-index {
-  background: conic-gradient(
-    from calc(var(--bar, 0) * 360deg),
-    var(--deck) 0 25%,
-    #3a2c00 0 50%,
-    var(--deck) 0 75%,
-    #3a2c00 0
-  );
-}
-.theme-bunker .sc-tracklist-row[data-state='current'][data-focused='false'] .sc-tracklist-index {
-  box-shadow: inset 0 0 0.3cqw rgb(0 0 0 / 0.5);
-}
-.theme-bunker .sc-tracklist-row[data-state='current'] .sc-tracklist-artist {
-  color: var(--hazard);
-}
-.theme-bunker .sc-tracklist-row[data-state='current'] .sc-tracklist-time {
-  color: var(--bone);
-}
-.theme-bunker .sc-tracklist-row[data-state='current']::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0.3cqw;
-  width: calc(var(--row-progress) * 100%);
-  height: 0.32cqw;
-  background: repeating-linear-gradient(-45deg, var(--hazard) 0 0.4cqw, #111 0 0.8cqw) 0 0 /
-    1.131cqw 100%;
-}
-.theme-bunker[data-section='drop'] .sc-tracklist-row[data-state='current']::after {
-  background-position: var(--conveyor) 0;
-}
-
-/* portrait: a thinner wall, bigger type */
-@container (aspect-ratio < 1) {
-  .theme-bunker .sc-bg,
-  .theme-bunker .sc-bg-vignette,
-  .theme-bunker .sc-bg::after,
-  .theme-bunker .sc-bg::before,
-  .theme-bunker .sc-bloom,
-  .theme-bunker .sc-header,
-  .theme-bunker .sc-meters,
-  .theme-bunker .sc-tracklist,
-  .theme-bunker .sc-panel,
-  .theme-bunker .sc-next,
-  .theme-bunker .sc-contributors {
-    --wall-top: 4.4cqh;
-    --wall-bottom: 6.4cqh;
-    --wall-side: 3cqw;
-    --bevel: 3.4cqw;
-    --margin: 6cqw;
+    padding-left: 0.5em;
   }
-  .theme-bunker .sc-header {
-    font-size: 2.8cqw;
+  .sc-tracklist-time {
+    padding-right: 0.5em;
   }
-  /* the plate stands above the sill, the lamps in the middle of the wall below it */
-  .theme-bunker .sc-meters {
-    --meters-gap: 5cqw;
-    left: 50%;
-    right: auto;
-    translate: calc(var(--shake-x) - 50%) calc(var(--shake-y) + 50%);
+  .sc-tracklist-title {
+    text-transform: uppercase;
   }
-  .theme-bunker .sc-meter {
-    gap: 1.4cqw;
+  @container (aspect-ratio >= 1) {
+    &[data-presentation] .sc-contributors:has(.sc-slot ~ .sc-slot ~ .sc-slot) {
+      --stack-gap: 0.5cqh;
+      .sc-title {
+        font-size: 4.15cqw;
+        margin: 0.42cqw 0;
+      }
+      .sc-artist {
+        font-size: 1.25cqw;
+      }
+    }
+    .sc-slot:not(:only-of-type) .sc-title {
+      font-size: clamp(4cqw, 9.2cqw - var(--current-plays) * 1.65cqw, 6cqw);
+    }
+    .sc-slot:only-of-type .sc-title {
+      font-size: clamp(3cqw, 121cqw / max(1, var(--title-length)), 7.8cqw);
+    }
   }
-  .theme-bunker .sc-meter-bar {
-    width: 2.4cqh;
-    height: 2.4cqh;
-  }
-  .theme-bunker .sc-meter-label {
-    font-size: 2.6cqw;
-  }
-  .theme-bunker[data-presentation='playlist'] .sc-panel {
-    right: var(--margin);
-    bottom: calc(var(--wall-bottom) + 2.4cqh);
-    max-width: none;
-    padding: 4.4cqw 4.6cqw 3.6cqw;
-  }
-  .theme-bunker .sc-panel-head {
-    margin-bottom: 2.8cqw;
-    font-size: 1.7cqw;
-  }
-  .theme-bunker .sc-deck {
-    min-width: 4.4cqw;
-    height: 4.4cqw;
-    border-radius: 2.2cqw;
-    font-size: 2.4cqw;
-  }
-  .theme-bunker .sc-artist {
-    margin-bottom: 1.5cqw;
-    font-size: 4.4cqw;
-  }
-  .theme-bunker .sc-title {
-    font-size: 10cqw;
-  }
-  .theme-bunker .sc-label {
-    margin-top: 3cqw;
-    font-size: 1.8cqw;
-  }
-  .theme-bunker .sc-next {
-    max-width: 70cqw;
-    padding: 2.8cqw 3.4cqw 2.4cqw;
-  }
-  .theme-bunker[data-presentation='playlist'] .sc-next {
-    position-anchor: --plate;
-    bottom: calc(anchor(top) + 2.4cqh);
-  }
-  .theme-bunker .sc-next-label {
-    font-size: 1.6cqw;
-  }
-  .theme-bunker .sc-next-artist {
-    font-size: 2.6cqw;
-  }
-  .theme-bunker .sc-next-title {
-    font-size: 4.4cqw;
-  }
-  /* the manifest spans the top of the opening, clear of the plate or the rack standing on the sill */
-  .theme-bunker .sc-tracklist,
-  .theme-bunker[data-bg-calm$='right'] .sc-tracklist {
-    inset: calc(var(--wall-top) + 1.8cqh) var(--margin) auto;
-    width: auto;
-    padding: 3.2cqw 3.6cqw 2.2cqw;
-    border-radius: 1.6cqw;
-  }
-  .theme-bunker .sc-tracklist-heading {
-    margin-bottom: 1.4cqw;
-    padding: 0.6cqw 1.4cqw;
-    font-size: 1.5cqw;
-    border-radius: 0.4cqw;
-  }
-  .theme-bunker .sc-tracklist-row {
-    column-gap: 1.8cqw;
-    padding-block: calc(1.1cqw * var(--row-presence)) calc(1.2cqw * var(--row-presence));
-    mask-image: linear-gradient(#000 calc(100% - (1 - var(--row-presence)) * 6cqw), transparent);
-  }
-  .theme-bunker .sc-tracklist-row[data-state='current'] {
-    padding-bottom: calc(1.9cqw * var(--row-presence));
-  }
-  .theme-bunker .sc-tracklist-index {
-    min-width: 3.4cqw;
-    height: 3.4cqw;
-    border-radius: 1.7cqw;
-    font-size: 1.9cqw;
-  }
-  .theme-bunker .sc-tracklist-title {
-    font-size: 3.2cqw;
-  }
-  .theme-bunker .sc-tracklist-time {
-    padding-left: 1.2cqw;
-    font-size: 1.45cqw;
-  }
-  .theme-bunker .sc-tracklist-artist {
-    margin-top: calc(0.5cqw - 0.3em);
-    font-size: 1.7cqw;
-  }
-  .theme-bunker .sc-tracklist-row[data-state='current']::after {
-    bottom: 0.6cqw;
-    height: 0.64cqw;
-    background: repeating-linear-gradient(-45deg, var(--hazard) 0 0.8cqw, #111 0 1.6cqw) 0 0 /
-      2.263cqw 100%;
-  }
-}
-
-/*
- * DJ: a rack of plates, one per current play, shaken together. Only the focused plate lights its
- * lamp; the others idle, their paint dull.
- */
-.theme-bunker[data-presentation='dj'] .sc-contributors {
-  --stack-gap: 0.9cqw;
-  --slot-bleed: 0.9cqw;
-  bottom: calc(var(--wall-bottom) * 0.42);
-  width: 34cqw;
-  translate: var(--shake-x) var(--shake-y);
-}
-.theme-bunker[data-presentation='dj'] .sc-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'artist head'
-    'title title'
-    'label details';
-  align-items: center;
-  padding: 1.7cqw 1.8cqw 1.3cqw;
-  border-radius: 0.9cqw;
-  box-shadow:
-    0 0.4cqw 0.9cqw rgb(0 0 0 / 0.6),
-    inset 0 0 0 0.12cqw rgb(255 255 255 / 0.06);
-  opacity: clamp(0, var(--presence, 1) * 1.5, 1);
-  translate: none;
-}
-.theme-bunker[data-presentation='dj'] .sc-panel::before {
-  height: 0.6cqh;
-}
-.theme-bunker[data-presentation='dj'] .sc-panel[data-focused='false']::before {
-  background-position: 0 0;
-  filter: grayscale(1) brightness(0.55);
-}
-.theme-bunker[data-presentation='dj'] .sc-panel-head {
-  grid-area: head;
-  gap: 0.6cqw;
-  margin: 0 0 0 1cqw;
-  font-size: 0.7cqw;
-}
-.theme-bunker[data-presentation='dj'] .sc-eyebrow {
-  color: var(--hazard);
-}
-.theme-bunker[data-presentation='dj'] .sc-deck {
-  min-width: 1.6cqw;
-  height: 1.6cqw;
-  border-radius: 0.8cqw;
-  font-size: 0.9cqw;
-}
-/* an unlit lamp: dark glass with its letter in the lamp's color */
-.theme-bunker[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-deck {
-  color: color-mix(in srgb, var(--deck) 80%, var(--dim));
-  background: #1a1b18;
-  box-shadow:
-    inset 0 0 0 0.1cqw color-mix(in srgb, var(--deck) 45%, transparent),
-    inset 0 0 0.4cqw rgb(0 0 0 / 0.9);
-}
-.theme-bunker[data-presentation='dj'] .sc-artist {
-  grid-area: artist;
-  margin-bottom: 0.6cqw;
-  font-size: 1.45cqw;
-}
-.theme-bunker[data-presentation='dj'] .sc-title {
-  grid-area: title;
-  font-size: 3.2cqw;
-}
-.theme-bunker[data-presentation='dj'] .sc-label {
-  grid-area: label;
-  justify-self: start;
-  margin-top: 1.1cqw;
-  padding: 0.25cqw 0.6cqw;
-  font-size: 0.7cqw;
-}
-.theme-bunker .sc-credit-details {
-  grid-area: details;
-  margin: 1.1cqw 0 0 1cqw;
-  font-weight: 700;
-  font-size: 0.7cqw;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.theme-bunker[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-artist {
-  color: color-mix(in srgb, var(--hazard) 55%, var(--dim));
-}
-.theme-bunker[data-presentation='dj'] .sc-panel[data-focused='false'] .sc-title {
-  color: color-mix(in srgb, var(--bone) 70%, var(--dim));
-}
-.theme-bunker .sc-contributor-count,
-.theme-bunker .sc-overflow {
-  font-weight: 700;
-  font-size: 0.75cqw;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.theme-bunker .sc-contributor-count {
-  margin-bottom: 0.3cqw;
-  color: var(--dim);
-}
-.theme-bunker .sc-overflow {
-  width: fit-content;
-  margin-top: 0.8cqw;
-  padding: 0.35cqw 0.8cqw;
-  font-family: var(--font-mono);
-  color: var(--hazard);
-  background: #0c0c0c;
-  border-radius: 0.2cqw;
-  rotate: -1.2deg;
-}
-
-@container (aspect-ratio < 1) {
-  .theme-bunker[data-presentation='dj'] .sc-contributors {
-    --stack-gap: 1.8cqw;
-    --slot-bleed: 1.8cqw;
-    bottom: calc(var(--wall-bottom) + 2.4cqh);
-    width: calc(100cqw - 2 * var(--margin));
-  }
-  .theme-bunker[data-presentation='dj'] .sc-next {
-    position-anchor: --contributors;
-    bottom: calc(anchor(top) + 3cqw);
-  }
-  .theme-bunker[data-presentation='dj'] .sc-panel {
-    padding: 3.2cqw 3.4cqw 2.6cqw;
-  }
-  .theme-bunker[data-presentation='dj'] .sc-panel-head,
-  .theme-bunker[data-presentation='dj'] .sc-label,
-  .theme-bunker .sc-credit-details,
-  .theme-bunker .sc-contributor-count,
-  .theme-bunker .sc-overflow {
-    font-size: 1.5cqw;
-  }
-  .theme-bunker[data-presentation='dj'] .sc-deck {
-    min-width: 3.2cqw;
-    height: 3.2cqw;
-    border-radius: 1.6cqw;
-    font-size: 1.8cqw;
-  }
-  .theme-bunker[data-presentation='dj'] .sc-artist {
-    font-size: 2.9cqw;
-    margin-bottom: 1.2cqw;
-  }
-  .theme-bunker[data-presentation='dj'] .sc-title {
-    font-size: 6.4cqw;
-  }
-  .theme-bunker[data-presentation='dj'] .sc-label,
-  .theme-bunker .sc-credit-details {
-    margin-top: 2.2cqw;
-  }
-}
-
-/* Branding insets clear this theme's own furniture; .setcast outranks base.css's header rule. */
-.setcast.theme-bunker {
-  --brand-bottom: 12cqh;
-}
-@container (aspect-ratio < 1) {
-  .theme-bunker :is(.sc-brand-identity, .sc-brand-message) {
-    --brand-bottom: 36cqh;
+  @container (aspect-ratio < 1) {
+    .sc-header {
+      inset: 3cqh 5cqw auto;
+    }
+    .sc-bg {
+      inset: 10cqh 0 42cqh;
+      clip-path: polygon(0 0, 100% 0, 100% 87%, 0 100%);
+    }
+    &::before {
+      clip-path: polygon(0 59%, 100% 52.75%, 100% 55%, 0 61.25%);
+    }
+    .sc-meters {
+      inset: auto 5cqw 49cqh auto;
+      height: 12cqh;
+      --meter-width: 4cqw;
+    }
+    .sc-meter-label {
+      font-size: 2cqw;
+    }
+    .sc-tracklist,
+    .sc-next {
+      top: 13cqh;
+    }
+    .sc-tracklist {
+      width: 91cqw;
+    }
+    &[data-presentation] .sc-contributors {
+      bottom: 4cqh;
+      left: 5cqw;
+      --stack-gap: 0.5cqh;
+    }
+    .sc-panel {
+      padding: 0.3cqh 0;
+    }
+    .sc-artist {
+      font-size: 3.5cqw;
+    }
+    .sc-title {
+      font-size: clamp(8.5cqw, 20cqw - var(--current-plays) * 4cqw, 16cqw);
+    }
+    .sc-label {
+      font-size: 2.4cqw;
+    }
+    .sc-slot {
+      --title-lines: 2;
+    }
   }
 }
