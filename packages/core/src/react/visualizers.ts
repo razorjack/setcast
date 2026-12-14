@@ -7,6 +7,7 @@ import {
   type VisualizerConfig,
   type VisualizerSpec,
 } from '../visualizers.ts';
+import { Mycelium, MyceliumConfigSchema } from './components/Mycelium.tsx';
 import { Bloom, BloomConfigSchema } from './components/Bloom.tsx';
 import { Constellation, ConstellationConfigSchema } from './components/Constellation.tsx';
 import { Field, FieldConfigSchema } from './components/Field.tsx';
@@ -70,6 +71,7 @@ defineVisualizer({ name: 'spectrogram', schema: SpectrogramConfigSchema, compone
 defineVisualizer({ name: 'ridgeline', schema: RidgelineConfigSchema, component: Ridgeline });
 defineVisualizer({ name: 'overview', schema: OverviewConfigSchema, component: Overview });
 defineVisualizer({ name: 'bloom', schema: BloomConfigSchema, component: Bloom });
+defineVisualizer({ name: 'mycelium', schema: MyceliumConfigSchema, component: Mycelium });
 defineVisualizer({ name: 'field', schema: FieldConfigSchema, component: Field });
 defineVisualizer({ name: 'tunnel', schema: TunnelConfigSchema, component: Tunnel });
 defineVisualizer({

@@ -8,6 +8,7 @@ import { interference } from './interference.ts';
 import { longExposure } from './long-exposure.ts';
 import { masthead } from './masthead.ts';
 import { passePartout } from './passe-partout.ts';
+import { mycelium } from './mycelium.ts';
 import { pirate } from './pirate.ts';
 import { quicksilver } from './quicksilver.ts';
 import { relief } from './relief.ts';
@@ -23,6 +24,7 @@ export {
   longExposure,
   masthead,
   passePartout,
+  mycelium,
   pirate,
   quicksilver,
   relief,
@@ -44,6 +46,7 @@ export const themes: Record<string, Theme> = Object.fromEntries(
     masthead,
     anamorphic,
     relief,
+    mycelium,
     darkroom,
   ].map((theme) => [theme.name, theme]),
 );

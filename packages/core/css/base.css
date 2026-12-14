@@ -102,6 +102,12 @@
   opacity: var(--level, 0);
 }
 
+.sc-mycelium {
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: plus-lighter;
+}
+
 .sc-spectrum {
   position: absolute;
   left: 0;

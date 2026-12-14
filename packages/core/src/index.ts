@@ -275,6 +275,7 @@ export {
   type Chapter,
 } from './mix/chapters.ts';
 export {
+  MyceliumConfigSchema,
   BloomConfigSchema,
   ConstellationConfigSchema,
   FieldConfigSchema,
@@ -293,6 +294,7 @@ export {
   resolveVisualizerConfig,
   resolveVisualizerConfigs,
   visualizers,
+  type MyceliumConfig,
   type BloomConfig,
   type ConstellationConfig,
   type FieldConfig,
