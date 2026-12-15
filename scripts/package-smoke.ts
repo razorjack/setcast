@@ -46,6 +46,8 @@ announcements:
   - { at: 0.1, text: Installed, seconds: 2 }
 `;
 
+// The checks read the CLI's text, and picocolors colors it whenever CI is set.
+process.env.NO_COLOR = '1';
 const execute = promisify(execFile);
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const names = [

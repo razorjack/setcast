@@ -24,7 +24,10 @@ test('an empty forced-format import cannot replace the tracklist', () => {
 
 const cli = fileURLToPath(new URL('../../bin/setcast.js', import.meta.url));
 const run = (...args: string[]) =>
-  spawnSync(process.execPath, [cli, 'import', ...args], { encoding: 'utf8' });
+  spawnSync(process.execPath, [cli, 'import', ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1' },
+  });
 
 test('a package importer recognizes its format first; its failures name the importer and package', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'setcast-import-plugin-'));
