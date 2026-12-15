@@ -1,4 +1,4 @@
-import { openBrowser, RenderInternals } from '@remotion/renderer';
+import { RenderInternals } from '@remotion/renderer';
 import type { RendererDiagnosticOptions } from '@setcast/core';
 import {
   RendererDiagnostics,
@@ -11,7 +11,7 @@ import {
   probeDiagnosticWebGL,
 } from '@setcast/core/node';
 import { capabilities } from './capabilities.ts';
-import { graphicsOptions } from './graphics.ts';
+import { launchChrome } from './browser.ts';
 import { hardwareEncoder } from './hardware.ts';
 import { PACKAGE_ROOT } from './paths.ts';
 
@@ -110,12 +110,8 @@ async function diagnoseBrowser(session: RendererDiagnostics) {
     session,
     async (registerClose) => {
       const path = await installedBrowser(session.options);
-      const browser = await openBrowser('chrome', {
-        browserExecutable: path,
-        chromiumOptions: graphicsOptions(session.options.gl),
-        logLevel: 'error',
-      });
-      registerClose(() => browser.close({ silent: true }));
+      const { browser, close } = await launchChrome(path, session.options.gl, true);
+      registerClose(close);
       const page = await browser.newPage({
         context: () => null,
         logLevel: 'error',

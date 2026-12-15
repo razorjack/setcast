@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import { bundle } from '@remotion/bundler';
-import { ensureBrowser, openBrowser, selectComposition } from '@remotion/renderer';
+import { ensureBrowser, selectComposition } from '@remotion/renderer';
+import { launchChrome } from './browser.ts';
 import {
   readMixDocument,
   SetcastError,
@@ -21,7 +22,7 @@ import { graphicsOptions } from './graphics.ts';
 
 type Options = { projectDir: string; gl?: GraphicsBackend; onRuntime?: RuntimeReport };
 type Report = (progress: RenderProgress) => void;
-type Browser = Awaited<ReturnType<typeof openBrowser>>;
+type Browser = Awaited<ReturnType<typeof launchChrome>>['browser'];
 type Composition = Awaited<ReturnType<typeof selectComposition>>;
 type Resources = { serveUrl: string; puppeteerInstance: Browser };
 const sessions = new AsyncLocalStorage<RenderSession>();
@@ -46,7 +47,7 @@ export function currentSession(): RenderSession {
 class RenderSession {
   private readonly resources = new Map<string, Promise<Resources>>();
   private readonly compositions = new WeakMap<ResolvedProject, Map<string, Promise<Composition>>>();
-  private readonly browsers = new Set<Browser>();
+  private readonly closeBrowsers = new Set<() => Promise<void>>();
   private readonly bundles = new Set<string>();
 
   async prepare(project: ResolvedProject, options: Options, report: Report) {
@@ -82,7 +83,7 @@ class RenderSession {
     report: Report,
   ): Promise<Resources> {
     await checkLocalServer();
-    await browserAvailable(report);
+    const browserExecutable = await browserAvailable(report);
     let entry: PluginEntry = {
       entryPoint: ENTRY,
       webpackOverride: (config) => config,
@@ -109,16 +110,14 @@ class RenderSession {
       if (process.platform === 'win32')
         await symlink(options.projectDir, join(serveUrl, 'public'), 'junction');
     }
-    const puppeteerInstance = await openBrowser('chrome', {
-      chromiumOptions: graphicsOptions(options.gl),
-    });
-    this.browsers.add(puppeteerInstance);
-    return { serveUrl, puppeteerInstance };
+    const { browser, close } = await launchChrome(browserExecutable, options.gl);
+    this.closeBrowsers.add(close);
+    return { serveUrl, puppeteerInstance: browser };
   }
 
   async close(): Promise<void> {
     try {
-      await Promise.all([...this.browsers].map((browser) => browser.close({ silent: true })));
+      await Promise.all([...this.closeBrowsers].map((close) => close()));
     } finally {
       await Promise.all(
         [...this.bundles].map((path) => rm(path, { recursive: true, force: true })),
@@ -143,10 +142,11 @@ async function observeBrowser(browser: Browser, report: RuntimeReport) {
   }
 }
 
-async function browserAvailable(report: Report): Promise<void> {
+async function browserAvailable(report: Report) {
   let downloadingBrowser = false;
+  let browser;
   try {
-    await ensureBrowser({
+    browser = await ensureBrowser({
       onBrowserDownload: () => {
         downloadingBrowser = true;
         report({ stage: 'browser', progress: 0 });
@@ -165,4 +165,5 @@ async function browserAvailable(report: Report): Promise<void> {
     );
   }
   report({ stage: 'browser', progress: 1 });
+  return 'path' in browser ? browser.path : null;
 }
