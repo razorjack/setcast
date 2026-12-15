@@ -64,4 +64,4 @@ test('doctor rejects invalid flags before starting runtime probes', () => {
     expect(result.stdout).toBe('');
     expect(result.stderr).not.toBe('');
   }
-});
+}, 20_000);

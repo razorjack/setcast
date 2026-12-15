@@ -269,6 +269,8 @@ Gotchas:
   though it passed locally. Keep its full cache-overflow coverage and its timeout local.
   The CLI validation tests spawn up to four `setcast validate` processes in series (about 0.35 s
   each alone); under the full parallel suite one took 5.6 s, so they carry a local 20 s timeout.
+  The six invalid-flag `doctor` processes also have a local 20 s timeout after taking 5.4 s
+  under the Windows suite.
 - `vp` must be the **standalone binary**, not the `vite-plus` npm package installed globally. Get
   it from `curl -fsSL https://vite.plus | bash`, or from mise with
   `mise use -g github:voidzero-dev/vite-plus` (the same release artifact; mise's own registry entry
