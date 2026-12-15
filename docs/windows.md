@@ -73,7 +73,9 @@ vp exec setcast render "..\My Mix" --range 0:05-0:08
 - Quote paths with spaces on the command line. In YAML use project-relative paths
   such as `audio: assets/my mix.wav` and `plugins: [./plugins/lower-third]`.
   A double-quoted YAML string treats backslashes as escapes. Keep the drive letter
-  in the terminal argument that selects the project directory.
+  in the terminal argument that selects the project directory. A relative `--out`
+  starts in the current shell directory. A relative `output.file` in YAML starts
+  in the project directory.
 - Windows PowerShell 5.1 lacks `&&`. Run commands on separate lines. For UTF-8 output
   redirected to a file, use `cmd.exe /d /c "vp exec setcast schema > project.schema.json"`.
   PowerShell 5.1's own `>` writes UTF-16. Use `npm.cmd` if PowerShell blocks `npm.ps1`.
@@ -87,6 +89,9 @@ vp exec setcast render "..\My Mix" --range 0:05-0:08
 - Running the app and the baseline checks works without Developer Mode. Four tests
   need file symlinks and report skips if Windows denies creation. Directory-link tests
   use junctions. The Unix file-mode test is skipped on Windows.
+- For repeatable exports, use still art with Quicksilver or use `sterile-tech` for
+  a video background. With Quicksilver and video, repeated exports on this Windows
+  host produced different decoded pixels across worker counts and runs.
 - Software H.264 is the default. Check optional NVIDIA encoding with
   `vp exec setcast doctor --require hardwareEncoding`. The encoder and Chromium's
   graphics backend are independent. See [Windows test results](research/windows-2026-12-15/README.md)

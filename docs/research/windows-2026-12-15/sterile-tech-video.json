@@ -1,0 +1,164 @@
+{
+  "identity": {
+    "revision": "f0b183761345f78d8863fa0e8bd5844a5efcb1a9",
+    "dirty": true,
+    "platform": "win32",
+    "architecture": "x64",
+    "node": "v26.7.0",
+    "options": {
+      "theme": "sterile-tech",
+      "repeat": "3",
+      "size": "640x360",
+      "out": "examples/demo/out/windows-sterile-tech",
+      "video": true,
+      "gl": "auto",
+      "workers": "1,2,4"
+    }
+  },
+  "exportCount": 18,
+  "browser": {
+    "kind": "browser",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+    "capture": "jpeg-screenshot",
+    "graphics": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "vendor": "Google Inc. (Google)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    "graphicsError": null
+  },
+  "encoder": {
+    "kind": "encoder",
+    "encoder": "libx264",
+    "inputFormat": "image2pipe",
+    "pipeline": "stream"
+  },
+  "tests": [
+    {
+      "theme": "sterile-tech",
+      "gl": "auto",
+      "round": 0,
+      "width": 640,
+      "height": 360,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493",
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493",
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493"
+      ],
+      "equal": true,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": true
+    },
+    {
+      "theme": "sterile-tech",
+      "gl": "auto",
+      "round": 0,
+      "width": 360,
+      "height": 640,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d",
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d",
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d"
+      ],
+      "equal": true,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": true
+    },
+    {
+      "theme": "sterile-tech",
+      "gl": "auto",
+      "round": 1,
+      "width": 640,
+      "height": 360,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493",
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493",
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493"
+      ],
+      "equal": true,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": true
+    },
+    {
+      "theme": "sterile-tech",
+      "gl": "auto",
+      "round": 1,
+      "width": 360,
+      "height": 640,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d",
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d",
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d"
+      ],
+      "equal": true,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": true
+    },
+    {
+      "theme": "sterile-tech",
+      "gl": "auto",
+      "round": 2,
+      "width": 640,
+      "height": 360,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493",
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493",
+        "SHA256=7a71db71ef960e636c70675a35bb657b1289d2d81ea666a8df28494e0dbb6493"
+      ],
+      "equal": true,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": true
+    },
+    {
+      "theme": "sterile-tech",
+      "gl": "auto",
+      "round": 2,
+      "width": 360,
+      "height": 640,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d",
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d",
+        "SHA256=f453c38f60e91ff288de810f0dbe169f5b105af5e00e1c9103083b69917db81d"
+      ],
+      "equal": true,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": true
+    }
+  ]
+}

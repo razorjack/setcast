@@ -1,6 +1,7 @@
 # Rendering and live performance roadmap
 
 Current status reviewed 5 November 2026 against implementation through `011b44a`.
+Windows results added to R2 on 15 December 2026 through `a80e49e`.
 This is the authoritative list of remaining project work. Detailed plans define technical
 contracts and reproduction commands; the [delivery history](rendering-and-live-history.md)
 preserves completed milestones and earlier decisions. Historical instructions do not assign
@@ -60,7 +61,10 @@ configuration. Follow the [benchmark contract](renderer-replacement-plan.md#phas
 
 **Status:** local macOS workflows and substantial Fedora software/NVENC checks pass. The promoted
 Quicksilver repair fails Linux compact and HD repeated-video checks. Full Linux real-master
-resources remain unchecked, and Windows remains unqualified. Explicit NVIDIA ANGLE failed
+resources remain unchecked. [Windows 11 x64](research/windows-2026-12-15/README.md) passes
+development setup, fresh installations with and without Remotion, both general exporter
+suites, preview and short NVENC acceptance and resume. All six compact Quicksilver video
+cases fail decoded equality on Windows. Explicit Linux NVIDIA ANGLE failed
 correctness/capture checks. Current Linux fresh browser-only and optional-Remotion installations
 pass, including installed external visualizers. Focused Quicksilver worker assertions also fail
 through pinned Remotion on the unchanged baseline and the clipping candidate; general exporter
@@ -72,8 +76,9 @@ without restoring the known macOS image-layer defect. The isolated
 review its removed portrait color rim and direct-child CSS migration, and complete macOS
 repetition before promotion. Repeat the
 [focused handoff](linux-renderer-qualification.md#required-follow-up-for-the-promoted-quicksilver-repair)
-on both platforms after a shared layer change. Then complete available real-master resource checks
-and obtain a Windows host. Include installed plugin workflows in each new platform qualification.
+on macOS, Linux and Windows after a shared layer change. Complete Windows HD and source-switch
+checks and available real-master resource checks. Include installed plugin workflows in each
+new platform qualification.
 
 **Complete when:** each advertised OS/backend has revision-linked fresh browser-only installation,
 optional-Remotion compatibility, theme/CSS, audio/video/readiness, cancellation, failure cleanup,

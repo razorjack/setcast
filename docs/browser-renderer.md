@@ -76,8 +76,10 @@ software chunks. Resume identity uses the resolved hardware setting. Run `setcas
 VideoToolbox has passed the export acceptance suite on Apple M1 Pro. Linux NVENC passes required-hardware
 acceptance, color, resume and a fully decoded 120-second synthetic export on Fedora x64 with an
 RTX 3070 Ti. See the [Linux evidence](research/linux-qualification-2026-11-01/README.md) for runtime
-identities and limits. Windows NVENC, full-master Linux resources and matched-quality hardware
-comparisons remain unqualified. Hardware bitrate equality does not establish equal visual quality.
+identities and limits. [Windows 11 x64](research/windows-2026-12-15/README.md) passes short
+NVENC acceptance and resume on an RTX 3070 Ti. Full-master Linux and Windows resource checks
+and matched-quality hardware comparisons remain open. Hardware bitrate equality does not
+establish equal visual quality.
 
 `--concurrency` accepts 1 through 8; omission selects a stable 1/2/4-worker pool from CPU and
 memory limits, with one worker below 300 frames. Explicit values override automatic selection.

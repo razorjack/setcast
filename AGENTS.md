@@ -2,7 +2,8 @@
 
 Browser is the default exporter; Remotion is an optional compatibility adapter. The user
 authorized pre-release promotion on 3 November before all platform and throughput objectives
-pass. Keep outstanding Linux/Windows checks explicit; see `docs/linux-renderer-qualification.md`.
+pass. Keep outstanding [Linux](docs/linux-renderer-qualification.md) and
+[Windows](docs/research/windows-2026-12-15/README.md) checks explicit.
 
 Setcast is an event-driven visual engine for DJ sets. It turns a recorded set (audio file +
 tracklist + background art) into a broadcast-quality MP4 for YouTube: a themeable, CSS-styled UI
@@ -146,6 +147,14 @@ catch a failure: nobody noticed CI failing on every push for a month.
 
 Gotchas:
 
+- On Windows use `scripts/test-links.ts` for directory junctions and permission-aware file
+  symlink tests. Keep test imports out of the declaration builds via `tsconfig.pack.json`.
+  Otherwise packaging can emit declarations into `scripts/`. Windows lacks `O_NOFOLLOW`.
+  Use the browser adapter's `openRegularFile` for existing cache, checkpoint and journal files.
+- A nested Windows pnpm install can place Remotion's Chrome executable past MAX_PATH.
+  An extended path gets Chrome running but it can still miss its ICU files. Use
+  `launchChrome` for both diagnostics and export and close it to remove the temporary junction.
+
 - Keep `useFontsReady` in the component that calls `useArtBehind`. A font changing the
   title's width need not mutate the DOM. Measuring before the font commit left the first
   capture with different title shading on Windows. Run `node packages/renderer-browser/bench/frames.ts`
@@ -182,7 +191,9 @@ Gotchas:
 - Linux renderer qualification has a dedicated handoff in `docs/linux-renderer-qualification.md`.
   Use current main for independent installation; its package-smoke supports `--report` and
   installs fresh dependencies. Include the promoted Quicksilver parent-layer repair.
-  The old upstream comparison branch predates promoted bitmap code. Windows remains unqualified.
+  The old upstream comparison branch predates promoted bitmap code. Windows 11 x64 passes
+  both installation modes and general acceptance. All six compact Quicksilver video groups
+  failed equality on Windows. Include Windows in the shared repair checks.
 
 - Linux shared-memory qualification needs the host's `/dev/shm`, not a sandbox's private mount.
   Current Remotion 4.0.539 leaves a named `rmshm-*` pool after injected encoder failure even
@@ -1030,8 +1041,9 @@ and session instructions clearly distinguished from current work. Do not duplica
   Probe a real frame before capture, using project dimensions/FPS/bitrate when available. Required
   hardware must not silently use software (`-allow_sw 0` on VideoToolbox); optional failure reports
   a reason and selects libx264. Resolve this before resume identity, and never switch encoders
-  inside a job. VideoToolbox passed local acceptance/resume on M1 Pro; NVENC device qualification
-  remains pending. Capability declarations are not platform qualification.
+  inside a job. VideoToolbox passed local acceptance/resume on M1 Pro. NVENC passed short
+  acceptance/resume on an RTX 3070 Ti on Fedora and Windows 11. Other drivers and long
+  masters need separate evidence.
 
 - Browser export encodes its continuous master soundtrack alongside video preparation/capture.
   Both tasks share cancellation and must settle before temporary files are removed. Assembly

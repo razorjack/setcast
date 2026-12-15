@@ -1,0 +1,200 @@
+{
+  "identity": {
+    "revision": "f0b183761345f78d8863fa0e8bd5844a5efcb1a9",
+    "dirty": true,
+    "platform": "win32",
+    "architecture": "x64",
+    "node": "v26.7.0",
+    "options": {
+      "video": true,
+      "theme": "quicksilver",
+      "repeat": "3",
+      "size": "640x360",
+      "out": "examples/demo/out/windows-quick-final",
+      "gl": "auto",
+      "workers": "1,2,4"
+    }
+  },
+  "exportCount": 18,
+  "browser": {
+    "kind": "browser",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+    "capture": "jpeg-screenshot",
+    "graphics": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "vendor": "Google Inc. (Google)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    "graphicsError": null
+  },
+  "encoder": {
+    "kind": "encoder",
+    "encoder": "libx264",
+    "inputFormat": "image2pipe",
+    "pipeline": "stream"
+  },
+  "tests": [
+    {
+      "theme": "quicksilver",
+      "gl": "auto",
+      "round": 0,
+      "width": 640,
+      "height": 360,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=5781d7264f60fc1ce43dd194ab0b8d0c77b9c2a0876e7381cfefb9511fed403d",
+        "SHA256=5781d7264f60fc1ce43dd194ab0b8d0c77b9c2a0876e7381cfefb9511fed403d",
+        "SHA256=79fb79808342b118398f37b3121cb86a7f509451719cbd6838cbca0459b61775"
+      ],
+      "equal": false,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": false,
+      "source": {
+        "qualified": true,
+        "comparisons": 135,
+        "failed": 0,
+        "maximum": 0
+      }
+    },
+    {
+      "theme": "quicksilver",
+      "gl": "auto",
+      "round": 0,
+      "width": 360,
+      "height": 640,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=ceefb37dd0268f883338f4536d856f726513b228561fc8a9a022a43dcd0702a2",
+        "SHA256=ceefb37dd0268f883338f4536d856f726513b228561fc8a9a022a43dcd0702a2",
+        "SHA256=c9516b2ea3f42796688cf8823f37085b9c17d2e86d3be020dc91d549def77e13"
+      ],
+      "equal": false,
+      "repeatEqual": true,
+      "video": true,
+      "qualified": false,
+      "source": {
+        "qualified": false,
+        "comparisons": 135,
+        "failed": 1,
+        "maximum": 55
+      }
+    },
+    {
+      "theme": "quicksilver",
+      "gl": "auto",
+      "round": 1,
+      "width": 640,
+      "height": 360,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=5781d7264f60fc1ce43dd194ab0b8d0c77b9c2a0876e7381cfefb9511fed403d",
+        "SHA256=5781d7264f60fc1ce43dd194ab0b8d0c77b9c2a0876e7381cfefb9511fed403d",
+        "SHA256=5aa0cc846be6c6e017d8ab7a74c49d02ac89a75dff9604d616bb7643d5052f59"
+      ],
+      "equal": false,
+      "repeatEqual": false,
+      "video": true,
+      "qualified": false,
+      "source": {
+        "qualified": false,
+        "comparisons": 135,
+        "failed": 3,
+        "maximum": 36
+      }
+    },
+    {
+      "theme": "quicksilver",
+      "gl": "auto",
+      "round": 1,
+      "width": 360,
+      "height": 640,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=ceefb37dd0268f883338f4536d856f726513b228561fc8a9a022a43dcd0702a2",
+        "SHA256=ceefb37dd0268f883338f4536d856f726513b228561fc8a9a022a43dcd0702a2",
+        "SHA256=a397162c48c2d50f5eda35780cd3c1de5c1af7042d4b3f95c3834d4282d4d27a"
+      ],
+      "equal": false,
+      "repeatEqual": false,
+      "video": true,
+      "qualified": false,
+      "source": {
+        "qualified": true,
+        "comparisons": 135,
+        "failed": 0,
+        "maximum": 0
+      }
+    },
+    {
+      "theme": "quicksilver",
+      "gl": "auto",
+      "round": 2,
+      "width": 640,
+      "height": 360,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=5781d7264f60fc1ce43dd194ab0b8d0c77b9c2a0876e7381cfefb9511fed403d",
+        "SHA256=e30ff3ebe85bb6a6388e773e0558f7c9606ce1e83b0952a511d1e3e0694b61de",
+        "SHA256=1ccb7e4a90f0002c7c169a07d7140de7788c5279385a83071259f1dfe636aa73"
+      ],
+      "equal": false,
+      "repeatEqual": false,
+      "video": true,
+      "qualified": false,
+      "source": {
+        "qualified": false,
+        "comparisons": 135,
+        "failed": 3,
+        "maximum": 37
+      }
+    },
+    {
+      "theme": "quicksilver",
+      "gl": "auto",
+      "round": 2,
+      "width": 360,
+      "height": 640,
+      "workers": [
+        1,
+        2,
+        4
+      ],
+      "hashes": [
+        "SHA256=ceefb37dd0268f883338f4536d856f726513b228561fc8a9a022a43dcd0702a2",
+        "SHA256=9aaefcf67dc02c332848b003413decedc05cdf3e47201c451ba7de8cafeed036",
+        "SHA256=aa0c138763961249535fa21bb84e57e12734f84404ee1de53cdf746e4b10ca58"
+      ],
+      "equal": false,
+      "repeatEqual": false,
+      "video": true,
+      "qualified": false,
+      "source": {
+        "qualified": true,
+        "comparisons": 135,
+        "failed": 0,
+        "maximum": 0
+      }
+    }
+  ]
+}

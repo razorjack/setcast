@@ -1,0 +1,279 @@
+{
+  "synthetic": true,
+  "seconds": 30,
+  "browser": "156.0.8078.4",
+  "samples": [
+    {
+      "elapsed": 0.156,
+      "frame": 45,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 93,
+      "pcmCapacity": 485100,
+      "heapBytes": 28397143
+    },
+    {
+      "elapsed": 1.218,
+      "frame": 78,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 429,
+      "pcmCapacity": 485100,
+      "heapBytes": 54426911
+    },
+    {
+      "elapsed": 2.264,
+      "frame": 110,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 741,
+      "pcmCapacity": 485100,
+      "heapBytes": 48217896
+    },
+    {
+      "elapsed": 3.288,
+      "frame": 140,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 819,
+      "pcmCapacity": 485100,
+      "heapBytes": 49222962
+    },
+    {
+      "elapsed": 4.302,
+      "frame": 170,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1099,
+      "pcmCapacity": 485100,
+      "heapBytes": 69731970
+    },
+    {
+      "elapsed": 5.316,
+      "frame": 201,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1154,
+      "pcmCapacity": 485100,
+      "heapBytes": 44963221
+    },
+    {
+      "elapsed": 6.337,
+      "frame": 231,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1215,
+      "pcmCapacity": 485100,
+      "heapBytes": 33559705
+    },
+    {
+      "elapsed": 7.384,
+      "frame": 263,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1258,
+      "pcmCapacity": 485100,
+      "heapBytes": 47314813
+    },
+    {
+      "elapsed": 8.451,
+      "frame": 294,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1528,
+      "pcmCapacity": 485100,
+      "heapBytes": 81330655
+    },
+    {
+      "elapsed": 9.475,
+      "frame": 326,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1591,
+      "pcmCapacity": 485100,
+      "heapBytes": 59503217
+    },
+    {
+      "elapsed": 10.498,
+      "frame": 356,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1633,
+      "pcmCapacity": 485100,
+      "heapBytes": 55212213
+    },
+    {
+      "elapsed": 11.546,
+      "frame": 388,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1494,
+      "pcmCapacity": 485100,
+      "heapBytes": 69998999
+    },
+    {
+      "elapsed": 12.585,
+      "frame": 419,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1217,
+      "pcmCapacity": 485100,
+      "heapBytes": 27637042
+    },
+    {
+      "elapsed": 13.618,
+      "frame": 450,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 1052,
+      "pcmCapacity": 485100,
+      "heapBytes": 47186526
+    },
+    {
+      "elapsed": 14.72,
+      "frame": 483,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 870,
+      "pcmCapacity": 485100,
+      "heapBytes": 57660815
+    },
+    {
+      "elapsed": 15.743,
+      "frame": 514,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 802,
+      "pcmCapacity": 485100,
+      "heapBytes": 47525351
+    },
+    {
+      "elapsed": 16.755,
+      "frame": 544,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 812,
+      "pcmCapacity": 485100,
+      "heapBytes": 23997160
+    },
+    {
+      "elapsed": 17.772,
+      "frame": 574,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 808,
+      "pcmCapacity": 485100,
+      "heapBytes": 26293467
+    },
+    {
+      "elapsed": 18.78,
+      "frame": 605,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 647,
+      "pcmCapacity": 485100,
+      "heapBytes": 33572847
+    },
+    {
+      "elapsed": 19.8,
+      "frame": 635,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 575,
+      "pcmCapacity": 485100,
+      "heapBytes": 50128230
+    },
+    {
+      "elapsed": 20.805,
+      "frame": 665,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 569,
+      "pcmCapacity": 485100,
+      "heapBytes": 54447449
+    },
+    {
+      "elapsed": 21.823,
+      "frame": 696,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 548,
+      "pcmCapacity": 485100,
+      "heapBytes": 35297485
+    },
+    {
+      "elapsed": 22.841,
+      "frame": 727,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 569,
+      "pcmCapacity": 485100,
+      "heapBytes": 22636275
+    },
+    {
+      "elapsed": 23.857,
+      "frame": 757,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 590,
+      "pcmCapacity": 485100,
+      "heapBytes": 26098459
+    },
+    {
+      "elapsed": 24.875,
+      "frame": 787,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 613,
+      "pcmCapacity": 485100,
+      "heapBytes": 29583158
+    },
+    {
+      "elapsed": 25.889,
+      "frame": 818,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 623,
+      "pcmCapacity": 485100,
+      "heapBytes": 54024815
+    },
+    {
+      "elapsed": 26.912,
+      "frame": 849,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 625,
+      "pcmCapacity": 485100,
+      "heapBytes": 51505832
+    },
+    {
+      "elapsed": 27.927,
+      "frame": 879,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 623,
+      "pcmCapacity": 485100,
+      "heapBytes": 32549953
+    },
+    {
+      "elapsed": 28.939,
+      "frame": 910,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 623,
+      "pcmCapacity": 485100,
+      "heapBytes": 38306489
+    },
+    {
+      "elapsed": 29.947,
+      "frame": 940,
+      "capture": "running",
+      "dropped": 0,
+      "cached": 623,
+      "pcmCapacity": 485100,
+      "heapBytes": 25006176
+    }
+  ],
+  "events": 18,
+  "errors": []
+}

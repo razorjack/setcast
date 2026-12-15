@@ -49,7 +49,7 @@ the source budget or exact video assertions. If the old clip defect returns, rep
 the macOS reproducer before declaring a cross-platform fix.
 
 The next Linux session should then complete any available real-master resource check and revisit
-the separate software-live dropped-sample reproducer. Windows, explicit NVIDIA ANGLE and the
+the separate software-live dropped-sample reproducer. Windows Quicksilver video, explicit Linux NVIDIA ANGLE and the
 first-export speed objective remain open. Do not conflate those tasks with this repair check.
 Record findings as they occur and commit coherent fixes and evidence. No push, publication or
 hosted CI is authorized by this runbook.
@@ -417,6 +417,7 @@ must not imply unexecuted checks passed.
 
 The final report must distinguish software Linux installation/export qualification, the exact
 graphics backend, optional NVENC qualification, full-master resources and matched-quality speed.
-Windows stays untested. The 3 November user decision permits pre-release promotion before all
+Track [Windows results and remaining checks](research/windows-2026-12-15/README.md) separately.
+The 3 November user decision permits pre-release promotion before all
 platform checks and throughput objectives pass. Record their actual status and retain the
 existing speed objective without claiming that migration achieves it.
