@@ -68,6 +68,35 @@ jobs:
       - name: Decoded export qualification and timing failures
         run: node packages/renderer-browser/bench/export-verification.ts
 
+  windows-development:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - run: choco install ffmpeg --yes --no-progress
+      - name: Bootstrap the Windows toolchain and run the source checks
+        run: |
+          .\scripts\windows.ps1 -Setup
+          vp run ready
+      - name: Verify delayed fonts, backward seeks and video loops
+        run: |
+          .\scripts\windows.ps1
+          node packages/renderer-browser/bench/frames.ts
+      - name: Verify preview, reload and graceful shutdown
+        run: |
+          .\scripts\windows.ps1
+          node packages/renderer-browser/bench/preview.ts
+      - name: Browser exporter acceptance
+        run: |
+          .\scripts\windows.ps1
+          vp run export-acceptance --adapter ./packages/renderer-browser/src/export/index.ts --out examples/demo/out/browser-acceptance
+      - name: Optional Remotion adapter acceptance
+        run: |
+          .\scripts\windows.ps1
+          vp run export-acceptance --gl swangle
+
   installed-browser:
     strategy:
       fail-fast: false
