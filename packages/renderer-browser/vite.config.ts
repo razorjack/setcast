@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite-plus';
 export default defineConfig({
   pack: {
+    tsconfig: 'tsconfig.pack.json',
     entry: [
       'src/index.ts',
       'src/capabilities.ts',
