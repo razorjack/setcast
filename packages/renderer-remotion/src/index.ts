@@ -146,7 +146,12 @@ async function renderIn(project: ResolvedProject, options: RenderOptions): Promi
 /** Renders a single frame as an image, for a thumbnail. */
 export function still(project: ResolvedProject, options: StillOptions): Promise<StillResult> {
   requireSupportedOutput(project);
-  return withRenderSession(() => renderInPackage(() => stillIn(project, options)));
+  const resolved = {
+    ...options,
+    projectDir: resolve(options.projectDir),
+    out: resolve(options.out),
+  };
+  return withRenderSession(() => renderInPackage(() => stillIn(project, resolved)));
 }
 
 async function stillIn(project: ResolvedProject, options: StillOptions): Promise<StillResult> {

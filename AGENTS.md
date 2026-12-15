@@ -1795,8 +1795,10 @@ Versions verified 2026-08-19 (do not re-litigate; bump deliberately):
   in evidence, and unknown deck labels are omitted.
 - `withRenderSession` shares a browser and bundle across clip batches, theme stills and upload
   side outputs, then closes the browser and removes temporary bundles even on failure.
-- Local Remotion bundles use `symlinkPublicDir` so subsequent renders do not copy source audio
-  and previous outputs into each temporary bundle. Remotion falls back to copying on Windows.
+- Local Remotion bundles use `symlinkPublicDir`. On Windows 4.0.513 ignores it and copies the
+  project, missing assets added after the first job (export acceptance's red/blue transition).
+  Leave the adapter's default public folder absent and link the temporary bundle's `public`
+  to the local project with a junction. Resolve render and still paths before changing cwd.
 - Prepared background and bloom caches retain active resources plus four inactive entries,
   evicting least recently used entries and revoking generated blob URLs. Failed preparations can retry.
 - Background art is prepared in the browser, not in Node: `useBackgroundArt` loads each image

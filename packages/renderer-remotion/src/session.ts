@@ -2,7 +2,7 @@ import { pluginCompositionEntry, type PluginEntry } from './plugin-entry.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import { bundle } from '@remotion/bundler';
 import { ensureBrowser, openBrowser, selectComposition } from '@remotion/renderer';
 import {
@@ -98,11 +98,17 @@ class RenderSession {
       entryPoint: entry.entryPoint,
       webpackOverride: entry.webpackOverride,
       rootDir: PACKAGE_ROOT,
-      publicDir: options.projectDir,
+      publicDir: process.platform === 'win32' ? null : options.projectDir,
       symlinkPublicDir: true,
       onProgress: (percent) => report({ stage: 'bundle', progress: percent / 100 }),
     });
-    this.bundles.add(serveUrl);
+    if (!/^https?:/.test(serveUrl)) {
+      this.bundles.add(serveUrl);
+      // Remotion copies publicDir on Windows. A junction keeps later jobs in the
+      // session up to date without copying the master and prior exports.
+      if (process.platform === 'win32')
+        await symlink(options.projectDir, join(serveUrl, 'public'), 'junction');
+    }
     const puppeteerInstance = await openBrowser('chrome', {
       chromiumOptions: graphicsOptions(options.gl),
     });
@@ -115,9 +121,7 @@ class RenderSession {
       await Promise.all([...this.browsers].map((browser) => browser.close({ silent: true })));
     } finally {
       await Promise.all(
-        [...this.bundles]
-          .filter((path) => !/^https?:/.test(path))
-          .map((path) => rm(path, { recursive: true, force: true })),
+        [...this.bundles].map((path) => rm(path, { recursive: true, force: true })),
       );
     }
   }
