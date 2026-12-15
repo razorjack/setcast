@@ -1,4 +1,5 @@
 import { normalizeMix } from '@setcast/core';
+import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 import type { ResolvedProject } from '@setcast/core';
@@ -98,12 +99,12 @@ describe('preview process', () => {
     await vi.waitFor(() => expect(child).toBeDefined());
     await update({ ...project, title: 'Edited' });
     expect(fs.writeFile).toHaveBeenLastCalledWith(
-      '/tmp/setcast-preview-test/props.json.tmp',
+      join('/tmp/setcast-preview-test', 'props.json.tmp'),
       expect.stringContaining('"title":"Edited"'),
     );
     expect(fs.rename).toHaveBeenCalledWith(
-      '/tmp/setcast-preview-test/props.json.tmp',
-      '/tmp/setcast-preview-test/props.json',
+      join('/tmp/setcast-preview-test', 'props.json.tmp'),
+      join('/tmp/setcast-preview-test', 'props.json'),
     );
     child.emit('exit', 0);
     await running;

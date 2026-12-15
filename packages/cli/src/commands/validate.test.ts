@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 
 const cli = fileURLToPath(new URL('../../bin/setcast.js', import.meta.url));
@@ -76,7 +76,7 @@ test(
         return next(specifier, context);
       }});
       process.argv = [process.execPath, ${JSON.stringify(cli)}, 'validate', ${JSON.stringify(root)}, '--json', ...process.argv.slice(1)];
-      await import(${JSON.stringify(cli)});
+      await import(${JSON.stringify(pathToFileURL(cli).href)});
     `;
       const invoke = (...args: string[]) =>
         spawnSync(process.execPath, ['--input-type=module', '-e', source, '--', ...args], {

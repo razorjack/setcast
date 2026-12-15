@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 
 const cli = fileURLToPath(new URL('../../bin/setcast.js', import.meta.url));
@@ -18,7 +18,7 @@ test('missing runtime tools yield one actionable JSON report without downloading
         return next(specifier, context);
       }});
       process.argv = [process.execPath, ${JSON.stringify(cli)}, 'doctor', '--json'];
-      await import(${JSON.stringify(cli)});
+      await import(${JSON.stringify(pathToFileURL(cli).href)});
     `;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
       cwd: directory,

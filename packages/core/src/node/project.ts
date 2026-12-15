@@ -885,7 +885,7 @@ export async function requireFile(
   if (isAbsolute(path)) {
     throw new SetcastError(
       `${purpose} requires a project-relative path: ${path}`,
-      `Use ${JSON.stringify(relative(root, absolute))} in ${configFile}.`,
+      `Use ${JSON.stringify(relative(root, absolute).split(sep).join('/'))} in ${configFile}.`,
     );
   }
   try {

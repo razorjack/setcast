@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 
 const cli = fileURLToPath(new URL('../../bin/setcast.js', import.meta.url));
@@ -23,7 +23,7 @@ function selectedPreview(directory: string, override?: string) {
       return { url: 'data:text/javascript,' + encodeURIComponent(source), shortCircuit: true };
     }});
     process.argv = [process.execPath, ${JSON.stringify(cli)}, 'preview', ${JSON.stringify(directory)}, ...${JSON.stringify(override ? ['--renderer', override] : [])}];
-    await import(${JSON.stringify(cli)});
+    await import(${JSON.stringify(pathToFileURL(cli).href)});
   `,
     ],
     { encoding: 'utf8', timeout: 10_000 },

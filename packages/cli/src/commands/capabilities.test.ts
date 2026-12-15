@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 
 const cli = fileURLToPath(new URL('../../bin/setcast.js', import.meta.url));
@@ -19,7 +19,7 @@ function run(...args: string[]) {
       return next(specifier, context);
     }});
     process.argv = [process.execPath, ${JSON.stringify(cli)}, 'capabilities', ...${JSON.stringify(args)}];
-    await import(${JSON.stringify(cli)});
+    await import(${JSON.stringify(pathToFileURL(cli).href)});
   `,
     ],
     { cwd: tmpdir(), encoding: 'utf8' },
