@@ -76,6 +76,7 @@ function SceneStage({ effects, filters }: StageEffects) {
   const frame = useFrame();
   const { composition, mix } = frame;
   const { project, width, height } = composition;
+  const styles = useStageStyles(project);
   const background = project.transparent ? null : currentBackground(mix, project.background);
   const backgroundArt = useBackgroundArt(background);
   // Themes lay the stage out by the art (data-bg-calm, --bg-*). Chrome does not repaint text in a
@@ -109,7 +110,7 @@ function SceneStage({ effects, filters }: StageEffects) {
       data-brand-position={showsIdentity(project.branding) ? project.branding.position : undefined}
       style={style}
     >
-      <StageStyles project={project} />
+      {styles}
       <StageBackground transparent={project.transparent} />
       {!project.transparent && <EffectLayersOf active={effects} place="Under" />}
       {visualizers.map(({ Component, config }, index) => (
@@ -145,14 +146,10 @@ function stageVariables(
 }
 
 /**
- * The stylesheets of the package plugins this scene draws, then the scene's own CSS. The frame
- * waits for the fonts any of them declares.
+ * Keep the font hold on SceneStage. Its ready commit remeasures the art behind text
+ * after the font changes the layout, even when there was no DOM mutation.
  */
-function StageStyles({
-  project,
-}: {
-  project: Pick<ResolvedProject, 'css' | 'visualizers' | 'effects'>;
-}) {
+function useStageStyles(project: Pick<ResolvedProject, 'css' | 'visualizers' | 'effects'>) {
   const pluginCss = useMemo(() => pluginStylesheets(project), [project]);
   useFontsReady(pluginCss.join('\n') + project.css);
   return (

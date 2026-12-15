@@ -142,6 +142,11 @@ catch a failure: nobody noticed CI failing on every push for a month.
 
 Gotchas:
 
+- Keep `useFontsReady` in the component that calls `useArtBehind`. A font changing the
+  title's width need not mutate the DOM. Measuring before the font commit left the first
+  capture with different title shading on Windows. Run `node packages/renderer-browser/bench/frames.ts`
+  for the delayed-font backward seek.
+
 - Quicksilver's video compositor hint now belongs to `.sc-bg`, not each decoded `.sc-bg-img`.
   The parent-layer repair (`97d271a`) passes macOS compact/HD repeated video, source switches,
   static art, all-theme seeks and both exporter suites. The user authorized promotion before
