@@ -1,7 +1,8 @@
-import { mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import { linkDirectory } from '../../../../scripts/test-links.ts';
 import type { Envelope } from '../audio/analysis.ts';
 import { summarizeEnvelope, travelOf } from '../audio/analysis.ts';
 import type { ResolvedProject } from '../project.ts';
@@ -70,9 +71,9 @@ test('does not access audio when the project has no whole-set consumers', async 
 
 test('resolves aliases to the same source and invalidates modified or replaced files', async () => {
   const reader = new WholeSetReader();
-  await symlink(join(dir, 'audio.wav'), join(dir, 'alias.wav'));
+  await linkDirectory(dir, join(dir, 'alias'));
   await reader.read(project(), dir);
-  await reader.read(project({ audio: 'alias.wav' }), dir);
+  await reader.read(project({ audio: 'alias/audio.wav' }), dir);
   expect(decode).toHaveBeenCalledTimes(1);
   await writeFile(join(dir, 'audio.wav'), 'changed source');
   await reader.read(project(), dir);

@@ -1,7 +1,8 @@
-import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vite-plus/test';
+import { linkDirectory } from '../../../../scripts/test-links.ts';
 import { loadLiveProject } from './live.ts';
 import { loadProject } from './project.ts';
 import { saveScene } from './save-scene.ts';
@@ -45,7 +46,7 @@ test('live saves preserve tempo/input and reject escaped assets without leaving 
     );
     await writeFile(join(root, 'own.css'), '');
     await writeFile(join(outside, 'art.png'), 'private');
-    await symlink(join(outside, 'art.png'), join(root, 'escape.png'));
+    await linkDirectory(outside, join(root, 'escape'));
     const { project } = await loadLiveProject(root);
     const selection = {
       theme: 'own',
@@ -68,7 +69,7 @@ test('live saves preserve tempo/input and reject escaped assets without leaving 
     expect(loaded.project.live.input).toEqual(selection.input);
     const before = (await readdir(root)).sort();
     await expect(
-      saveScene(root, project, { ...selection, art: 'file', artwork: 'escape.png' }),
+      saveScene(root, project, { ...selection, art: 'file', artwork: 'escape/art.png' }),
     ).rejects.toThrow('outside the project');
     expect((await readdir(root)).sort()).toEqual(before);
   } finally {

@@ -1,7 +1,8 @@
-import { appendFile, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vite-plus/test';
+import { linkFile } from '../../../scripts/test-links.ts';
 import { readSession } from '@setcast/core';
 import { appendJournal, startJournal } from './journal.ts';
 
@@ -35,13 +36,13 @@ test('journal serializes concurrent writes and rejects writes after the end with
   }
 });
 
-test('a journal symlink cannot append to another file', async () => {
+test('a journal symlink cannot append to another file', async (context) => {
   const root = await mkdtemp(join(tmpdir(), 'setcast-journal-'));
   try {
     const file = join(root, 'original');
     await writeFile(file, JSON.stringify(header) + '\n');
     const journal = 'session-00000000-0000-0000-0000-000000000000.jsonl';
-    await symlink(file, join(root, journal));
+    await linkFile(file, join(root, journal), context);
     await expect(
       appendJournal(root, { journal, event: { type: 'end', sample: 0 } }),
     ).rejects.toThrow();

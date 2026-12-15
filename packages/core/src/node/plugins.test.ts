@@ -1,7 +1,8 @@
-import { mkdtemp, mkdir, writeFile, rm, readFile, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vite-plus/test';
+import { linkDirectory } from '../../../../scripts/test-links.ts';
 import { loadPlugins, projectPlugins, assertPluginSet } from './plugins.ts';
 import { resolveVisualizerConfigs } from '../visualizers.ts';
 import { loadLiveProject } from './live.ts';
@@ -153,8 +154,8 @@ test('declared media rejects directories and links outside the project', async (
   const { root } = await fixture();
   const outside = await fixture();
   await writeFile(join(outside.root, 'outside.svg'), '<svg/>');
-  await symlink(join(outside.root, 'outside.svg'), join(root, 'linked.svg'));
-  for (const image of ['linked.svg', 'node_modules']) {
+  await linkDirectory(outside.root, join(root, 'linked'));
+  for (const image of ['linked/outside.svg', 'node_modules']) {
     await writeFile(
       join(root, 'live.yaml'),
       `theme: ./theme.css\nplugins: [setcast-viz-fixture]\nvisualizer: { name: external-meter, image: ${image} }\n`,

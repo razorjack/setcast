@@ -1,7 +1,8 @@
-import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vite-plus/test';
+import { linkFile } from '../../../../scripts/test-links.ts';
 import { ConfigError } from '../errors.ts';
 import { loadImporters } from './importers.ts';
 import { loadProject } from './project.ts';
@@ -105,34 +106,44 @@ test('configFile loads the variant and names it in issues and hints', async () =
   );
 });
 
-test('a variant must resolve inside the project and be readable', async () => {
+test('a variant must resolve inside the project', async (context) => {
   const outside = await mkdtemp(join(tmpdir(), 'setcast-outside-'));
   try {
     await writeFile(join(outside, 'elsewhere.yaml'), project(''));
-    await symlink(join(outside, 'elsewhere.yaml'), join(root, 'linked.yaml'));
+    await linkFile(join(outside, 'elsewhere.yaml'), join(root, 'linked.yaml'), context);
     await expect(loadProject(root, { probeDuration, configFile: 'linked.yaml' })).rejects.toThrow(
       expect.objectContaining({
         message: `linked.yaml in ${root} links to a file outside the project directory.`,
         hint: expect.stringContaining('Move the configuration into the project directory'),
       }),
     );
-    await symlink(join(root, 'portrait.yaml'), join(root, 'alias.yaml'));
+    await linkFile(join(root, 'portrait.yaml'), join(root, 'alias.yaml'), context);
     const aliased = await loadProject(root, { probeDuration, configFile: 'alias.yaml' });
     expect(aliased.project.height).toBe(1920);
-
-    await write('private.yaml', project(''));
-    await chmod(join(root, 'private.yaml'), 0o000);
-    await expect(loadProject(root, { probeDuration, configFile: 'private.yaml' })).rejects.toThrow(
-      expect.objectContaining({
-        message: `Cannot read private.yaml in ${root}: permission denied.`,
-        cause: expect.objectContaining({ code: 'EACCES' }),
-      }),
-    );
   } finally {
-    await chmod(join(root, 'private.yaml'), 0o644).catch(() => {});
     await rm(outside, { recursive: true, force: true });
   }
 });
+
+test.skipIf(process.platform === 'win32')(
+  'an unreadable variant reports permission denied',
+  async () => {
+    await write('private.yaml', project(''));
+    try {
+      await chmod(join(root, 'private.yaml'), 0o000);
+      await expect(
+        loadProject(root, { probeDuration, configFile: 'private.yaml' }),
+      ).rejects.toThrow(
+        expect.objectContaining({
+          message: `Cannot read private.yaml in ${root}: permission denied.`,
+          cause: expect.objectContaining({ code: 'EACCES' }),
+        }),
+      );
+    } finally {
+      await chmod(join(root, 'private.yaml'), 0o644);
+    }
+  },
+);
 
 test('config takes an object in authoring form; paths resolve from the project directory', async () => {
   const config = { audio: 'mix.wav', theme: './own.css', plays: [{ at: 0, title: 'Track' }] };

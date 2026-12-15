@@ -1,7 +1,8 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from 'vite-plus/test';
+import { linkDirectory } from '../../../../scripts/test-links.ts';
 import { withCheckpoint, checkpointPath, parseManifest } from './checkpoint.ts';
 import { canonical, digest, projectAssets } from './identity.ts';
 import type { ResolvedProject } from '@setcast/core';
@@ -55,7 +56,7 @@ test('changed identity ignores old chunks, and symbolic checkpoint directories a
     await withCheckpoint(out, { key: digest('changed') }, async (checkpoint) => {
       expect(await checkpoint.reuse(0, [0, 29], join(root, 'copied'))).toBe(false);
     });
-    await symlink(root, checkpointPath(out));
+    await linkDirectory(root, checkpointPath(out));
     await expect(withCheckpoint(out, { key: digest('old') }, async () => {})).rejects.toThrow(
       'regular directory',
     );

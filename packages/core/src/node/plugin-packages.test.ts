@@ -1,8 +1,9 @@
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, test } from 'vite-plus/test';
+import { linkDirectory, linkFile } from '../../../../scripts/test-links.ts';
 import { parse } from 'yaml';
 import { loadPlugins, pluginRegistration, projectPlugins, rebasePluginEntry } from './plugins.ts';
 import { stylesheetViolation } from './plugin-package.ts';
@@ -187,18 +188,18 @@ test('entry files are plain JavaScript ES modules', async () => {
     'package.json': '{}',
   });
   await expect(loadPlugins(project, ['./plugins/nested'])).rejects.toThrow(
-    'lib/schema.js, which is not a JavaScript ES module.',
+    join('lib', 'schema.js') + ', which is not a JavaScript ES module.',
   );
 });
 
-test("an entry file that links into the package's node_modules is not part of it", async () => {
+test("an entry file that links into the package's node_modules is not part of it", async (context) => {
   const { project } = await workspace();
   await localPackage(join(project, 'plugins/pair'));
   await writeFiles(join(project, 'plugins/pair/node_modules/dep'), { 'schema.js': pair() });
   await rm(join(project, 'plugins/pair/schema.js'));
-  await symlink('node_modules/dep/schema.js', join(project, 'plugins/pair/schema.js'));
+  await linkFile('node_modules/dep/schema.js', join(project, 'plugins/pair/schema.js'), context);
   await expect(loadPlugins(project, ['./plugins/pair'])).rejects.toThrow(
-    /node_modules\/dep\/schema\.js, which is outside the package .* or in its node_modules\./,
+    /node_modules[\\/]dep[\\/]schema\.js, which is outside the package .* or in its node_modules\./,
   );
 });
 
@@ -206,7 +207,9 @@ test('a broken package boundary reports the package, the value and the fix', asy
   const { project } = await workspace();
   await writeFiles(join(project, 'plugins/null'), { 'package.json': 'null' });
   await expect(loadPlugins(project, ['./plugins/null'])).rejects.toMatchObject({
-    message: expect.stringMatching(/plugins\/null\/package\.json is null, not a JSON object\.$/),
+    message: expect.stringMatching(
+      /plugins[\\/]null[\\/]package\.json is null, not a JSON object\.$/,
+    ),
     hint: expect.stringContaining('"name"'),
   });
   await writeFiles(join(project, 'plugins/reserved'), {
@@ -230,7 +233,9 @@ test('a broken package boundary reports the package, the value and the fix', asy
   });
   await mkdir(join(project, 'plugins/folder/package.json'), { recursive: true });
   await expect(loadPlugins(project, ['./plugins/folder'])).rejects.toMatchObject({
-    message: expect.stringMatching(/plugins\/folder\/package\.json is a directory, not a file\.$/),
+    message: expect.stringMatching(
+      /plugins[\\/]folder[\\/]package\.json is a directory, not a file\.$/,
+    ),
   });
 });
 
@@ -365,12 +370,8 @@ test('a plugin stylesheet is a .css file inside the package without @import or !
   await localPackage(join(project, 'plugins/linked'), pair(", css: './node_modules/linked.css'"), {
     name: 'linked',
   });
-  await writeFiles(project, { 'elsewhere.css': '.a { color: red; }' });
-  await mkdir(join(project, 'plugins/linked/node_modules'));
-  await symlink(
-    join(project, 'elsewhere.css'),
-    join(project, 'plugins/linked/node_modules/linked.css'),
-  );
+  await writeFiles(project, { 'elsewhere/linked.css': '.a { color: red; }' });
+  await linkDirectory(join(project, 'elsewhere'), join(project, 'plugins/linked/node_modules'));
   await expect(loadPlugins(project, ['./plugins/linked'])).rejects.toThrow(
     'gives pair-pulse the stylesheet "./node_modules/linked.css", which is outside the package',
   );
@@ -484,7 +485,7 @@ test('a copied scene leaves out a link to its local package', async () => {
       'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: scenes/a }]\n',
   });
   await mkdir(join(project, 'scenes/a/plugins'));
-  await symlink('../../../shared/pair', join(project, 'scenes/a/plugins/pair'));
+  await linkDirectory('../../../shared/pair', join(project, 'scenes/a/plugins/pair'));
   const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
   const saved = await saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
   const copy = join(project, saved.directory, 'scenes/0');
@@ -506,7 +507,7 @@ test('a scene that finds an installed package only in its own node_modules canno
   const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
   const saving = saveScene(project, loaded, { theme: loaded.theme, art: 'project' });
   await expect(saving).rejects.toThrow(
-    /^Scene scenes\/a loads plugin package "pair" from .*scenes\/a\/node_modules\/pair\/schema\.js, but its copy would load nothing, because copies leave node_modules out\.$/,
+    /^Scene scenes\/a loads plugin package "pair" from .*scenes[\\/]a[\\/]node_modules[\\/]pair[\\/]schema\.js, but its copy would load nothing, because copies leave node_modules out\.$/,
   );
   await expect(saving).rejects.toMatchObject({
     hint: expect.stringContaining('Install "pair" once in the project that contains the scene'),
@@ -526,7 +527,7 @@ test('a scene that finds another version of a package above its directory cannot
   });
   const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
   await expect(saveScene(project, loaded, { theme: loaded.theme, art: 'project' })).rejects.toThrow(
-    /^Scene presets\/a loads plugin package "pair" from .*presets\/node_modules\/pair\/schema\.js, but its copy would load .*project\/node_modules\/pair\/schema\.js,/,
+    /^Scene presets\/a loads plugin package "pair" from .*presets[\\/]node_modules[\\/]pair[\\/]schema\.js, but its copy would load .*project[\\/]node_modules[\\/]pair[\\/]schema\.js,/,
   );
 });
 
@@ -635,7 +636,7 @@ test('a scene reached through a link resolves its packages from its real directo
     'setcast.yaml':
       'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nscenes: [{ at: 1, preset: nested/link }]\n',
   });
-  await symlink('../scene', join(project, 'nested/link'));
+  await linkDirectory('../scene', join(project, 'nested/link'));
   const { project: loaded } = await loadProject(project, { probeDuration: async () => 10 });
   expect(loaded.scenes![0]!.scene.plugins?.[0]?.resolveFrom).toBe('scene');
   const { packageRoots } = await pluginRegistration(project, projectPlugins(loaded));
@@ -661,7 +662,7 @@ test('saving selected effects through a linked scene keeps their media inside th
     'setcast.yaml':
       'theme: ./theme.css\naudio: master.wav\nplays: [{ at: 0, title: A }]\nplugins: [./plugins/media]\nscenes: [{ at: 1, preset: scenes/alias }]\n',
   });
-  await symlink('../deep/a', join(project, 'scenes/alias'));
+  await linkDirectory('../deep/a', join(project, 'scenes/alias'));
   const options = { probeDuration: async () => 10, effects: ['media-tint'] };
   const { project: loaded } = await loadProject(project, options);
   const saved = await saveScene(project, loaded, {

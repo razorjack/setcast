@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vite-plus/test';
+import { linkDirectory, linkFile } from '../../../../scripts/test-links.ts';
 import { clearRenderCache, inspectRenderCache, parseCacheIndex, withRenderCache } from './cache.ts';
 import { digest } from './identity.ts';
 import { render } from './render.ts';
@@ -74,7 +75,7 @@ test('byte limits evict least recently used entries, shrink existing caches and 
   }
 });
 
-test('cache never takes over an unrecognized directory or follows a directory/chunk symlink', async () => {
+test('cache never takes over an unrecognized directory or follows a directory link', async () => {
   await fixture(async (root, directory, source) => {
     await mkdir(directory);
     await writeFile(join(directory, 'keep.txt'), 'keep');
@@ -87,10 +88,19 @@ test('cache never takes over an unrecognized directory or follows a directory/ch
       await cache.save(key, source);
     });
     const alias = join(root, 'alias');
-    await symlink(actual, alias);
+    await linkDirectory(actual, alias);
     await expect(withRenderCache(alias, 100, async () => {})).rejects.toThrow('recognized');
+  });
+});
+
+test('cache ignores a chunk replaced with a file symlink', async (context) => {
+  await fixture(async (root, actual, source) => {
+    const key = digest('job');
+    await withRenderCache(actual, 100, async (cache) => {
+      await cache.save(key, source);
+    });
     await rm(join(actual, `entry-${key}.mp4`));
-    await symlink(source, join(actual, `entry-${key}.mp4`));
+    await linkFile(source, join(actual, `entry-${key}.mp4`), context);
     await withRenderCache(actual, 100, async (cache) => {
       expect(await cache.reuse(key, join(root, 'copy'))).toBe(false);
     });

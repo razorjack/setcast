@@ -1,7 +1,8 @@
-import { mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, test } from 'vite-plus/test';
+import { linkDirectory } from '../../../scripts/test-links.ts';
 import { byteRange, projectAsset } from './assets.ts';
 
 test('media ranges support seeking, open ranges and suffixes; invalid ranges are rejected', () => {
@@ -27,11 +28,11 @@ test('asset paths cannot escape the project through traversal or a symlink', asy
   try {
     await writeFile(join(root, 'art.png'), 'inside');
     await writeFile(join(outside, 'secret'), 'outside');
-    await symlink(outside, join(root, 'linked'));
+    await linkDirectory(outside, join(root, 'linked'));
     expect(await projectAsset(root, 'art.png')).toBe(join(root, 'art.png'));
     expect(await projectAsset(root, join(outside, 'secret'))).toBeNull();
     expect(await projectAsset(root, 'linked/secret')).toBeNull();
-    expect(await projectAsset(root, '../' + outside.split('/').at(-1) + '/secret')).toBeNull();
+    expect(await projectAsset(root, '../' + basename(outside) + '/secret')).toBeNull();
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
