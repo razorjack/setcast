@@ -299,6 +299,10 @@ Gotchas:
   `./node_modules/.bin/vp` always works and is the quickest way to confirm the diagnosis.
   The wrong copy's `vp check` also bundles a different oxfmt, which reformats files (themes'
   CSS) that the project's own `vp check` then rejects; format only with the local `vp`.
+- A local plugin package example under `examples/` (no `node_modules`, peers from the host) needs
+  a `'!examples/<name>'` line in `pnpm-workspace.yaml`. Otherwise `examples/*` makes it a
+  workspace member, its peers are missing from the lockfile, and CI's
+  `vp install --frozen-lockfile` fails with `ERR_PNPM_OUTDATED_LOCKFILE` before any check runs.
 - Node passes the same `context` object through a `registerHooks` resolve chain and changes it,
   so read `context.parentURL` before calling `nextResolve`; afterwards it can name the host
   anchor instead of the importing plugin file.
