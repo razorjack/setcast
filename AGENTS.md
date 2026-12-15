@@ -101,6 +101,10 @@ One term per concept, in code, docs and messages. Do not reintroduce the retired
 
 Prerequisites: the standalone `vp` binary (see Gotchas below), Node 26.7.0
 (`.node-version`; `mise` and `vp env` both honor it), FFmpeg required for video export. Install pinned Chromium with `setcast browser-install`.
+On Windows x64, see [Windows development](docs/windows.md). Run `.\dev.cmd -Setup`
+once, then `.\dev.cmd` for a new shell. For automation call `scripts/windows.ps1`
+in the same PowerShell process as the checks. The launcher pins the standalone release
+and its SHA-256 together. Update both when changing the pnpm catalog's Vite+ version.
 
 ```
 vp install                 # install workspace (pnpm under the hood)

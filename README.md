@@ -102,8 +102,27 @@ the same controls, with the list beside its plot in landscape and below it in po
 
 ## Get started
 
-Setcast is not on npm yet, so you run it from a clone of this repository. You need Node 26 and
-[Vite+](https://vite.plus), plus FFmpeg on PATH for video export:
+Setcast runs from a clone of this repository until the first npm release.
+
+**Windows 11 x64** · Install Git and FFmpeg with WinGet, then open a new PowerShell window.
+
+```powershell
+winget install --id Git.Git --exact
+winget install --id Gyan.FFmpeg --exact
+```
+
+```powershell
+git clone https://github.com/razorjack/setcast
+Set-Location setcast
+.\dev.cmd -Setup
+vp run smoke
+```
+
+The setup opens a development shell with the pinned Node and Vite+ versions, installs the
+workspace and Chromium, generates the demo audio and runs `doctor`. Use `.\dev.cmd` to return
+later. See [Windows development](docs/windows.md) for PowerShell, paths and tested workflows.
+
+**macOS and Linux** · You need Node 26 and [Vite+](https://vite.plus), plus FFmpeg on PATH for video export.
 
 ```sh
 curl -fsSL https://vite.plus | bash       # installs vp
@@ -113,11 +132,12 @@ node packages/cli/bin/setcast.js browser-install
 node packages/cli/bin/setcast.js doctor
 ```
 
-Try the demo set first:
+Try the demo set from the repository root.
 
 ```sh
 vp run demo-assets                        # generates the demo audio
-cd examples/demo && vp run render
+cd examples/demo
+vp run render
 ```
 
 That renders `examples/demo/out/demo.mp4` (2:34, 1080p30, H.264 + AAC). Browser installation
@@ -129,7 +149,8 @@ Then start your own project:
 
 ```sh
 vp exec setcast init my-set               # asks for the title, the mix, the frame rate and a theme
-cd my-set && vp exec setcast render
+cd my-set
+vp exec setcast render
 ```
 
 Setcast reads everything from the project directory, so put your mix inside it (for example
