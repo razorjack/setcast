@@ -65,7 +65,8 @@ const pluginPackages = [
 
 const pnpmBin = await packageBin('pnpm', 'pnpm');
 const vpBin = await packageBin('vite-plus', 'vp');
-const temporary = await mkdtemp(join(tmpdir(), 'setcast-packages-'));
+// A Windows 8.3 temporary path (RUNNER~1) becomes %7E in a file: URL, which pnpm reads literally.
+const temporary = await realpath(await mkdtemp(join(tmpdir(), 'setcast-packages-')));
 const modules = join(temporary, 'node_modules');
 
 const previewExportSmokeSource = String.raw`import assert from 'node:assert/strict';

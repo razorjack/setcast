@@ -91,7 +91,7 @@ async function moduleScope(root: string, file: string): Promise<boolean> {
 }
 
 async function installedPackage(root: string, name: string): Promise<LocatedPackage> {
-  const require = createRequire(join(resolve(root), 'package.json'));
+  const require = createRequire(join(await realpath(root), 'package.json'));
   const resolveExport = (specifier: string) =>
     resolveOrExplain(
       require,
