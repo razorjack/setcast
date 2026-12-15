@@ -1,0 +1,6 @@
+# Keep the formatter, executable entry points and asset hashes stable on Windows.
+* text=auto eol=lf
+
+# Preserve original measurements byte for byte.
+docs/benchmarks/** -text
+docs/research/** -text

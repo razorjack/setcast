@@ -2,6 +2,7 @@ packages:
   - packages/*
   - examples/*
   - '!examples/setcast-fx-leak'
+  - '!examples/setcast-viz-lower-third'
 
 catalogMode: prefer
 
