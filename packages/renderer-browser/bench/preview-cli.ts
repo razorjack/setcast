@@ -12,6 +12,7 @@ export async function checkPreviewCli(directory: string) {
   await writeFile(config, `${original}\nrenderer: browser\n`);
   const port = await unusedPort();
   const child = startPreview(directory, port);
+  assert(child.stdout && child.stderr);
   const exited = once(child, 'exit');
   let output = '';
   child.stdout.on('data', (bytes) => {
@@ -36,7 +37,9 @@ export async function checkPreviewCli(directory: string) {
   } catch (error) {
     throw new Error(`${String(error)}\n${output}`);
   } finally {
-    child.kill('SIGTERM');
+    // Windows child.kill terminates the process without running the CLI's stop handler.
+    if (process.platform === 'win32' && child.connected) child.send('interrupt');
+    else child.kill('SIGTERM');
     const abort = new AbortController();
     try {
       await Promise.race([
@@ -85,6 +88,9 @@ async function pollRevision(
 
 function startPreview(directory: string, port: number) {
   const hook = String.raw`import { registerHooks } from 'node:module';
+    if (process.connected) process.once('message', message => {
+      if (message === 'interrupt') process.emit('SIGINT');
+    });
     registerHooks({resolve(specifier, context, next) {
       if (specifier === 'remotion' || ['remotion/', '@remotion/', '@setcast/renderer-remotion'].some(prefix => specifier.startsWith(prefix)))
         throw new Error('Preview imported Remotion: ' + specifier);
@@ -101,7 +107,7 @@ function startPreview(directory: string, port: number) {
       '--port',
       String(port),
     ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
+    { stdio: ['ignore', 'pipe', 'pipe', process.platform === 'win32' ? 'ipc' : 'ignore'] },
   );
   return child;
 }
