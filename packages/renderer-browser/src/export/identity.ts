@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { constants, type Stats } from 'node:fs';
-import { open, readFile, readdir, realpath, stat } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { openRegularFile } from '../open-file.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostname, release } from 'node:os';
@@ -34,7 +35,7 @@ export interface FileDigest {
 
 export async function digestFile(file: string, signal?: AbortSignal): Promise<FileDigest> {
   signal?.throwIfAborted();
-  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await openRegularFile(file);
   try {
     const before = await handle.stat();
     if (!before.isFile()) throw new Error(`Expected a regular file at ${file}.`);

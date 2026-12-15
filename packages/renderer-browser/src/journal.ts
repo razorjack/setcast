@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { open, writeFile, type FileHandle } from 'node:fs/promises';
+import { writeFile, type FileHandle } from 'node:fs/promises';
+import { openRegularFile } from './open-file.ts';
 import { constants, type Stats } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -52,7 +53,7 @@ export async function appendJournal(root: string, request: { journal?: unknown; 
 }
 
 async function appendEvent(file: string, event: SessionEvent) {
-  const handle = await open(file, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW);
+  const handle = await openRegularFile(file, constants.O_RDWR | constants.O_APPEND);
   try {
     const info = await handle.stat();
     const line = JSON.stringify(event) + '\n';

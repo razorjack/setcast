@@ -6,6 +6,7 @@ import { hostname } from 'node:os';
 import { SetcastError } from '@setcast/core';
 import { digestFile, type ExportIdentity } from './identity.ts';
 import { validateChunk } from './probe.ts';
+import { openRegularFile } from '../open-file.ts';
 
 interface Chunk {
   first: number;
@@ -97,7 +98,7 @@ async function lockDirectory(directory: string) {
 async function readManifest(directory: string): Promise<Manifest> {
   const file = join(directory, 'manifest.json');
   try {
-    const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const handle = await openRegularFile(file);
     try {
       const info = await handle.stat();
       if (!info.isFile() || info.size > 8 * 1024 * 1024)

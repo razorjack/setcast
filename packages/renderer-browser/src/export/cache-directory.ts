@@ -1,4 +1,4 @@
-import { constants } from 'node:fs';
+import { openRegularFile } from '../open-file.ts';
 import { lstat, mkdir, open, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { hostname } from 'node:os';
@@ -11,7 +11,7 @@ const temporaryName = /^pending-[a-f0-9-]{36}\.(mp4|json)$/;
 export const absent = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
 export async function readCacheJson(file: string, maxBytes = 2 * 1024 * 1024) {
-  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await openRegularFile(file);
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size > maxBytes) throw new Error('Expected a bounded regular file.');
