@@ -1,98 +1,59 @@
-# Browser-first migration
+# Choosing an exporter
 
-Browser is now the default renderer. The CLI's required dependencies contain no Remotion;
-explicit `renderer: remotion` and `--renderer remotion` use the optional compatibility adapter.
-The migration includes scaffolds, help, diagnostics, independent installation checks and a
-prepared Linux/macOS/Windows CI matrix. Nothing was published or pushed by this work.
+Projects with no `renderer:` use the browser exporter. A project that sets
+`renderer: remotion` continues to use the optional adapter. To try the other renderer
+without editing the project, pass `--renderer` to `render`, `still`, `clip`, `preview`
+or recorded `validate`. Setcast reports a failure if the selected adapter cannot run.
 
-On 3 November, the user authorized pre-release promotion without waiting for unavailable Linux
-and Windows machines. The Quicksilver parent-layer repair (`97d271a`) passes macOS correctness;
-[Linux repetition fails compact and HD repeated-video equality](research/quicksilver-linux-2026-11-05/README.md). Earlier Linux
-fresh installations pass on Fedora x64. [Windows 11 x64](research/windows-2026-12-15/README.md)
-passes both installation modes and general acceptance but fails compact Quicksilver video
-equality. Hosted CI remains unverified. The existing
-first-export comparisons do not achieve the roadmap's speed objective; this migration makes no
-claim that the browser renderer is universally faster than Remotion.
+| Workflow | Browser | Remotion |
+| --- | --- | --- |
+| Preview | [Frame inspector](independent-preview.md) | Remotion Studio |
+| Export | Pinned Playwright Chromium and system FFmpeg | Adapter's browser and packaged FFmpeg |
+| Delivery | H.264/AAC, PNG, JPEG, WebP | H.264/AAC, PNG, JPEG, WebP |
+| Editing and alpha | [ProRes 4444 and transparent PNG](compositing-output.md) | Use the browser exporter |
+| Recovery | [Resume or persistent cache](browser-renderer.md#resume-an-interrupted-export) | Start a new export |
 
-## Set up the browser renderer
+`play` and `live` always use the browser player. `capabilities` and `doctor` default to
+browser independently of the project. See [diagnostics](renderer-diagnostics.md).
 
-Install FFmpeg with `libx264` and AAC support on PATH. From a source checkout:
+## Moving a project to browser
 
-```sh
-vp install
-node packages/cli/bin/setcast.js browser-install
-node packages/cli/bin/setcast.js doctor
-node packages/cli/bin/setcast.js validate path/to/project
-node packages/cli/bin/setcast.js render path/to/project --range 0-3
-```
-
-On Linux, provision Chromium system libraries with
-`vp exec --filter @setcast/renderer-browser playwright install --with-deps chromium`.
-For an installed CLI, replace `node packages/cli/bin/setcast.js` with `setcast`.
-PNG, JPEG and lossless WebP stills do not need FFmpeg. Preview inspection uses the browser
-opened by the user; queued exports use pinned Chromium and FFmpeg.
-
-Projects without `renderer:` now select browser. Explicit `renderer: remotion` remains explicit.
-`--renderer` overrides YAML for rendering, clips, stills and preview. `doctor` and `capabilities`
-default to browser and do not read project configuration. `setcast init` writes browser selection.
-
-Browser export accepts `gl: auto`, `default` and `angle`; remove other Remotion-specific values
-or select the compatibility adapter. `parallelEncoding: false` is unsupported by browser;
-remove it to use bounded streaming. Unsupported options fail before capture, without silently
-switching renderers. Hardware encoding requires a supported device and an actual successful
-encode probe. Software H.264 remains the default. Worker concurrency selects 1/2/4 from stable CPU/memory limits, with one worker below 300 frames.
-An explicit `--concurrency 1` through `8` overrides that policy. Selection is recorded before
-checkpoint/cache identity; its memory estimate is not an allocation limit.
-
-## Compatibility and rollback
-
-The repository workspace still installs the Remotion adapter for compatibility development:
+From the checkout, install FFmpeg with libx264 and AAC, then run the following commands.
 
 ```sh
-node packages/cli/bin/setcast.js render path/to/project --renderer remotion --range 0-3
-node packages/cli/bin/setcast.js preview path/to/project --renderer remotion
+vp exec setcast browser-install
+vp exec setcast doctor
+vp exec setcast validate my-set --renderer browser
+vp exec setcast render my-set --renderer browser --range 0-3 --out out/browser-test.mp4
 ```
 
-For a persistent project choice, add `renderer: remotion` to `setcast.yaml`. This does not
-change themes, timelines or media wrappers. Remove that line, or use `--renderer browser`,
-to return to browser rendering. Existing completed output files are preserved on export failure.
-Browser checkpoints and cache entries are not interchangeable with Remotion jobs.
+Remove `renderer: remotion` or set `renderer: browser` when satisfied. Browser accepts
+`output.gl` values `auto`, `default` and `angle`. Remove `parallelEncoding: false` because
+the browser exporter streams frames to FFmpeg. Compare a short slice with the original
+output, especially text, dark gradients and video backgrounds. Chromium versions and
+graphics backends can change individual pixels.
 
-Setcast is not published on npm yet. After publication, install the CLI and compatibility
-adapter together, using matching Setcast versions. A local example is
-`npm install @setcast/cli @setcast/renderer-remotion`, followed by `npx setcast` from that
-installation. For a global installation, install both packages globally. For a temporary
-invocation, provide both packages to `npm exec --package ... --package ... -- setcast ...`.
-A globally installed CLI cannot resolve an adapter installed only in a project. Missing adapter
-errors explain this and offer browser selection. Other module-loading failures retain their
-original errors. Remotion's own license terms continue to apply when using its adapter.
+## Using Remotion or Studio
 
-Transparent ProRes projects cannot use the Remotion compatibility adapter with those output
-settings. For an opaque H.264 rollback, set `output.codec: h264`, `output.transparent: false` and
-an MP4 `output.file`, then select `renderer: remotion`. Keep the original ProRes output if its
-alpha channel is needed. See [compositing output](compositing-output.md) for the format contract.
+The workspace includes the optional adapter. A separate installation must put
+`@setcast/renderer-remotion` alongside the CLI so the CLI can resolve it. A global CLI
+cannot see an adapter installed only inside a project. Remotion has its own
+[license terms](https://www.remotion.dev/license).
 
-## Verification and release boundaries
+```sh
+vp exec setcast preview my-set --renderer remotion
+vp exec setcast render my-set --renderer remotion --range 0-3 --out out/remotion-test.mp4
+```
 
-For a Linux session, follow the [qualification handoff](linux-renderer-qualification.md), including
-transfer of the latest main branch and fresh Linux dependencies. For Windows, use the
-[development shell](windows.md) and repeat the focused repair suite after any shared
-Quicksilver change. Both platforms still need full-master resource measurements.
+For an opaque copy of a ProRes project, use a [configuration variant](recorded-projects.md#portrait-and-other-variants)
+with `output.codec: h264`, `output.transparent: false` and a separate MP4 destination.
+Keep the original if you need alpha. Browser cache entries and checkpoints cannot transfer
+to Remotion. Studio uses its own export pipeline.
 
-`vp run package-smoke --browser --report out/installed-browser.json` builds tarballs and installs
-only the CLI into a fresh dependency tree. Local overrides resolve unpublished Setcast packages;
-the resulting installed graph is checked for any Remotion package. The check exercises default
-validation, diagnostics, all theme stills, video, clips, bundled video/thumbnail/description,
-CLI preview, playback, preview exports, checkpoint cleanup and cache reuse with decoded equality.
-The report records platform, architecture, Node, installed packages, the installation lock digest,
-runtime diagnostics, completed checks and failure details. The report survives temporary cleanup.
+On a long software H.264 job, if Remotion selects serial encoding and at least two chunks
+remain, Setcast can capture the next JPEG sequence while encoding the previous one.
+At most two sequences remain on disk. Set `output.parallelEncoding: false` to disable
+both this overlap and Remotion's parallel encoder when memory or temporary storage is tight.
 
-`vp run package-smoke --report out/installed-compatibility.json` also installs the optional adapter
-and checks explicit Remotion validation and decoded export. Workspace `vp run ready` remains
-mandatory. Export acceptance continues to run against both adapters. CI provisions the pinned
-browser before the default smoke, and adds independent fresh-install jobs on Linux, macOS and
-Windows with uploaded reports. These jobs test software export; they do not qualify every GPU,
-hardware encoder, distribution or user browser.
-
-Outstanding platform and matched-quality throughput objectives continue after this pre-release
-promotion. Dependency removal and local correctness checks do not establish a speed claim.
+See [installation checks](development.md#installed-packages) and [platform limits](rendering-and-live-roadmap.md#r2-platform-coverage)
+for the scope of the pre-release switch.

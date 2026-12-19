@@ -1,234 +1,130 @@
-# Rendering and live performance roadmap
+# Setcast roadmap
 
-Current status reviewed 5 November 2026 against implementation through `011b44a`.
-Windows results added to R2 on 15 December 2026 through `a80e49e`.
-This is the authoritative list of remaining project work. Detailed plans define technical
-contracts and reproduction commands; the [delivery history](rendering-and-live-history.md)
-preserves completed milestones and earlier decisions. Historical instructions do not assign
-new work. No dates or additional platform support are promised by this list.
+Browser is the default exporter and Remotion remains available for compatibility.
+The [pre-release switch on 3 November](research/browser-first-promotion-2026-11-03/README.md)
+left two questions open. Can we cut first-export time at the same quality? Can we reproduce
+the same output on every platform we intend to support? Current measurements fall short on
+both counts. Live reliability has its own tests.
 
-## Product direction and current baseline
+This is the active backlog, reviewed against `3060c5b` on 19 December 2026. See
+[delivery history](rendering-and-live-history.md) for what shipped and
+[renderer evidence](renderer-replacement-log.md) for the experiments behind these decisions.
+Priorities below carry no delivery dates.
 
-Setcast supports recorded DJ videos, filmed backdrops and direct projection from mixer audio.
-Live and offline output share scene components, audio features and explicit time. Effective
-operator actions must survive in a session journal so a separately recorded master can reproduce
-the performance. Filmed backdrops favor restrained motion, controlled brightness and a quiet
-region behind the performer; projection favors broad geometry and phrase-aligned changes.
+## Current work
 
-Browser is the default exporter. Remotion is an optional compatibility adapter. The
-[3 November promotion](research/browser-first-promotion-2026-11-03/README.md) explicitly allowed
-pre-release promotion before the performance objective and all platform checks passed.
-Promotion does not establish either result.
+| Area | Next decision |
+| --- | --- |
+| [R1 · First export](#r1-first-export) | Which measured cost justifies another optimization? |
+| [R2 · Platform coverage](#r2-platform-coverage) | Can Quicksilver preserve its appearance and repeat video frames across workers? |
+| [R3 · Live sample loss](#r3-live-sample-loss) | What delays audio delivery during software-rendered scene changes? |
+| [R4 · Physical setups](#r4-physical-setups) | Which equipment and receiving applications can we recommend on measured evidence? |
 
-Resume, persistent reuse, automatic workers, hardware encoding, audible preview/export controls,
-local H.264/ProRes/transparent PNG workflows, live performance controls, manual journal replay,
-scene sequencing, MIDI mapping, one-projector setup, branding, [effects](effects.md) and
-configuration tooling are implemented. [Explicit visualizer packages](visualizer-plugins-plan.md#completed-implementation)
-and [effect packages](effect-plugins.md), sharing one [plugin contract](plugins.md), are also
-implemented. These capabilities are the starting point, not outstanding milestones.
-See [platform contracts](platform.md) and the
-[renderer phase record](renderer-replacement-plan.md#delivery-sequence) for scope and evidence.
+### R1. First export
 
-## Active priorities
+The [macOS](research/current-upstream-2026-11-01/README.md) and
+[eleven-case Linux](research/linux-qualification-2026-11-01/performance-table.md)
+comparisons missed the target. Bitmap video preparation improved on Setcast's own PNG
+path. Cache hits help repeat exports. Neither measures the first export against Remotion.
 
-Renderer performance and supported-platform qualification remain the current renderer priorities.
-Necessary live correctness work continues independently. Product candidates below do not displace
-these priorities without an explicit scope decision. The IDs identify work items, not deadlines.
+Profile standard and GPU scenes before changing capture or scheduling. Test one measured
+cost against the [frozen corpus and quality rules](renderer-replacement-plan.md).
+Keep production dependencies separate from the tuned upstream comparison.
 
-### R1. Establish the first-export performance result
+**Acceptance** requires at least 30% lower median wall time than tuned current Remotion
+at matched quality on the predefined suite. Run alternating pairs on quiet hosts, apart
+from validation. Record results by workload, including spread,
+regressions, observed runtime paths, resources and cleanup. Changing this objective
+requires an explicit roadmap decision.
 
-**Status:** objective unmet; further optimization is research, not a known implementation task.
-The current macOS and eleven-case Linux matched-quality comparisons miss the 30% target.
-Bitmap preparation improved Setcast's previous PNG path; that is not a speedup over Remotion.
+### R2. Platform coverage
 
-**Next action:** profile current standard/GPU workloads, identify a measurable capture or scheduling
-cost, and test one candidate against the retained regression corpus. Preserve rejection evidence
-for native DOM capture, Electron bitmap capture, direct CDP modes and direct decoder readback.
-None is an approved production substitution.
+| Tested setup | Evidence and remaining work |
+| --- | --- |
+| [macOS](research/quicksilver-repair-2026-11-03/README.md) | The parent-layer repair passed compact and HD repetitions. Keep that reproducer when testing a new clip structure. |
+| [Fedora x64](research/linux-qualification-2026-11-01/README.md) | Fresh installations and short NVENC checks passed. [Quicksilver video](research/quicksilver-linux-2026-11-05/README.md) failed compact runs in both orientations and one HD portrait repetition. Explicit NVIDIA ANGLE failed precision and capture checks. |
+| [Windows 11 x64](research/windows-2026-12-15/README.md) | Both installation modes, general acceptance, preview and short NVENC/resume passed. All six compact Quicksilver video groups failed. HD and source switches still need checks. |
 
-**Complete when:** the predefined core suite demonstrates at least 30% lower median wall time
-than tuned current Remotion at matched quality, with workload-level spread, regressions, actual
-runtime paths and resource/cleanup results retained. Run timing pairs in quiet conditions,
-separately from validation. Revising the objective requires an explicit roadmap decision.
+First review the [clipping-container candidate](research/quicksilver-clipping-2026-11-05/README.md).
+It passed browser repetitions on Fedora SwiftShader but removes a portrait color rim and
+changes direct-child CSS matching. Keep it isolated until appearance and CSS compatibility
+are resolved. Repeat the [shared repair suite](linux-renderer-qualification.md#required-follow-up-for-the-promoted-quicksilver-repair)
+on all three systems. The focused Remotion checks also failed on both baseline and candidate.
+Passing general acceptance or a later source diagnostic cannot clear a decoded video failure.
 
-**Dependencies and evidence:** quiet representative machines and a qualified upstream comparison
-configuration. Follow the [benchmark contract](renderer-replacement-plan.md#phase-0-establish-a-fair-benchmark),
-[macOS comparison](research/current-upstream-2026-11-01/README.md),
-[Linux results](research/linux-qualification-2026-11-01/README.md) and
-[readback rejection](research/readback-followup-2026-11-03/README.md).
+**Acceptance** requires fresh installs with and without Remotion, installed plugins,
+theme and CSS checks, audio/video timing, readiness, cancellation, recovery, cache, resume
+and sustained export for each claimed OS and backend. Record revision, graphics and encoder
+paths, process-tree resources and cleanup. Linux and Windows still need full real-master
+resource runs. CI configuration alone supplies no results. Keep Remotion pinned to 4.0.513
+pending separate qualification, including [shared-memory cleanup](research/linux-qualification-2026-11-01/upstream-cleanup.md).
 
-### R2. Complete exporter qualification on supported platforms
+### R3. Live sample loss
 
-**Status:** local macOS workflows and substantial Fedora software/NVENC checks pass. The promoted
-Quicksilver repair fails Linux compact and HD repeated-video checks. Full Linux real-master
-resources remain unchecked. [Windows 11 x64](research/windows-2026-12-15/README.md) passes
-development setup, fresh installations with and without Remotion, both general exporter
-suites, preview and short NVENC acceptance and resume. All six compact Quicksilver video
-cases fail decoded equality on Windows. Explicit Linux NVIDIA ANGLE failed
-correctness/capture checks. Current Linux fresh browser-only and optional-Remotion installations
-pass, including installed external visualizers. Focused Quicksilver worker assertions also fail
-through pinned Remotion on the unchanged baseline and the clipping candidate; general exporter
-acceptance does not qualify those cases.
+On Fedora SwiftShader the separate-operator software preset dropped analysis samples near
+scene changes, even in isolation. A diagnostic observed an approximately 875 ms packet gap
+against a 512 ms queue budget. The browser cause is unresolved. The one-hour recovery
+preset passed with a different workload. See the [failure report](research/linux-qualification-2026-11-01/live-qualification.md).
 
-**Next action:** repair the [Linux Quicksilver video regression](research/quicksilver-linux-2026-11-05/README.md)
-without restoring the known macOS image-layer defect. The isolated
-[clipping-container candidate](research/quicksilver-clipping-2026-11-05/README.md) is promising;
-review its removed portrait color rim and direct-child CSS migration, and complete macOS
-repetition before promotion. Repeat the
-[focused handoff](linux-renderer-qualification.md#required-follow-up-for-the-promoted-quicksilver-repair)
-on macOS, Linux and Windows after a shared layer change. Complete Windows HD and source-switch
-checks and available real-master resource checks. Include installed plugin workflows in each
-new platform qualification.
+Profile the Constellation-to-Field transition. Separate drawing, context creation and disposal,
+operator placement and concurrent load. Use [the investigation procedure](software-qualification-plan.md)
+before considering bounded resource reuse or a worker.
 
-**Complete when:** each advertised OS/backend has revision-linked fresh browser-only installation,
-optional-Remotion compatibility, theme/CSS, audio/video/readiness, cancellation, failure cleanup,
-resume/cache and sustained export evidence. Reports identify actual graphics/encoder paths and
-process-tree resource limits. Prepared CI jobs do not count as executed checks. Keep unqualified
-backends explicit; software or short NVENC passes do not qualify every driver or workload.
+**Acceptance** requires a demonstrated fix and the unchanged 90-minute software preset
+with zero dropped analysis samples, bounded resources and valid journals. Repeat scene,
+recovery and restart checks. Keep queue limits and failure assertions intact.
 
-**Dependencies and evidence:** platform access, legally usable long master assets and host-level
-resource visibility. Use the [Linux evidence](research/linux-qualification-2026-11-01/README.md),
-[macOS repair evidence](research/quicksilver-repair-2026-11-03/README.md) and
-[installed plugin checks](research/visualizer-plugins-2026-11-03/README.md).
-The newer Remotion shared-memory cleanup failure remains relevant to comparison upgrades; the
-optional production adapter stays pinned to 4.0.513 until a separate qualified change.
+### R4. Physical setups
 
-### R3. Resolve sustained live software-rendering sample loss
+Run the [one-to-two-hour hardware checklist](development.md#hardware-checklist) with the intended
+mixer, interface, MIDI controller, displays and OBS. Define acceptable latency first. Measure
+offset, drift, drops and recovery through scene changes, reconnects and restarts. Check
+[camera exposure and banding](camera-setup.md) and [projector geometry](projector-setup.md).
 
-**Status:** an isolated software preset still drops analysis samples near scene changes. The
-one-hour recovery preset passes and does not qualify the failing preset. Diagnostics observe an
-approximately 875 ms packet-delivery gap beyond the 512 ms queue budget; its browser cause is unresolved.
-
-**Next action:** profile scheduling, drawing and context creation/disposal around the
-Constellation-to-Field transition. Isolate scene composition, operator placement and concurrent
-load. Evaluate bounded resource reuse or worker ownership only when measurements support it.
-
-**Complete when:** a demonstrated correction passes the unchanged full 90-minute software preset
-with zero dropped analysis samples, bounded resources and valid journals. Repeat relevant scene,
-recovery and restart checks. Keep queue bounds and failure assertions unchanged; an instrumented,
-shortened or different passing workload cannot replace the original reproducer.
-
-**Dependencies and evidence:** a reproducible software-rendering environment. Start with the
-[Linux failure report](research/linux-qualification-2026-11-01/live-qualification.md) and
-[profiling plan](software-qualification-plan.md#follow-up-investigation). This is separate from
-offline correctness and R1's throughput objective.
-
-### R4. Qualify physical live and receiving-application workflows
-
-**Status:** synthetic browser checks exist; physical mixer/interface, MIDI, OBS, camera and
-projector behavior remains unqualified. Local decoded/native ProRes checks do not qualify every
-editor or a long export.
-
-**Next action:** select equipment and receiving applications, then run the existing one-to-two-hour
-live checklist with scene changes, disconnect/reconnect and capture restarts. Measure A/V offset,
-drift, rendered updates, dropped samples and process memory. Check MIDI permissions/ownership,
-projector geometry, and camera banding, exposure and legibility.
-
-**Complete when:** each claimed workflow has a reproducible report naming equipment, runtime,
-settings, duration, measured timing and recovery results. Qualify long ProRes and intended
-editor/OBS alpha/color handling separately. Define acceptable measured latency for the intended
-setup before claiming it suitable; synthetic timing is not a physical measurement.
-
-**Dependencies and evidence:** equipment and application access. Use the
-[hardware checklist](player-development-plan.md#remaining-hardware-qualification),
-[camera setup](camera-setup.md), [projector setup](projector-setup.md),
-[compositing contract](compositing-output.md) and [endurance tooling](endurance.md).
+**Acceptance** requires a report for each claimed workflow with equipment, versions, settings,
+duration, measurements and recovery behavior. Qualify long [ProRes exports](compositing-output.md)
+and color and alpha in the intended editor or OBS separately. Synthetic capture and a local
+decoder cannot establish these results.
 
 ## Product candidates
 
-These items need explicit selection before implementation. Their order retains the existing
-product-candidate sequence after removing completed plugin loading. Scope and acceptance below
-make a selected item reviewable; they do not authorize every transport or extension mentioned.
+These need a scope decision before implementation. They do not displace R1–R4.
 
 ### P1. Portable scene collections
 
-**Status:** self-contained saved-scene directories exist; collection manifests and archive transfer do not.
+Start with one versioned manifest and one transfer workflow for named scenes, previews,
+energy tags, art, fonts and plugin dependencies. A collection must round-trip into a fresh
+project. Reject invalid paths, collisions and incompatible or missing dependencies before
+partial import. Installation stays explicit. Recall must preserve [session setup and levels](platform.md#keep-appearance-setup-and-performance-distinct).
 
-**Next action:** define a versioned collection manifest and one export/import workflow containing
-scene names, previews, energy tags, artwork/fonts and declared plugin dependencies.
+### P2. One live metadata adapter
 
-**Complete when:** a collection round-trips into a fresh project with its appearance and assets
-intact; invalid paths, missing/incompatible dependencies and collisions fail before partial import.
-Recall preserves venue geometry, device routing, MIDI setup and active performance state.
-Plugin dependency installation remains explicit.
+[Local events](live-events.md) already accept cues and journal credits. Choose one physical
+source and collect a reproducible fixture. Define the consumer, source identity, observation
+time, uncertainty and drift correction. Decide whether credits should appear on stage.
+Test the fixture and device across reconnects and duplicate observations. Verify credits,
+annotations and effective actions against a [separate master](live-input.md#session-journal-and-replay).
+Resolve or document the remaining sensitivity and delay restrictions for that workflow.
 
-**Dependencies and evidence:** build on [scene persistence](platform.md#keep-appearance-setup-and-performance-distinct)
-and the [visualizer package contract](visualizer-plugins.md), including saved dependency versions.
+### P3. Beat tracking on labeled music
 
-### P2. One concrete live metadata adapter
+Collect independently labeled four-on-the-floor, breaks, half-time, offbeat and tempo-change
+passages. [Evaluate](beat-evaluation.md) tempo, metrical level, phase, coverage and false
+confident locks separately. Require a documented detector decision plus adoption, loss of
+confidence, restart and journal tests. [Manual tempo and explicit adoption](live-beat-tracking.md)
+remain authoritative. Continuous following and downbeat detection need their own criteria.
 
-**Status:** manual journals and finite replay exist; hardware deck occupancy and metadata protocol
-adapters do not. MIDI performance controls are not a track-metadata integration. An adapter now
-has an endpoint: `setcast live` accepts cue and credit [events](live-events.md) from local
-processes (`POST /events`, a per-run token, retries by `id`) and stamps them on arrival in the
-output window. Source timing, latency compensation and reconnect handling at the source remain
-the adapter's work.
+## Deferred decisions
 
-**Next action:** choose one transport and obtain a reproducible captured fixture. Define its
-consumer before designing a broader adapter framework. Map observations to capture time with
-source identity and timing uncertainty, and handle reconnects and duplicate observations.
+- Stateful visuals need deterministic seeking or checkpoints. Additional GPU effects need
+  resource budgets and recovery checks.
+- Native capture, OBS browser-source integration and direct broadcasting are separate from
+  window capture. Curved or multi-projector output follows physical one-projector tests.
+- Further importers, metadata transports, generative backgrounds and live configuration
+  variants need concrete use cases. A precomputed audio sidecar needs measured reuse benefits.
+- VP9 alpha, cross-machine caches, contiguous chunk scheduling and removing Remotion compatibility
+  each require a separate decision.
 
-**Complete when:** fixtures and the physical source produce correct credits/annotations and
-replayable journal records across reconnects and timing offsets. Replay with a separately recorded
-master preserves accepted effective actions. Measure clock drift and define correction where
-needed. Resolve or explicitly retain current nondefault capture-sensitivity/visual-delay replay
-restrictions before claiming that workflow supported.
-
-**Dependencies and evidence:** one source protocol/device and legal fixtures. Use the
-[journal and replay contract](live-input.md) and [finite mix model](dj-mix-model.md).
-
-### P3. Improve beat tracking with labeled real music
-
-**Status:** assisted estimates, explicit adoption and evaluation tooling exist. Offbeat/metrical
-ambiguity remains unresolved; unlabeled recordings establish coverage, not accuracy.
-
-**Next action:** obtain legally usable labeled passages spanning four-floor, breaks, half-time,
-offbeat accents and tempo changes. Compare onset candidates with the shared evidence tracker.
-
-**Complete when:** a retained evaluation separates tempo, metrical level, phase, coverage and false
-confident locks, and supports a stated detector decision. Any promoted change must pass live
-adoption, confidence-loss, restart and journal checks. Continuous following and downbeat inference
-need separate acceptance decisions; manual BPM/tap/downbeat and explicit adoption remain authoritative.
-
-**Dependencies and evidence:** independently checked labels and representative recordings. Follow
-[beat evaluation](beat-evaluation.md) and the [live tracker contract](live-beat-tracking.md).
-
-## Deferred scope and open decisions
-
-- More GPU effects need explicit resource budgets and recovery checks. Stateful particles need
-  deterministic replay or checkpoints before arbitrary seeks and independent export workers.
-- Curved projection, color matching and multi-projector blending follow physical one-projector
-  qualification; each needs a separate geometry/calibration/overlap contract.
-- Additional history importers in core, metadata transports and generative backgrounds need
-  concrete consumers and selected scope. Themes and tracklist importers from plugin packages and
-  route sources for namespaced annotation kinds, frequency bands and live controls are
-  implemented, as are configuration variants (`--config`), [library use](library.md),
-  [overlays](visualizer-plugins.md#overlays), [live cues on stage](live-performance.md#cues) and
-  [external events](live-events.md), the last phase of the
-  [extensibility design](extensibility-design.md).
-  A `--config` for `setcast live` can follow on request.
-- Effect follow-up: toggles in play and preview, plugin packages (including packages of several
-  effects and local package directories) and MIDI control of effects through live controls
-  (`control:<n>` routes on `fx-<name>` targets) are implemented; a package scaffolding command is
-  not planned.
-- Native multichannel capture and OBS browser-source integration beyond window capture remain
-  separate designs. Live cues drive the stage's sections and `since:` sources; showing a live cue
-  as text or a marker needs an overlay or a theme rule. Direct broadcasting is not implemented.
-- An AudioFeatures sidecar needs measured decode/reuse benefit before choosing a format. Existing
-  bounded PCM and preparation caches do not require it.
-- VP9 alpha, cross-machine caches and long-master contiguous chunk scheduling are separate
-  renderer follow-ups. Removing optional Remotion compatibility requires its own decision.
-
-## Updating this roadmap
-
-Keep current status here and link the producing revision and retained report for any completion
-claim. Record detailed measurements and failed experiments in the relevant evidence documents.
-When an item completes, remove it from active work and add a concise entry to the delivery history
-with its evidence and remaining limits. Do not append test counts, session deadlines or completed
-implementation narratives to the active backlog.
-
-Validate selected changes with the repository workflow in `AGENTS.md`: `vp run ready`, both
-exporter acceptance suites for shared rendering/readiness changes, and relevant browser,
-installed-package or device checks. Preserve exact frame/audio, resource and failure assertions.
-Qualification claims apply only to the tested configuration; completing one item does not
-implicitly complete another.
+When work closes, move its result to [history](rendering-and-live-history.md). Link the
+producing revision, report and remaining limitations. Keep run logs and measurements with
+their fixtures.

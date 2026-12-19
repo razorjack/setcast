@@ -1,9 +1,9 @@
 # Transparent overlays and editing output
 
-The browser renderer exports ProRes 4444 video with straight alpha and 24-bit PCM audio in MOV.
-Use this format for a transparent overlay or an opaque editing intermediate. H.264/AAC remains
-the default delivery format. ProRes uses more storage and lossless PNG capture; it is not the
-fast H.264 export path.
+To composite Setcast credits over footage, export a transparent ProRes 4444 MOV and
+interpret the alpha channel as straight in your editor. For an opaque editing master,
+keep the same codec and omit `transparent`. Both use 24-bit PCM audio and require more
+storage than the default [H.264 delivery file](browser-renderer.md).
 
 ```yaml
 renderer: browser
@@ -69,14 +69,11 @@ source. Existing absolute-frame timing and atomic output replacement remain in f
 The [local qualification](research/prores-alpha-2026-11-01/README.md) compares every decoded pixel
 in 63 moving chart frames against transparent Chromium PNGs, composited over black and white.
 It covers partial alpha, fine type, glow, a gradient mask, chunk joins, exact source-slice PCM,
-cache reuse, interruption/resume, brightness and transparent stills for all sixteen themes.
+cache reuse, interruption/resume, brightness and transparent stills for all sixteen themes available at the time.
 The independent macOS AVFoundation decoder identifies straight alpha, honors the color metadata
 and decodes the same frame timestamps within the recorded pixel limits.
 
 These are local Chromium/FFmpeg and AVFoundation checks. They do not qualify every editor's color
 management settings, OBS media-source playback, Linux/Windows decoding, or a long ProRes export.
 Inspect a short clip in the receiving application before choosing its project color settings.
-VP9 alpha is not exposed. Its independently encoded chunks require separate alpha-boundary
-qualification; the current [upstream documentation](https://www.remotion.dev/docs/transparent-videos)
-also identifies that risk. ProRes supplies the initial transparent and editing output without
-requiring a second video codec implementation.
+Setcast does not export VP9 alpha.

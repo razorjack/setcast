@@ -1,9 +1,9 @@
 # Effects
 
-An effect is a whole-frame treatment that sets the mood of a set on top of any theme: film grain,
-a color grade, a CRT, club haze, digital glitches, a VHS tape or a weak broadcast signal. Each is a
-complete look with one `amount` (0..1) and a few parameters. Effects respond to the music and the
-mix timeline through modulation routes that `modulation:` can re-route or silence.
+Use `effects:` in a recorded or live scene to apply a treatment over the theme.
+Set `amount` from 0 to 1 to adjust its strength. Try [grain](#grain) or [grade](#grade)
+for a photographic look, [haze](#haze) for drifting smoke, or [CRT](#crt),
+[glitch](#glitch), [VHS](#vhs) and [signal](#signal) for video distortion.
 
 ```yaml
 effects:
@@ -12,16 +12,15 @@ effects:
   - name: grain
 ```
 
-`effects:` takes one block or a list, applied in order; `[]` applies none. Each effect appears
-once, because its strength and reactions are the shared `fx-<name>` targets. Order applies within
-each mechanism (see Mechanisms): filters chain in list order and layers stack in list order. A
-frame filter wraps the whole stage from outside, so it processes every layer wherever the list
-places it: `[grade, grain]` and `[grain, grade]` both grade the grain. Without the key, a
-project applies the effects its theme names (`Theme.effects`); a project's key replaces the
-theme's list wholesale. Darkroom is the only built-in theme with a default, `grain` at amount
-0.4: grain belongs to a darkroom print. Errors name the entry, such as `effects[1].amount`. `live.yaml` takes the
-same key, and effects belong to a scene's appearance: recorded `scenes:`, saved scenes, live pads
-and journal snapshots carry them like the theme. `setcast schema effect` prints the input schema.
+Use one block or a list. Each effect can appear once because it owns a single set of
+`fx-<name>` targets. The list replaces the theme defaults. Omit it to keep them or use
+`effects: []` to turn them off. Darkroom includes grain at 0.4.
+
+Order matters within each [mechanism](#mechanisms). Filters chain in order and layers
+stack in order. A frame filter wraps the entire stage, so both `[grade, grain]` and
+`[grain, grade]` apply the grade to the grain. Recorded scene changes, saved scenes,
+live pads and journal snapshots all carry the selection. Run `setcast schema effect`
+for the input schema.
 
 `setcast play` and the browser preview switch effects on and off while you watch, without writing
 to `setcast.yaml` (see [browser playback](browser-playback.md) and
@@ -362,11 +361,11 @@ the eye. CSS: `--fx-signal-hum` (`rgb(0 0 0 / 0.5)`), `--fx-signal-herringbone-c
 
 ## Cost
 
-Full-frame SVG filters are cheap in the browser exporter, unlike a full-frame `backdrop-filter`
-(see AGENTS.md). Measured on an M1 Pro with the browser exporter at the default concurrency: a
-10 s 1080p30 slice of the demo over its drop, sterile-tech, each effect at its default settings,
-the median of three runs. The machine carried other load, so differences below about 10% are
-noise.
+These measurements cover a 10-second 1080p30 slice of the demo across a drop in Sterile Tech.
+Each row reports the median of three browser exports on an M1 Pro at default concurrency and
+default effect settings. Other processes were active, so treat differences below about 10%
+as noise. The results here concern SVG filters and layers. A full-frame `backdrop-filter`
+has a [different cost](theme-development.md#layout-and-typography).
 
 | effects                 | render (s) | output (MB) |
 | ----------------------- | ---------- | ----------- |

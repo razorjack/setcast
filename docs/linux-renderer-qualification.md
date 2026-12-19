@@ -1,10 +1,10 @@
-# Linux renderer qualification handoff
+# Linux renderer qualification
 
-This runbook continues the [renderer replacement plan](renderer-replacement-plan.md) on Linux.
-The 1 November [Fedora qualification](research/linux-qualification-2026-11-01/README.md) is complete
-for its available fixtures. The 3 November macOS session promotes browser-first distribution
-and the Quicksilver parent-layer repair under the user's pre-release policy: unavailable Linux
-and Windows machines no longer block promotion. Unexecuted checks remain unqualified.
+Use this runbook to repeat the [Fedora checks](research/linux-qualification-2026-11-01/README.md)
+or qualify a new Linux host. The video repair suite also applies to macOS and
+[Windows](research/windows-2026-12-15/README.md). Record the tested revision, actual backend
+and outcomes separately for each platform. See the [roadmap](rendering-and-live-roadmap.md#r2-platform-coverage)
+for outstanding work.
 
 ## Required follow-up for the promoted Quicksilver repair
 
@@ -13,11 +13,9 @@ repeated-video regression with `97d271a`: compact worker equality fails in both 
 and the third HD portrait repetition also fails. The commands below remain the repair acceptance
 suite. Passing source diagnostics do not override failed encoded-video assertions.
 
-Use the latest main branch, including repair `97d271a` and the browser-first integration.
-Transfer committed source with a fresh Git bundle if needed; the old bundle and candidate refs
-in the historical transfer section below do not contain this repair. Do not copy macOS
-`node_modules` or browser binaries. Install fresh Linux dependencies and record the actual host,
-Chromium graphics backend, FFmpeg, revision and dirty state.
+Use current `master`, including repair `97d271a`. Start with fresh dependencies on the target
+host. Keep the [Windows compact video failures](research/windows-2026-12-15/README.md)
+alongside the Linux and macOS reproducers.
 
 The repair moves `will-change: transform` from `.sc-bg-img` to `.sc-bg` for video backgrounds.
 It fixes repeated macOS exports, but the Linux repetition finds circular-clip pixel differences
@@ -48,12 +46,6 @@ and fresh-page repetitions. `SETCAST_HD=1` selects full resolution. Keep failure
 the source budget or exact video assertions. If the old clip defect returns, repair it and rerun
 the macOS reproducer before declaring a cross-platform fix.
 
-The next Linux session should then complete any available real-master resource check and revisit
-the separate software-live dropped-sample reproducer. Windows Quicksilver video, explicit Linux NVIDIA ANGLE and the
-first-export speed objective remain open. Do not conflate those tasks with this repair check.
-Record findings as they occur and commit coherent fixes and evidence. No push, publication or
-hosted CI is authorized by this runbook.
-
 ## Isolated clipping-container follow-up
 
 The [clipping investigation](research/quicksilver-clipping-2026-11-05/README.md) retains a new
@@ -74,51 +66,20 @@ also preserves new focused Remotion failures on both unchanged and candidate sou
 `remotion-encoded.mjs.txt` and `remotion-switches.mjs.txt` reproducers when repairing those cases;
 the general Remotion acceptance suite does not cover them.
 
-## Source and evidence to bring
+## Source and fixtures
 
-Read root `AGENTS.md`, this runbook, the replacement plan and the latest entries in
-[renderer-replacement-log.md](renderer-replacement-log.md). The original 1 November refs are listed for provenance only. New sessions must use current main:
+Use a clean checkout of the revision under test. Never reuse dependencies, browser binaries
+or render caches from another machine. The old browser-first candidate predates promoted
+fixes. The isolated upstream comparison at `6c373c0` also predates bitmap preparation.
+Use it only to identify comparison settings.
 
-| Ref | Revision before this handoff | Purpose |
-| --- | --- | --- |
-| `master` | `4f84e48` | Promoted bitmap preparation, cache, preview and ProRes; Remotion remains required/default. Use this ref with the handoff commit included. |
-| `renderer/browser-first-candidate` | `4c6f21c` | Browser default and genuinely Remotion-free installed CLI. Qualified code is `e28d2bd`; subsequent merge is documentation only. |
-| `renderer/upstream-539-comparison` | `6c373c0` | Historical Remotion 4.0.539 / Chromium 157 comparison configuration. Its browser code is older than the promoted bitmap path. |
-
-These historical refs are local branches, not a promise that the remote has them. Transfer the latest committed refs
-before starting. A Git bundle avoids publishing anything. On the source machine, after committing
-this handoff, create and verify a bundle outside the repository:
-
-```sh
-git bundle create /tmp/setcast-linux-qualification.bundle master renderer/browser-first-candidate renderer/upstream-539-comparison
-git bundle verify /tmp/setcast-linux-qualification.bundle
-```
-
-Copy that file to Linux using the user's normal file-transfer method. For a new checkout:
-
-```sh
-git clone -b master /path/to/setcast-linux-qualification.bundle setcast
-cd setcast
-git branch renderer/browser-first-candidate origin/renderer/browser-first-candidate
-git branch renderer/upstream-539-comparison origin/renderer/upstream-539-comparison
-git log -1 --oneline
-git status --short
-```
-
-Here `origin` is the local bundle, not GitHub. In an existing checkout, verify the bundle and fetch
-its heads into a new namespace such as `refs/remotes/linux-handoff/*`; inspect before creating
-work branches. Do not overwrite existing branches or user changes. Do not copy macOS
-`node_modules`, browser downloads, build outputs or render caches to Linux.
-
-The bundle contains tracked source and research reports. It excludes ignored demo audio, frozen
-corpus media, real masters and large render outputs. Regenerate portable fixtures below. A full
-real-master check needs a separately supplied project directory containing its audio/art and
-relative assets. Existing macOS absolute paths in historical reports are provenance, not usable
-Linux inputs. Do not download arbitrary replacement recordings or commit private media.
+Regenerate the portable corpus locally. A real-master run requires a separately supplied
+project with its original assets. Keep private recordings outside version control.
+Historical absolute paths identify past inputs and need replacing on a new host.
 
 ## 1. Prepare and identify the host
 
-Use the Node version in `.node-version` (26.7.0 at handoff), the standalone `vp`, and the lockfile's
+Use the Node version in `.node-version` (26.7.0 in this checkout), the standalone `vp`, and the lockfile's
 pnpm version (11.22.0). Do not install the global npm `vite-plus` package. After bootstrap, use the
 checkout's `node_modules/.bin/vp` to avoid the duplicate Vitest runner described in `AGENTS.md`.
 Use the repository's existing toolchain installation instructions if these tools are absent.
@@ -184,8 +145,8 @@ processes. Low storage is a reason to preserve reports and pause, not erase prev
 
 ## 2. Qualify the production implementation
 
-Run from the source checkout, sequentially. `ready` includes the Remotion smoke and may download
-its pinned Chrome on first use. `doctor` itself never downloads a browser.
+Run the suites sequentially. `ready` uses the browser exporter for its smoke render.
+The Remotion suite can download its pinned Chrome on first use. Neither doctor downloads it.
 
 ```bash
 run_check ready vp run ready
@@ -227,8 +188,7 @@ checks missed on macOS. `identity.json` records source/options; each export reta
 
 Headless graphics need explicit interpretation. Remotion acceptance uses `--gl swangle` because
 automatic ANGLE can render CSS while failing WebGL 2 without a hardware backend. Browser export
-currently accepts only `auto`, `default` and `angle`. The handoff used ANGLE for Linux
-`auto`; Linux execution found source-pixel failures and screenshot stalls on NVIDIA. The
+currently accepts only `auto`, `default` and `angle`. Earlier Linux runs with ANGLE found source-pixel failures and screenshot stalls on NVIDIA. The
 qualification fix makes browser `auto` follow Chromium's default (SwiftShader in the pinned
 runtime), while explicit `angle` remains unqualified on that driver.
 Do not pass Remotion's `swangle` to it. Retain the actual WebGL renderer/vendor from diagnostics
@@ -241,32 +201,21 @@ Do not remove GPU cases, weaken frame/color tolerances, disable readiness or sup
 errors to make the platform pass. Exact cross-driver/macOS pixel identity is not required;
 same-runtime determinism, source precision budgets and the existing fidelity contracts are.
 
-## 3. Qualify the browser-only distribution candidate
+## 3. Check both installations
 
-Create a local work branch from `renderer/browser-first-candidate` in an isolated worktree.
-Bring in the handoff documentation and any qualified production fixes, preserving the candidate's
-browser default and optional compatibility adapter. Record the resulting commit. Install Linux
-dependencies and browser in that checkout, regenerate demo assets, and create a new evidence
-directory/helper as above. Do not share a macOS dependency tree or an old renderer cache.
-
-Run `ready` and both exporter acceptance commands there, then:
+Run both commands from the same revision as the source checks. Each installs local tarballs
+into a fresh dependency tree.
 
 ```bash
 run_check installed-browser vp run package-smoke --browser --report "$linux_run/installed-browser.json"
 run_check installed-compatibility vp run package-smoke --report "$linux_run/installed-compatibility.json"
 ```
 
-`--report` and fresh independent dependency installation belong to this candidate. Main's older
-package smoke lacks that option and cannot prove a Remotion-free distribution. Do not substitute
-a workspace import test. The browser-only report must show no Remotion packages and successful
-default render/still/clip/preview/bundle, themes/video, cache/resume, ProRes and diagnostics checks.
-The second installation must exercise explicit optional Remotion. Keep package inventories,
-installation lock digest, actual runtime reports and complete failure logs.
-
-The candidate's `.github/workflows/ci.yml` contains the prepared Linux/macOS/Windows installation
-matrix. Execute its Linux commands locally; do not count the workflow file as executed CI.
-If a fix affects shared exporter behavior, repeat the relevant section 2 checks in this final
-candidate, not only in main. Keep main's default unchanged.
+Confirm that the browser-only inventory contains no Remotion packages. Verify default
+render, still, clip, preview, bundle, all themes, cache, resume, ProRes, installed plugins
+and diagnostics. The second installation must exercise explicit Remotion selection.
+Keep package inventories, lock digests, runtime reports and failure logs. Check
+[CI](../.github/workflows/ci.yml) for additional commands. Record only runs actually executed.
 
 ## 4. Linux hardware encoding, when available
 
@@ -330,7 +279,7 @@ This is separate from platform correctness. The first-export objective remains a
 median wall time than tuned current Remotion on the predefined suite at matched quality. The
 macOS target was not met. A Linux result cannot be generalized to macOS or Windows.
 
-Create a research worktree from the final qualified production/candidate code. Inspect
+Create a research worktree from the final qualified production code. Inspect
 `renderer/upstream-539-comparison` for the deliberate dependency changes and runtime observations;
 do not benchmark its stale browser implementation as the final renderer. Verify the current
 published Remotion release at execution time using the package registry/official documentation.
@@ -362,7 +311,7 @@ node scripts/corpus-quality.ts --manifest /absolute/path/to/corpus/manifest.json
 This coordinator runs one worker and uses browser JPEG 100 / CRF 16, with the fixture's Remotion
 settings. It reports measurements, not an automatic quality pass. Read the metrics and inspect
 the retained frames/regions for missing content, color, typography, banding and art transitions.
-Use the plan's frozen quality requirements and retain lossless references until further checks
+Use the [quality requirements](renderer-replacement-plan.md) and retain lossless references until further checks
 finish. `--discard-reference` removes the bulk FFV1 needed for later comparisons, so omit it here.
 If headless GL requires a fixture setting, freeze and document it before measuring, and retain
 both adapters' actual backend identities. Do not compare hardware graphics against software
@@ -395,7 +344,7 @@ commit and repeat affected correctness/quality checks before timing it.
 
 ## 7. Additional Linux checks and completion record
 
-After offline priorities, run the remaining Linux commands in the candidate CI `check` job for
+After offline priorities, run the remaining Linux commands in the CI `check` job for
 synthetic live input, transport, output recovery, sequence/replay, projection, branding and MIDI.
 If time and host resources permit, execute the live software and GPU-recovery endurance workloads
 from [endurance.md](endurance.md), keeping each backend/workload/duration explicit. These are
@@ -407,17 +356,8 @@ workload/config files and text logs there. `.log` is ignored; use `.txt` for com
 large videos/lossless references in ignored output and list their paths and SHA-256 hashes.
 Document host scope, producing commits and dirty state, commands/exit statuses, observed runtimes,
 pass/fail/unavailable/not-run outcomes, failure reproductions, fixes and subsequent passing reruns.
-Preserve original failures. Update the replacement log during work, not only at the end.
-
-Commit fixes in coherent pieces, run `vp run ready` before commits as required by `AGENTS.md`,
-and repeat both exporter acceptance suites for exporter/media/readiness changes. Record any failed
-required check honestly; do not call the affected milestone complete. Reconcile the plan and
-migration guide with the final Linux evidence and link the reports. A docs-only evidence commit
-must not imply unexecuted checks passed.
+Preserve original failures and link subsequent reruns from the [evidence index](renderer-replacement-log.md).
 
 The final report must distinguish software Linux installation/export qualification, the exact
 graphics backend, optional NVENC qualification, full-master resources and matched-quality speed.
 Track [Windows results and remaining checks](research/windows-2026-12-15/README.md) separately.
-The 3 November user decision permits pre-release promotion before all
-platform checks and throughput objectives pass. Record their actual status and retain the
-existing speed objective without claiming that migration achieves it.

@@ -1,14 +1,14 @@
 # Live performance controls
 
-`setcast live` has visual intensity, brightness, immediate blackout, eight live controls, cues,
-saved scene recall and MIDI controls. The output window owns audio capture, MIDI and the journal. Moving controls to the
-operator window keeps those connections running. Browser is the default offline exporter.
+Start [live input](live-input.md), then open the operator window to control the picture
+without covering the output. The original window continues to own audio capture, MIDI
+and the journal. **H** brings the controls back if you close the operator window.
 
-Two starting compositions are included:
+Try one of these two compositions from the checkout.
 
 ```sh
-node packages/cli/bin/setcast.js live examples/live-backdrop
-node packages/cli/bin/setcast.js live examples/live-projection
+vp exec setcast live examples/live-backdrop
+vp exec setcast live examples/live-projection
 ```
 
 The backdrop uses restrained motion and an empty center for a filmed performer. The projection
@@ -255,6 +255,53 @@ need to rerun the scheduler or copy the live sequence configuration.
 Run `node packages/renderer-browser/bench/sequence.ts` for dwell, looping, hold/skip, manual
 control, failed scene recovery, journal replay and capture restart checks.
 
+## Energy-aware scene selection
+
+Ordered progression remains the default. Set `sequence.mode: energy` to choose scenes using
+sustained input energy after the current scene's minimum dwell:
+
+```yaml
+sequence:
+  mode: energy
+  loop: true
+  energy: {low: 0.2, high: 0.55, hysteresis: 0.05, smooth: 3, sustain: 8}
+  scenes:
+    - {preset: saved-scene-calm, seconds: 45, energy: low}
+    - {preset: saved-scene-active, seconds: 60, energy: medium}
+    - {preset: saved-scene-intense, seconds: 30, energy: high}
+    - {preset: saved-scene-neutral, seconds: 60, energy: any}
+```
+
+Choose Audio energy in the operator's Automatic sequence controls. Tag each entry Low, Medium,
+High or Any, and adjust thresholds/timing there if needed. Configuration edits hold the sequence;
+press Run again. Export sequence includes these settings for reuse in live.yaml.
+
+Energy is the equally weighted mean of input RMS and bass, sampled at 10 Hz and exponentially
+smoothed over `smooth` seconds. It is measured before performance intensity and visual delay;
+input sensitivity still affects it. `low` and `high` separate three bands. Hysteresis widens the
+current band's exit thresholds; a candidate band must persist for `sustain` seconds before it
+is accepted. The operator shows the smoothed value and accepted band. These are signal-energy
+bands, not inferred breakdowns, buildups or future drops. Tune thresholds against your mixer.
+
+At dwell expiry, the sequencer rotates through entries matching the accepted band in list order.
+Any entries are used only when no matching entry is eligible. With no match, the current scene
+stays visible; a sole matching entry is not recalled repeatedly. Loop permits wrapping; without
+it only the current and later entries are eligible, and the final entry holds after its dwell.
+Next scene remains an explicit ordered skip. Manual recall takes control as before.
+
+Input loss, blackout, routing/sensitivity changes and capture restart discard energy evidence;
+classification must settle again. Dwell and transition behavior remain unchanged. Effective
+scene changes use the existing journal snapshots and ramps, so replay does not rerun the
+classifier. The automated check uses generated audio; real-mixer threshold calibration remains
+hardware qualification work.
+
+## Confidence-aware beat tracking
+
+The operator can enable bounded live tempo/phase estimation, inspect uncertainty and apply a
+locked grid. Estimates never retime output automatically. Use **Downbeat now** after adoption
+for bar alignment. See [live-beat-tracking.md](live-beat-tracking.md) for controls, journal
+behavior, validation and the current limitations on dense real recordings.
+
 ## MIDI
 
 Open **MIDI controls**, click **Connect MIDI**, grant the browser permission and choose an input.
@@ -299,9 +346,9 @@ and 46. Branding controls and announcements are described in [branding.md](brand
 ## Journal and deterministic export
 
 The journal records effective performance ramps and cues on the capture sample clock, including
-blackout and transition fades. Only scenes that reach ready output enter the journal. Start the
-journal before performing, because starting it clears the cues on stage, record mixer audio separately, and use the alignment procedure in
-[live-input.md](live-input.md#session-journal-and-replay).
+blackout and transition fades. The journal includes only scenes that reached the output. Start it
+before the first cue because starting a journal clears earlier cues. Record mixer audio
+separately and follow the [alignment procedure](live-input.md#session-journal-and-replay).
 
 Replay writes an ordered `automation` list in setcast.yaml. Each entry explicitly records its
 start, start values, target values and duration. Both renderers evaluate it at absolute frame
@@ -353,50 +400,3 @@ drop. It finishes the journal, runs `setcast replay`, and checks that the replay
 their journal samples, begins without a section, and draws the live stage's values at the same
 moment. It also learns a namespaced cue action through the **Cue kind** field and fills the
 session to 256 cue kinds, so the next one is refused with the notice.
-
-## Energy-aware scene selection
-
-Ordered progression remains the default. Set `sequence.mode: energy` to choose scenes using
-sustained input energy after the current scene's minimum dwell:
-
-```yaml
-sequence:
-  mode: energy
-  loop: true
-  energy: {low: 0.2, high: 0.55, hysteresis: 0.05, smooth: 3, sustain: 8}
-  scenes:
-    - {preset: saved-scene-calm, seconds: 45, energy: low}
-    - {preset: saved-scene-active, seconds: 60, energy: medium}
-    - {preset: saved-scene-intense, seconds: 30, energy: high}
-    - {preset: saved-scene-neutral, seconds: 60, energy: any}
-```
-
-Choose Audio energy in the operator's Automatic sequence controls. Tag each entry Low, Medium,
-High or Any, and adjust thresholds/timing there if needed. Configuration edits hold the sequence;
-press Run again. Export sequence includes these settings for reuse in live.yaml.
-
-Energy is the equally weighted mean of input RMS and bass, sampled at 10 Hz and exponentially
-smoothed over `smooth` seconds. It is measured before performance intensity and visual delay;
-input sensitivity still affects it. `low` and `high` separate three bands. Hysteresis widens the
-current band's exit thresholds; a candidate band must persist for `sustain` seconds before it
-is accepted. The operator shows the smoothed value and accepted band. These are signal-energy
-bands, not inferred breakdowns, buildups or future drops. Tune thresholds against your mixer.
-
-At dwell expiry, the sequencer rotates through entries matching the accepted band in list order.
-Any entries are used only when no matching entry is eligible. With no match, the current scene
-stays visible; a sole matching entry is not recalled repeatedly. Loop permits wrapping; without
-it only the current and later entries are eligible, and the final entry holds after its dwell.
-Next scene remains an explicit ordered skip. Manual recall takes control as before.
-
-Input loss, blackout, routing/sensitivity changes and capture restart discard energy evidence;
-classification must settle again. Dwell and transition behavior remain unchanged. Effective
-scene changes use the existing journal snapshots and ramps, so replay does not rerun the
-classifier. The automated check uses generated audio; real-mixer threshold calibration remains
-hardware qualification work.
-
-## Confidence-aware beat tracking
-
-The operator can enable bounded live tempo/phase estimation, inspect uncertainty and apply a
-locked grid. Estimates never retime output automatically. Use **Downbeat now** after adoption
-for bar alignment. See [live-beat-tracking.md](live-beat-tracking.md) for controls, journal
-behavior, validation and the current limitations on dense real recordings.

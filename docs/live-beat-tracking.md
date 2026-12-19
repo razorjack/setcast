@@ -1,11 +1,15 @@
 # Assisted live beat tracking
 
-Open **Beat tracking** in the live operator controls and enable **Estimate beats from input**.
-The tracker starts off. It reports listening, uncertain or locked, an estimated BPM and an
-evidence score. Detection never changes the active tempo. **Use detected beat grid** applies
-a locked estimate through the existing manual tempo path and turns detection off. The accepted
-BPM and phase are saved in the session journal when that scene reaches output. No speculative
-estimate creates a journal entry.
+The tracker suggests a tempo and beat phase. You decide when to apply them.
+
+1. Start [live input](live-input.md). Open **Beat tracking** and enable **Estimate beats from input**.
+2. Watch the BPM, evidence score and status. Wait for a lock. If the estimate sounds right,
+   select **Use detected beat grid**. That applies the grid and turns detection off.
+3. Press **Downbeat now** on beat one before using bar-aligned transitions. Adoption holds
+   an automatic sequence, so resume it explicitly.
+
+Only the accepted tempo and phase enter an active journal when the prepared scene reaches
+output. Manual tempo and tap remain available. Losing input does not clear an accepted grid.
 
 The default search range is 90–180 BPM. Set minimum and maximum within 40–240 BPM, at least
 10 BPM apart. A range containing both a tempo and its half-time interpretation can remain
@@ -20,13 +24,6 @@ beatTracking:
 Operator edits are local to the player session and do not rewrite YAML. Detector setup survives
 scene recall and is omitted from saved scenes and journals; only an explicitly accepted grid
 becomes performance content.
-
-Detection finds a beat phase, not the musical downbeat. After applying an estimate, use
-**Downbeat now** on beat one before relying on bar-aligned scene transitions. Existing beat
-and bar modulation use the accepted grid; without a manually aligned downbeat, the bar phase
-is arbitrary. Applying a grid is an operator change and holds an active automatic sequence,
-as manual tempo changes do. Resume it explicitly. Tap tempo and manual BPM always work;
-tracking cannot overwrite them. Capture loss never clears a grid that the operator accepted.
 
 ## Analysis and limits
 

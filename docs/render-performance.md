@@ -1,4 +1,8 @@
-# Rendering performance
+# Remotion export measurements
+
+> Historical measurements from October 2026. For the current implementation see the
+> [browser exporter](browser-renderer.md). The [decision record](renderer-replacement-log.md)
+> links the follow-up experiments and their limitations.
 
 Measured on 12 October 2026 against Setcast revision `12fe260`. Frame capture is the main
 bottleneck on this machine. The most useful near-term changes are an optional faster encoding
@@ -684,6 +688,6 @@ take about 2.7 seconds with either backend. Windows remains untested and keeps C
 
 With ANGLE, the slice rendered with `--concurrency 1` produced an MP4 byte-identical to the
 eight-tab render, so frames stay independent of each tab's paint history (see the composited
-element gotcha in `AGENTS.md`). The full 2:34 demo rendered in 3 minutes 40 seconds through three
+element notes in [theme development](theme-development.md)). The full 2:34 demo rendered in 3 minutes 40 seconds through three
 chunks, at 22 frames/s overall. NVENC (`hardwareAcceleration: required`, `videoBitrate: 12M`)
 encoded the slice through Remotion's bundled FFmpeg.

@@ -216,7 +216,7 @@ The short `bench/export-verification.ts` check includes a browser export, rounde
 
 SIGINT/SIGTERM request cleanup and a cancelled report. A hard kill can leave `running` and the
 last complete checkpoint; do not interpret that as a pass. A cancelled live journal may lack
-an end event. The report and workload remain available after failures.
+an end marker. The report and workload remain available after failures.
 
 Browser JS heap excludes GPU allocations and browser native memory. Runner Node RSS excludes
 Chromium and FFmpeg. Heap growth between two samples can be garbage-collection timing; examine
@@ -228,6 +228,9 @@ Synthetic input exercises WebAudio and player scheduling. It does not qualify ph
 USB routing, camera banding, display latency or projector legibility. Record concurrent workloads,
 power conditions and hardware when sharing results. Run export performance comparisons in
 isolation; a stress test while developing is useful reliability evidence, not a clean benchmark.
+
+See the [hardware checklist](development.md#hardware-checklist) for physical measurements
+and the [software investigation](software-qualification-plan.md) for profiling dropped samples.
 
 ## Fedora x64 qualification
 

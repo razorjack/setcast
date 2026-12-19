@@ -1,17 +1,12 @@
 # DJ mix model and authoring format
 
-Status: offline implementation complete. Revised 9 October 2026.
+Use `plays:` to say what listeners hear. A listing says where a track belongs in the
+tracklist. Contributions describe when it is audible. Annotations mark musical moments
+independently of either. The soundtrack is always the mixed recording.
 
-Setcast models **recordings, plays, contributions, and annotations**, with a separate
-editorial tracklist and presentation policy. Any number of plays can contribute at once. A
-basic set needs only a timestamp and track metadata per row; richer descriptions add detail
-locally. The audio remains one already mixed recording. This is a visualization and attribution
-model, not instructions for producing or reconstructing that audio.
-
-This design replaces the earlier proposal. Backward compatibility is explicitly out of scope:
-there are no legacy event aliases, synthetic deck assignments, or compatibility reducers to
-preserve. Project files, components, CLI output and built-in themes use this contract. The
-renderer-independent `RenderFrame` principle remains.
+Start with [a basic set](#a-basic-set), then add [teases and returns](#teases-a-return-and-a-shared-drop)
+only where a timestamp alone loses information. See [recorded projects](recorded-projects.md)
+for the surrounding YAML and export commands.
 
 [The evidence record](dj-mix-evidence.md) separates source observations, report critiques, and
 engineering decisions. References such as **F01** and **D01** refer to that document. Original
@@ -45,9 +40,8 @@ An **annotation** describes a musical moment or passage: drops, breakdowns, rewi
 loops, or notes. It can refer to the mix or particular plays. An annotation never starts or ends
 a contribution. **F01, F06; D04.**
 
-A **deck** is an optional temporal association of a contribution. It is neither play identity
-nor proof of audibility. A **focus directive** chooses editorial emphasis among contributing
-plays. It is neither a mixer measurement nor a musical annotation. **F03; D05, D06.**
+A **deck** is an optional label on a contribution. A **focus pin** chooses which current
+runs to emphasize. Neither establishes what is audible. **F03, D05, D06.**
 
 ## 2. Authoring progressively in YAML
 
@@ -134,10 +128,10 @@ focus:
 
 Visitor receives its own panel during both teases, while Foundation retains editorial emphasis.
 The focus reset at 2:00 restores automatic emphasis. At 2:20 both plays receive the shared drop
-cue. Removing the cue or `blend` annotation does not remove the overlap. Removing a `tease` tag
+annotation. Removing the drop or `blend` annotation does not remove the overlap. Removing a `tease` tag
 does not change focus, participation, or chapters.
 
-An overlay that needs no tracklist entry simply omits `at` and supplies contributions. Its
+A play that needs no tracklist entry simply omits `at` and supplies contributions. Its
 addition cannot shorten an existing fallback play: only actual listings delimit fallback ends.
 For example, inserting a contribution-only tease at 1:00 between listings at 0:00 and 3:00
 leaves the first fallback interval at `[0:00, 3:00)`. **D03, D06; G01.**
@@ -222,7 +216,7 @@ positive-duration validation. **D08.**
 All author times are relative to the supplied mix audio. `until: end` resolves to its probed
 duration, rounded by the same rule. It never means the duration of a source recording. A display
 clock offset does not change timeline coordinates. A render slice queries the original timeline
-at `sliceStart + frame/fps`; it does not restart contributions, focus, or annotation history.
+at `absoluteFrame / fps`; it does not restart contributions, focus, or annotation history.
 
 Mix duration must be positive. Intervals are `[from, until)`, with
 `0 <= from < until <= duration`. Listing and moment times
@@ -230,7 +224,7 @@ must be in `[0, duration)`. An interval can end at duration; an annotation momen
 there. Gaps, unlimited concurrent plays, and a first listing after zero are valid. Before the
 first contribution the credited set is empty. Do not fabricate a track to fill it.
 
-Within one play, contribution intervals must be ordered and nonoverlapping. Adjacent intervals
+Within one play, contributions must be ordered and nonoverlapping. Adjacent intervals
 are permitted for metadata changes. Their maximal contiguous union is a **contribution run**.
 Changing deck, tags, parts, or tail status at an adjacent boundary does not retrigger entrance,
 reset local section state, or refresh panel dwell. A positive gap starts a new run. Separate
@@ -279,12 +273,12 @@ annotations:
 ```
 
 Here the rewind occurs at the end of both plays' runs, with new runs beginning at 1:08. The
-rewind marker itself neither removes them nor moves a source head. The contribution intervals
+rewind marker itself neither removes them nor moves a source head. The contributions
 express their withdrawal and return.
 
 `scope` defaults to `mix`. A local scope is `{plays: [id, ...]}` with a nonempty distinct list.
 `participants` is an optional, nonempty distinct list on mix-scoped annotations; it is forbidden
-with a local scope. This separates a mix-level cue with named participants from a cue that
+with a local scope. This separates a mix annotation with named participants from one that
 changes only particular plays.
 
 Built-in moment kinds are `drop`, `breakdown`, `buildup`, `section_end`, and `rewind`.
@@ -302,7 +296,7 @@ A mix-scoped `drop` with participants establishes the mix drop and a local drop 
 play. This is the one built-in propagation rule. Two participants express a double drop;
 three or more express a multiple drop. No separate `double_drop` state or automatic participant
 inference is needed. A drop without participants changes only the mix section. Simultaneous
-local drops are not automatically promoted to a mix cue.
+local drops are not automatically promoted to a mix annotation.
 
 Other mix-scoped annotations do not propagate section state to their participants. A mix
 breakdown can coexist with a local drop; a mix drop without participants can coexist with one
@@ -335,31 +329,26 @@ selects DJ presentation for the entire project if normalized contributions overl
 otherwise it selects playlist presentation. The mode does not change halfway through a set.
 Choosing `dj` explicitly is useful even without annotated overlaps. **D06.**
 
-Playlist presentation emphasizes one focused play and the next listing. DJ presentation shows
-all current plays, with focus controlling relative emphasis. Two current plays receive two
-panels, including at a shared drop; three receive three, subject to a responsive overflow
-layout. Capacity is a layout issue, not a data limit. If panels must be condensed, retain an
-explicit count and an accessible list of all contributors. Known deck labels can be displayed;
-unknown decks do not acquire synthetic A/B labels.
+Playlist mode emphasizes one focused play. DJ mode gives overlapping plays separate panels
+with room for four in landscape or three in portrait. The layout prioritizes focused plays
+and provides an overflow count and accessible list. A visible [tracklist](themes.md#choose-where-credits-appear)
+can take over a credit after its panel's dwell time.
 
-The model always exposes all current plays. Playlist mode deliberately chooses a single-panel
-view; it must not erase overlaps from exports, queries, or annotations. In DJ mode use “next
-entry” or “returning” for predicted contribution runs, and “next in tracklist” for listings.
-A loaded deck is not an upcoming contribution. No next-deck or next-track prediction is inferred
-from missing hardware information.
+Both modes preserve all plays in queries. The next card follows listings in playlist mode
+and upcoming runs, including returns, in DJ mode. Unknown deck labels stay absent.
 
 Automatic focus chooses the most recently started current contribution run whose current
 interval is not explicitly tail-only. If only tails remain, choose among them. Ties choose the
 first play in original input order. A tag such as `tease` never changes this rule. Automatic
 focus can therefore shift
-to a tease; use a focus directive to keep a foundation emphasized, as in the example above.
+to a tease; use a focus pin to keep a foundation emphasized, as in the example above.
 This is an editorial default, not a loudness or dominance estimate.
 
-A focus directive `{at, plays: [...]}` replaces any previous pin with the listed order. All
+A focus pin `{at, plays: [...]}` replaces any previous pin with the listed order. All
 listed plays must be contributing after boundaries at `at`; the list must be distinct. A pin
 expires for each selected play at the end of that play's current run. A returning play does
 not rejoin the old pin. When no selected plays remain, automatic focus resumes. `{plays: []}`
-restores automatic focus immediately. Two directives at the same time are invalid. Metadata
+restores automatic focus immediately. Two focus pins at the same time are invalid. Metadata
 changes within a run do not expire pins; an explicit pin can continue into a tail.
 
 For example, pin A and B at 10. If A leaves at 20 and returns at 25, only B remains pinned.
@@ -373,99 +362,30 @@ that group's titles in input order. Explicit `chapters: [{at, title}, ...]` repl
 generated list; `chapters: []` disables chapters. Custom chapter times must be unique. Platform
 requirements such as minimum chapter lengths belong to the export command, not the mix model.
 
-Expose explicit counts: `recordingCount`, `playCount`, `listingCount`, and `currentPlayCount`.
-There is no universal DJ “track 7 of 20” index: duplicated recordings, unlisted teases, and
-returns make that ambiguous. A playlist view may show a listing index with that label.
-A tracklist view lists listings in the same way: it positions rows by listing time and marks a
-row current while its play contributes, so it never presents an unlisted contribution as a track.
+Use `recordingCount`, `playCount`, `listingCount` and `currentPlayCount` to distinguish
+a recording used twice from two listings or several simultaneous credits. A returning play
+can light its tracklist row again without moving the list back to an earlier chapter.
 
 ## 6. Normalized model and ownership
 
-The canonical domain document stores finite contribution intervals, listings, annotations, and
-focus directives. The authoring YAML is its ergonomic input. Compile a boundary index for
-fast timeline queries; do not make generated boundary events a second editable authority.
-An event-driven renderer can consume that index without requiring authors to balance pairs
-of start/stop events. **D07.**
+Setcast compiles the authored mix into one finite `MixDocument`. Use `setcast inspect --json`
+to see it with generated IDs. The [core schemas](../packages/core/src/mix/mix-schema.ts)
+define the exact shapes. Use `readMixDocument` for normalized JSON and `normalizeMix` for
+authoring input. The [timeline](../packages/core/src/mix/timeline.ts) indexes the document
+for queries. Rebuild the index when the document changes. **D07.**
 
-The following TypeScript defines the central shape. `Annotation` is a validated discriminated
-union implementing section 4; it is not an unrestricted bag of optional fields. All references
-resolve within the same document. Media paths and theme settings remain in the outer project.
+| Collection | What it preserves |
+| --- | --- |
+| `recordings` and `plays` | Recording identity, separate uses, input order and per-play art |
+| `contributions` | Finite participation, enclosing play, boundary origins and optional deck, parts, tags and tail |
+| `listings` and `chapters` | Editorial positions and the compiled chapter list |
+| `annotations` | Validated musical marks with scope, time, order and kind-specific data |
+| `focus` | Ordered play IDs pinned at a given moment |
+| `sources` and `extensions` | Evidence and namespaced plugin data |
 
-```ts
-type Id = string;
-type Time = number; // Safe integer microseconds in normalized documents.
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-type Extensions = Record<string, Json>; // Namespaced keys only.
-
-type EvidenceSource = { title: string; url?: string; note?: string };
-type Origin = {
-  kind: 'authored' | 'listing' | 'next_listing' | 'mix_end';
-  path: string;
-};
-type Recording = {
-  id: Id;
-  title: string;
-  artist?: string;
-  label?: string;
-  version?: string;
-  evidence?: Id[];
-  extensions?: Extensions;
-};
-type Play = {
-  id: Id;
-  recording: Id;
-  order: number;
-  background?: string;
-  extensions?: Extensions;
-};
-type Contribution = {
-  id: Id;
-  play: Id;
-  from: Time;
-  until: Time;
-  origins: { from: Origin; until: Origin };
-  deck?: Id;
-  tail?: true;
-  parts?: string[];
-  tags?: string[];
-  evidence?: Id[];
-  extensions?: Extensions;
-};
-type Listing = { id: Id; at: Time; play: Id; order: number };
-type FocusDirective = { id: Id; at: Time; plays: Id[] };
-type Chapter = { at: Time; title: string };
-type Stamp = { id: Id; at: Time; order: number; evidence?: Id[]; extensions?: Extensions };
-type Scope = 'mix' | { plays: Id[] };
-type Annotation = Stamp & (
-  | { kind: 'drop'; scope: Scope; participants?: Id[]; intensity: number; tags?: string[] }
-  | { kind: 'breakdown' | 'buildup' | 'section_end' | 'rewind'; scope: Scope;
-      participants?: Id[]; tags?: string[] }
-  | { kind: 'technique'; scope: Scope; participants?: Id[]; until?: Time; tags: string[] }
-  | { kind: 'note'; scope: Scope; participants?: Id[]; until?: Time; text: string; tags?: string[] }
-  | { kind: `${string}:${string}`; scope: Scope; participants?: Id[]; until?: Time;
-      data: Json; tags?: string[] }
-);
-type MixDocument = {
-  version: 1;
-  duration: Time;
-  recordings: Recording[];
-  plays: Play[];
-  contributions: Contribution[];
-  listings: Listing[];
-  annotations: Annotation[];
-  focus: FocusDirective[];
-  chapters: Chapter[];
-  sources: Record<Id, EvidenceSource>;
-  extensions?: Extensions;
-};
-```
-
-Schema validation enforces the cross-field constraints that TypeScript does not express here,
-including `participants` forbidden with a local scope. Normalization supplies empty lists,
+Validation rejects `participants` on a local annotation. Normalization supplies empty lists,
 `scope: mix`, intensity defaults, and compiled chapters. The input `version` may be omitted
 and means 1; normalized documents always declare it. Unsupported versions fail explicitly.
-Changing the contract later requires a deliberate version decision, not compatibility with
-Setcast's current unreleased track format.
 
 The normalized document is serialized JSON, without Maps, Sets, functions, Infinity, `end`,
 or open intervals. All numbers must be finite; times additionally must be safe integers.
@@ -507,30 +427,29 @@ Group simultaneous moments instead of hiding all but one. A helper requiring a s
 uses stable annotation order and documents that choice.
 
 At a shared boundary, membership uses the intervals after the boundary, then section changes
-and focus directives apply. Run ends clear local sections and retire pins. Adjacent interval
+and focus pins apply. Run ends clear local sections and retire pins. Adjacent interval
 changes within the same run do neither. Implement by an indexed query or ordered reducer with
 checkpoints; both must have the same result for random access, forward playback, and reverse
 scrubbing. Cache keys include the document revision. A generated boundary index is disposable.
 
-Per-play panel entrances and dwell use run start, not contribution-segment start. Shared drop
-cues expose all participants to the renderer. Per-play sections belong on their panels; the
+Per-play panel entrances and dwell use run start, not the start of each contribution. Shared drop
+annotations expose all participants to the renderer. Per-play sections belong on their panels; the
 mix section belongs on the stage. A singular global deck or global current track cannot stand
 in for this state. Audio features remain master-bus features; do not display per-deck meters
 or waveforms without actual per-deck audio or measurements.
 
 ## 7. Validation and acceptance cases
 
-Reject invalid references, duplicate explicit IDs in a namespace, empty interval lists,
-nonpositive or out-of-range intervals, overlapping intervals within a play, conflicting timing
-forms, invalid annotation scopes, conflicting section writes, and invalid focus directives.
+Reject invalid references, duplicate explicit IDs in a namespace, empty contribution lists,
+nonpositive or out-of-range intervals, overlapping contributions within a play, conflicting timing
+forms, invalid annotation scopes, conflicting section writes, and invalid focus pins.
 Check before rendering. Error messages name the YAML path, offending value, violated rule,
 and a repair, such as: `plays[2].until conflicts with contributions; put the end on each
 contribution and remove the row-level until`.
 
-Warn about a listing outside its contribution intervals; never enforce hardware occupancy
+Warn about a listing outside its contributions; never enforce hardware occupancy
 through contribution data. Missing decks, unknown metadata, gaps, sparse fallback timing,
-or an unlisted overlay are valid input,
-not warning-worthy mistakes. Explain fallback origins in inspection output.
+and unlisted plays are valid. Explain fallback origins in inspection output.
 
 These semantic fixtures are covered by the implementation tests:
 
@@ -538,7 +457,7 @@ These semantic fixtures are covered by the implementation tests:
    is current. First listing after zero yields no earlier credited play.
 2. **Blend:** first until 225, second listing 200; both current at 210. Adding explicit second
    contribution from 170 preserves its listing at 200.
-3. **Overlay locality:** add an unlisted `[60,68)` tease to listings 0 and 180. Foundation still
+3. **Unlisted play:** add an unlisted `[60,68)` tease to listings 0 and 180. Foundation still
    contributes at 70 and 179. Removing the tease changes no other interval.
 4. **Repeated tease:** Foundation `[0,260)`; Visitor `[60,68)`, `[84,92)`, `[120,300)`.
    Current sets at 64/72/88/100/140/270 contain 2/1/2/1/2/1 plays. Tags do not affect counts.
@@ -570,31 +489,21 @@ Use property tests where they add coverage: segmentation neutrality for adjacent
 intervals, event-index versus interval-query equivalence, input-order-independent membership,
 and mode-independent normalization. Test authored errors and boundary times, not JSX layout.
 
-## 8. Implementation scope and future live data
+## 8. From a journal to a finite mix
 
-The finite offline implementation includes schemas and normalization, indexed projection,
-importer and chapter behavior, multi-play components, scoped modulation, CSS contracts, and demo
-fixtures. It replaces singular track/deck state without a migration compatibility layer.
-[Theme and plugin contracts](theme-plugin-contract.md) document the public API, time units,
-CSS attributes, per-run dwell and responsive overflow behavior. `setcast inspect` explains
-boundary origins and exports normalized JSON with materialized IDs.
+[Replay](live-input.md#session-journal-and-replay) places journal credits and cues on a
+separate master using an explicit offset. It produces a finite project. Review the plays,
+add contributions for overlaps and correct the tracklist before exporting. A credit alone
+cannot establish fader positions, deck occupancy, source positions or audible participation.
 
-`vp run ready` validates formatting, lint, types, tests, renderer independence and the smoke
-render. `vp run mix-stills` reproduces the inspected landscape and portrait examples of teases,
-overlaps, shared drops and overflow. `vp run theme-stills --at 0:33.3 --at 1:18` checks the
-built-in themes. The Knowledge excerpt fixture under `examples/demo/fixtures/` retains its
-inherited-annotation qualification; the runnable demo uses synthetic audio and illustrative
-credits. The original research archive is unchanged.
+Use `setcast inspect --at 0:33` to check a moment and `setcast inspect --json` for the
+normalized document. The [theme contract](theme-plugin-contract.md) describes the resulting
+frame and CSS. `vp run mix-stills` exercises overlaps, shared drops, teases and overflow.
+The Knowledge excerpt in [the fixtures](../examples/demo/fixtures/) preserves inherited
+annotations. The runnable demo has synthetic audio and illustrative credits.
 
-Keep capture and audio reconstruction outside this first implementation. Hardware transport,
-loaded/cued state, fader/EQ telemetry, per-deck waveforms, source positions, tempo maps, and
-sample-accurate routing are separate future information. The current model can label loops,
-scratches, stems, and tails without pretending to reconstruct them. A pre-recorded mashup can
-be one recording; separately performed layers can be separate plays. Live instruments and
-microphones need a future source type, not fabricated recording metadata. **D09.**
-
-A future capture log should distinguish observation time, effective performance time, revisions,
-and unknown capture coverage. It should compile into a reconciled finite document for offline
+A hardware adapter should distinguish observation time, effective performance time, revisions,
+and unknown capture coverage. It should compile observations into a reconciled finite document for offline
 rendering. An open interval cannot simultaneously mean “still contributing,” “capture stopped,”
 and “we do not know.” Do not accept `until: null` in finalized offline input, or automatically
 claim participation to EOF after hardware disconnection. The adapter or author must resolve it.

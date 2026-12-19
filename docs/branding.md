@@ -1,9 +1,11 @@
 # Branding and overlays
 
-`branding:` adds a logo, the DJ's name, the event and an episode label, and a line of rotating
-messages such as social handles. `announcements:` adds timed one-off lines. The same keys work
-in `setcast.yaml` (recorded output, both exporters and `setcast play`) and in `live.yaml`
-(`setcast live`). Without `branding:` and `announcements:` nothing changes.
+Use `branding:` in `setcast.yaml` or `live.yaml` for a logo, DJ name, episode and
+rotating messages. Schedule one-off announcements with `announcements:` in a recorded
+project only. During a live session, type announcements in the operator window.
+
+For a watermark, start with just `branding: { logo: assets/logo.svg }`. For a lower
+third tied to the current play, see [overlays](visualizer-plugins.md#overlays).
 
 ```yaml
 branding:
@@ -148,9 +150,9 @@ branding like the rest of the scene.
 ## Journal and replay
 
 The session journal records branding changes as scene snapshots, like theme and title changes,
-and announcements as `announcement` and `announcement_end` events:
+and announcements as `announcement` and `announcement_end` lines.
 
-```json
+```jsonl
 {"type":"announcement","sample":2880000,"text":"Last track","seconds":10}
 {"type":"announcement_end","sample":3120000}
 ```
@@ -175,4 +177,3 @@ part inside the recording. Replayed scene snapshots switch branding at the recor
 Limits: physical displays, cameras and projectors have not been checked for branding legibility
 at distance. Built-in themes were tuned on the demo art; a custom position can still meet a
 theme's own furniture, especially in portrait. SVG logos with text need outlined fonts.
-

@@ -1,14 +1,14 @@
 # Live events
 
-A process on the same computer can send events to a running `setcast live` session: a cue that
-the live stage shows and the journal records, or a track credit for the journal. This is the
-place where an adapter for DJ software or hardware, a VJ tool or a show controller connects to
-Setcast. Setcast itself ships no such adapter.
+A local process can send a JSON object to `POST /events` on a running `setcast live`
+server. Use this to connect a show controller or build an adapter for DJ software.
+Setcast includes a [forwarding example](../examples/live/forward-events.mjs). No hardware
+metadata adapter ships with it.
 
-An event is one JSON object posted to `POST /events`. What it fires is a
-[cue](live-performance.md#cues), exactly as the operator's cue buttons and MIDI pads fire one, and
-a replay of the journal turns the cue into an annotation. A credit goes only to the
-[session journal](live-input.md#session-journal-and-replay), like **Log track now**.
+- A **cue** changes the stage like an [operator or MIDI cue](live-performance.md#cues).
+  If journaled, it becomes a mix annotation on replay.
+- A **credit** writes to the [session journal](live-input.md#session-journal-and-replay)
+  like **Log track now**. It requires an active journal and appears in replay only.
 
 ## Quick start
 

@@ -1,46 +1,32 @@
 # Browser exporter
 
-The default `browser` exporter uses Playwright,
-its pinned Chromium runtime, and a system FFmpeg subprocess. Themes, visualizers, timeline
-queries, audio analysis and frame assembly use the same Setcast contracts in both exporters.
-The browser package has no Remotion dependency.
-
-For transparent overlays and editing intermediates, use
-[`output.codec: prores-4444`](compositing-output.md). This opt-in MOV format preserves straight
-alpha through PNG capture and uses continuous PCM audio. H.264/AAC remains the default.
-
-The [independent renderer replacement plan](renderer-replacement-plan.md) records the current
-capability comparison, performance evidence, remaining experiments and release criteria. Its
-completed features and pending qualification are tracked separately. The browser-first migration
-removes Remotion from the CLI required dependency graph. Cross-platform qualification continues
-after pre-release promotion. See [migration and rollback](browser-first-migration.md).
-
-## Run it
-
-Install FFmpeg on PATH, then install the pinned browser once:
+Use `render` for a video, `still` for an image and `clip` for a short cut around a drop.
+The browser exporter runs pinned Chromium through Playwright and sends frames to system
+FFmpeg. Install Chromium once, check your setup and try a short section before rendering
+the full mix. From a checkout, use `vp exec setcast` in place of `setcast`.
 
 ```sh
 setcast browser-install
-setcast still path/to/project --renderer browser --at 1:30 --out frame.png
-setcast render path/to/project --renderer browser --range 1:00-1:10 --out clip.mp4
-setcast clip path/to/project --renderer browser --at 1:30
+setcast doctor
+setcast still my-set --at 0:30 --out frame.png
+setcast render my-set --range 0:30-0:40 --out test.mp4
 ```
 
-In a checkout, prefix these commands with `node packages/cli/bin/setcast.js` in place of
-`setcast`. Linux also needs Chromium's system libraries. Browser installation is explicit;
-ordinary Remotion rendering retains its existing provisioning.
+An explicit `--out` resolves from the working directory. `output.file` resolves from the
+project. Give test renders a separate destination. See [renderer selection](browser-first-migration.md)
+for Remotion and Studio, or [preview](independent-preview.md) to compare frames before export.
 
-To select the exporter for a project:
+| Goal | Setting |
+| --- | --- |
+| Standard video | H.264 and AAC, 1920×1080 at 30 fps by default |
+| Faster software encoding | `output.profile: fast` |
+| Edit with alpha | [ProRes 4444 MOV or transparent PNG](compositing-output.md) |
+| Recover after interruption | [`render --resume`](#resume-an-interrupted-export) from the first attempt |
+| Reuse completed work | [`render --cache DIRECTORY`](#persistent-reuse-after-successful-exports) instead of `--resume` |
 
-```yaml
-renderer: browser
-```
-
-Omitting `renderer` selects `browser`. `--renderer` overrides the YAML for `render`, `still`,
-`clip` and `preview`, including bundled thumbnails and batches. Failure is reported without switching
-exporters. `preview --renderer browser` opens the [independent frame inspector](independent-preview.md);
-Remotion Studio is available with the optional adapter and `--renderer remotion`. `play` and `live` use browser playback independently
-of this setting.
+**Quicksilver with video** can produce different pixels on repeated Linux and Windows
+exports. Use still art with this theme if exact repeatability matters. See
+[platform results](rendering-and-live-roadmap.md#r2-platform-coverage).
 
 ## Supported settings and limits
 
@@ -60,10 +46,26 @@ the actual backend. See [Linux evidence](research/linux-qualification-2026-11-01
 Linux offline capture also disables font hinting to match the existing Remotion output.
 Without the shared setting, glyph-edge differences dominate text fidelity measurements.
 
-Software encoding supports `crf`, `videoBitrate`, `x264Preset`, `jpegQuality`, profiles and
-`chunkSeconds`. `parallelEncoding` must be true. Hardware H.264 uses VideoToolbox on macOS and
-NVENC on Linux/Windows with a compatible NVIDIA device and driver. Set `hardwareAcceleration:
-if-possible` or `required` and an explicit `videoBitrate` such as `12M`; omit `crf` and `x264Preset`.
+### Quality and encoding
+
+Standard uses JPEG quality 95 and x264 `medium`. The `fast` profile uses 92 and `veryfast`.
+Both default to CRF 18 and preserve the configured size and frame rate. Explicit
+`jpegQuality`, `x264Preset` and `crf` override the defaults. Compare moving detail and dark
+gradients on a short slice. Keep `parallelEncoding: true` for browser export.
+
+Hardware encoding changes compression independently of Chromium's graphics backend.
+Use VideoToolbox on macOS or NVENC on Linux and Windows with a compatible NVIDIA device.
+For a bitrate target, omit `crf`. For hardware encoding also omit `x264Preset`.
+
+```yaml
+output:
+  hardwareAcceleration: if-possible
+  videoBitrate: 12M
+```
+
+`12M` and `12000k` denote the same bitrate. This is a starting point for 1080p30.
+A given bitrate does not guarantee a match to a particular CRF.
+
 Software encoding remains the default. A bounded one-frame encode checks the requested dimensions,
 FPS and bitrate before capture. VideoToolbox cannot silently use its software implementation.
 
@@ -81,7 +83,14 @@ NVENC acceptance and resume on an RTX 3070 Ti. Full-master Linux and Windows res
 and matched-quality hardware comparisons remain open. Hardware bitrate equality does not
 establish equal visual quality.
 
-`--concurrency` accepts 1 through 8; omission selects a stable 1/2/4-worker pool from CPU and
+### Workers and chunks
+
+CLI renders and clips split the range into 60-second chunks by default. Set
+`output.chunkSeconds` to a whole number from 0 to 60. Zero disables chunking.
+Smaller chunks bound work per batch but add startup overhead and can change compression
+near joins. The master audio runs continuously across the entire range.
+
+`--concurrency` accepts 1 through 8. The default selects 1, 2 or 4 workers from CPU and
 memory limits, with one worker below 300 frames. Explicit values override automatic selection.
 The memory calculation is a selection estimate, not an enforced limit on native/GPU allocations.
 Selection happens before cache/resume identity and reports its reason. The CLI reports actual capture workers
@@ -89,18 +98,6 @@ when preparation completes, including zero when all chunks are reused. Each work
 PCM windows and decoder state. Capture overlaps encoder writes through a bounded queue: at most
 one pending capture per worker plus the image being written. Frames reach FFmpeg in order with
 backpressure. Measure your project before raising concurrency; independence is not a speed guarantee.
-
-The policy has passed cache/resume acceptance and three alternating pairs on standard, tunnel
-and looping-video fixtures with the corrected paint driver. All decoded video hashes agree
-between one and automatic workers within each fixture. See the
-[timing record](research/worker-scaling-2026-11-01/README.md). This comparison measures scheduling,
-not the separate matched-quality target against current Remotion.
-
-The shared export/preview driver resets cached paint immediately after React commits, before
-waiting for stable paint and assets. This resets frame-dependent cached gradient and text paint. It restores body display synchronously, preserving React and decoded
-assets. See the [paint investigation](research/paint-history-2026-10-31/README.md) for exact hash
-results, the explicit source precision budget and rejected approaches. Existing cache/checkpoint
-identities include the driver bundle, so a driver change invalidates old chunks automatically.
 
 Ctrl+C or SIGTERM cancels a CLI export. Programmatic `render` and `still` accept an
 `AbortSignal`. Preparation may need to finish before cancellation is observed. Video output
@@ -118,8 +115,8 @@ setcast render path/to/project --renderer browser --resume --out set.mp4
 
 After Ctrl+C, SIGTERM or a render failure, rerun the same command. Setcast stores completed
 silent-video chunks in `set.mp4.setcast-resume` beside the output. The progress line reports
-reused frames. It captures only missing or invalid chunks, then encodes the continuous master
-audio and assembles the final output again. A failure during final assembly can therefore
+reused frames. It captures only missing or invalid chunks. Each attempt encodes the continuous
+master audio alongside video work and assembles the final output again. A failure during final assembly can therefore
 resume without capturing any frames. The existing output survives until successful replacement.
 Checkpoints are removed after the final video is published.
 
@@ -172,144 +169,6 @@ It verifies frame-identical resumed output, interruption before and during assem
 corrupt chunks, changed audio/artwork/configuration/encoding, source edits during a job and
 untracked resource rejection. CI runs this check and both exporter acceptance suites.
 
-## Frame delivery
-
-The Node driver requests an absolute integer frame. The browser prepares the corresponding
-PCM window, calls core's `resolveFrame`, commits React, and waits for labeled asset holds,
-layout effects, canvas work, fonts, decoded images and stable animation-frame callbacks.
-The driver checks the acknowledged frame number before capturing. Readiness errors name the
-pending asset; a separate watchdog bounds requests that stall during audio decoding.
-
-Background video uses Mediabunny to decode the requested frame into an image. It does not
-use the approximate native-video synchronization used by real-time playback. Chunk boundaries
-use core's shared range math. FFmpeg encodes one continuous master soundtrack alongside video
-capture, then muxes it with the silent video chunks after both finish. A failure cancels both
-tasks and waits for their cleanup before removing temporary files. No full-set AudioFeatures sidecar is required.
-
-## Verification and comparison
-
-Run both exporters against generated fixtures:
-
-```sh
-vp run export-acceptance --out examples/demo/out/remotion-reference
-vp run export-acceptance --adapter ./packages/renderer-browser/src/export/index.ts --out examples/demo/out/browser-acceptance
-vp run package-smoke --browser
-node packages/renderer-browser/bench/frames.ts
-```
-
-The suite checks fractional ranges, the partial final frame, chunking, audio/video pulses,
-delayed fonts, images, video seeking and looping, repeatable theme captures, failure recovery,
-performance dimming/blackout, and cancellation. Both exporters passed on 2026-10-22. A direct driver check also verifies backward seeks,
-video decoder reuse and delayed scene fonts within one page. Fixture audio pulses were within 5 ms
-of the visual pulse. Packed CLI checks cover browser PNG and H.264/AAC output as well as the
-default renderer and all built-in themes. JPEG, MOV and MKV are also verified. Native lossless
-WebP capture replaces the former FFmpeg conversion. `node packages/renderer-browser/bench/webp.ts`
-compares decoded WebP pixels with PNG across every theme and GPU visualizer, including portrait,
-and verifies still export and setup diagnostics with FFmpeg absent from PATH. Capture uses the
-pinned Chromium at quality 100 and rejects an unexpected lossy encoding. Readiness, cancellation
-and atomic output replacement apply to WebP as they do to PNG.
-
-Do not assume identical pixels across Chromium versions or graphics backends. On this machine,
-Playwright 1.64.1 / Chromium 156.0.8078.4 matched the `relief` portrait reference exactly.
-`sterile-tech` differed by at most 2/255 per color channel and `darkroom` by at most 1/255.
-Mean absolute channel differences were 0.01035 and 0.00000434 respectively. Each exporter was
-internally repeatable. The acceptance runner's `--reference` option deliberately still requires
-exact pixels; those two cross-exporter fixtures do not satisfy that stricter condition.
-
-A two-minute 1920×1080/30 fps demo export completed 3600 frames in about 169 seconds
-with two workers and 20-second chunks on the development machine. Remotion took about
-144 seconds with the same project and settings, so this prototype was about 18% slower.
-Other local checks were running during parts of the measurements. Remotion imports were
-explicitly forbidden during that run. This is one project measurement, not a general benchmark.
-
-Keep both adapters while checking real projects, codecs, fonts, graphics backends, long exports
-and installed distributions. Remove Remotion only after the alternative meets the supported
-workloads and performance expectations. The next useful work is profiling capture/encoding,
-completing Linux full-master and Windows qualification, and expanding fixture coverage. A sidecar or another capture API
-should follow measurements, not precede a working exporter.
-
-## Profiling and readiness optimization
-
-```sh
-node packages/renderer-browser/bench/export.ts examples/demo --seconds 10 --at 30 --concurrency 2 --out examples/demo/out/browser-profile
-```
-
-This writes profile.mp4 and report.json. The browser adapter's optional `onMetrics` callback
-reports audio preparation, frame resolution, React commit with paint invalidation, readiness, screenshot capture and
-captured bytes per frame. Separate measurements cover encoder write backpressure, final flush
-master-audio encoding (`audio-encode`) and muxing. Mux timing now excludes audio encoding; older
-reports included it. Summed worker and audio durations overlap and are not wall time. Encoder writes measure waiting
-on the pipe, not encoder CPU. Audio timings exclude initial decoder setup. Peak Node RSS excludes
-Chromium and FFmpeg; use process-level tools for total memory.
-
-The first measured optimization reduced readiness from three stable animation-frame callbacks
-to two. Font and image decoding are awaited inside the stability loop; holds and revision changes
-reset it. A ten-second 1080p/30 fps demo slice with two workers fell from 16.86 to 13.40 seconds
-on this machine, a 20.5% elapsed-time reduction. Mean readiness fell from 43.30 to 23.87 ms per
-frame. All 300 decoded output frames matched exactly. Both acceptance suites and the direct
-same-page frame check validate the readiness contract. This is one local comparison, not a
-general speed guarantee or a replacement for the earlier two-minute benchmark.
-
-Direct CDP screenshot capture did not improve the initial comparison and was not retained.
-Resumable verified chunks and bounded capture/encoding overlap are implemented. Keep metrics
-enabled while choosing further optimizations.
-
-Shared audio analysis also uses an [exact-output spectrum optimization](spectrum-optimization.md).
-Its kernel benchmark is independent of screenshot/encoding throughput; use whole-export metrics
-before attributing a render-speed change to audio analysis.
-
-### Capture and encoding overlap
-
-The second optimization removes the batch barrier between capture workers. A consumed capture
-starts that worker's next assigned frame before writing the current image to FFmpeg. The queue
-holds at most `concurrency + 1` images, including the write in progress. Worker assignments,
-absolute frame times, readiness checks, JPEG quality and encoding settings are unchanged.
-A failed capture interrupts another worker or encoder wait, closes capture pages, cancels
-FFmpeg, and settles outstanding work before cleanup. Failure/cancellation still preserves the
-destination and completed resume chunks.
-
-The batched baseline is revision `d35ddcf`. Two sequential comparisons used the same 300-frame,
-1920×1080/30 fps demo slice at 30–40 seconds:
-
-| Run | Batched capture | Overlapped capture | Elapsed-time reduction |
-| --- | ---: | ---: | ---: |
-| First | 13.55 s | 10.56 s | 22.1% |
-| Repeat | 14.19 s | 10.48 s | 26.1% |
-
-The command above used two workers, JPEG quality 95, CRF 18 and the medium x264 preset on
-Apple M1 Pro, Node 26.7.0 and pinned Playwright Chromium. All four exports had identical decoded
-frames and identical captured JPEG byte totals (89,390,145 bytes). This is a short local
-comparison, not a general throughput guarantee. [Raw measurements](benchmarks/browser-pipeline-2026-10-22.csv)
-include summed worker timings and Node RSS; other processes are excluded from that memory metric.
-
-The baseline spent 11.74–13.27 summed worker seconds in screenshot capture and 5.92–8.35 in
-readiness. Audio-window preparation used only 47–82 ms; encoder writes waited 152–161 ms.
-Those measurements support improving capture scheduling before introducing shared analysis
-caches. JPEG quality was preserved because lower compression quality changes pixels; any future
-compression change needs an explicit quality comparison. The earlier CDP experiment remains
-unretained. Hardware encoding and shared analysis caching remain candidates for workloads whose
-profiles justify them.
-
-The pipeline unit tests cover bounded buffering, ordered writes, uneven worker completion,
-encoder backpressure, partial ranges and failure cancellation. Browser acceptance and resume
-recovery passed with the overlapped path, including GPU field equality across workers/chunks.
-`vp run ready` passed all 450 tests and baseline checks; Remotion acceptance and installed-package
-smoke with browser export also passed.
-
-### Offline display scheduling
-
-The export-only Chromium process now uses `--disable-frame-rate-limit`. Asset/React readiness
-still waits for two stable animation-frame callbacks; the browser no longer applies display
-refresh pacing to offline capture. Playback and independent preview retain their normal browser
-scheduling. JPEG quality, output FPS, frame order and the bounded capture pipeline are unchanged.
-
-On the post-branding baseline (5b24d4c), one-worker 1080p exports improved by 22–33% across branded
-CSS, field/constellation GPU visuals and looping video. A one-minute branded export fell from
-94.53 to 63.45 seconds. All 3,600 compared decoded frames were identical. A two-worker pair
-improved only 4.2%, which needs more repetitions before treating it as a reliable gain.
-See [renderer-scheduling.md](renderer-scheduling.md) for the complete matrix, reproduction,
-raw measurements and platform limitations.
-
 ## Persistent reuse after successful exports
 
 `render --cache <directory>` retains validated video chunks after success and interruption, plus
@@ -356,11 +215,12 @@ and adds `kind` to each entry. Metadata and temporary preparation files are outs
 
 Video identity includes source-file contents, ranges, encoding, worker count, graphics choice,
 browser/bundle/adapter/FFmpeg versions, Node, OS and host. Project changes invalidate reuse except
-for announcement text outside a chunk's captured frame range. With the built-in visualizers,
-editing only an announcement's text recaptures intersecting chunks and reuses the others.
-Announcement timing, duration, ordering, additions/removals and every other project setting remain
-global dependencies. Unknown visualizers in the project or a saved scene disable local reuse.
-Future plugins that inspect arbitrary project fields require their own dependency contract.
+for announcement text outside a chunk's captured frame range. For an eligible project, editing only announcement text
+recaptures intersecting chunks. Timing, duration, ordering, additions and removals affect
+the entire project. This optimization requires every scene to use only
+[audited drawings](../packages/renderer-browser/src/export/cache-dependencies.ts).
+Mycelium, Spill and bundled plugin code disable it. Identical repeat jobs can still reuse
+chunks.
 
 Changing only the destination path also reuses chunks. Cached exports require the same
 self-contained local inputs and resource restrictions as resumable exports. Resume checkpoints
@@ -383,3 +243,22 @@ chunk boundaries, global invalidation and exact fresh-versus-incremental video/a
 H.264 exports declare the [sRGB screenshot color contract](renderer-color.md), including separate
 YCbCr matrix, range, RGB primaries and transfer properties. Qualification and receiving-app limits
 are recorded with the retained color probe.
+
+## Frame delivery and profiling
+
+The driver requests an absolute frame, prepares the PCM window and decodes the background
+video at the requested time. It checks the acknowledged frame after React, assets, fonts
+and paint have settled. The offline process removes display refresh pacing. The user's
+browser keeps its usual scheduling during play and preview. See [implementation notes](implementation.md#frame-delivery)
+and the [exporter tests](../scripts/export-acceptance/README.md).
+
+```sh
+node packages/renderer-browser/bench/export.ts examples/demo --seconds 10 --at 30 --concurrency 2 --out examples/demo/out/browser-profile
+```
+
+Read `profile.mp4` alongside `report.json`. The optional `onMetrics` callback separates
+audio preparation, frame resolution, commit, readiness, capture, encoder backpressure,
+flush, soundtrack encoding and muxing. Older mux measurements include audio encoding.
+Workers overlap, so their summed durations exceed wall time. Encoder writes measure time
+waiting on the pipe. Node RSS excludes Chromium and FFmpeg. Use the
+[benchmark protocol](renderer-replacement-plan.md) for comparisons.

@@ -1,12 +1,9 @@
 # Effect packages
 
-An effect is a whole-frame treatment, such as film grain or a color grade, that a project switches
-on with `effects:` over any theme (see [effects](effects.md) for the seven built-ins). A plugin
-package adds more effects, from a directory in your project or an npm package, without changing
-Setcast. This page starts with a tutorial that builds a light leak as a local package and renders
-it, then documents the contract in full. What effects share with visualizers (local and installed
-packages, trust, peers, stylesheets, saved scenes, restarts, the loader's errors) is in
-[plugin packages](plugins.md).
+Build a local effect that adds a light leak to any theme. The tutorial takes you from
+a package directory to a rendered frame. If you already have an effect, jump to the
+[API reference](#reference) or [shared package rules](plugins.md). To configure an
+existing treatment, see the [built-in effects](effects.md).
 
 ![The light leak over the demo art: warm light from the lower left and a faint pink glow in the upper right](assets/effect-plugins/leak.jpg)
 
@@ -18,7 +15,7 @@ when the music's highs are loud, and warms the picture's color slightly. The fin
 in the Setcast repository under [`examples/setcast-fx-leak`](../examples/setcast-fx-leak); the
 code below is that package's code.
 
-You need a clone of Setcast that runs (see the README's quick start), Chrome or Chromium for the
+You need a clone of Setcast that runs (see [setup](../README.md#get-started)), Chrome or Chromium for the
 player, and a shell on macOS or Linux. The commands assume the clone is at `~/src/setcast`; adjust
 the path to yours.
 

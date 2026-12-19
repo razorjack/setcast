@@ -40,7 +40,7 @@ and `vp --version`, then run these commands from the repository root. A global
 
 ```powershell
 vp install --frozen-lockfile
-node packages/cli/bin/setcast.js browser-install
+vp exec setcast browser-install
 vp run demo-assets
 vp exec setcast doctor
 ```
@@ -67,6 +67,8 @@ vp exec setcast init "..\My Mix" --demo --yes
 vp exec setcast validate "..\My Mix"
 vp exec setcast render "..\My Mix" --range 0:05-0:08
 ```
+
+Continue with [your own mix](recorded-projects.md) or [live input](live-input.md).
 
 ## Windows details
 

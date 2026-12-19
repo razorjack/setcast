@@ -1,19 +1,19 @@
 # Exporter acceptance
 
-Run `vp run export-acceptance` from the repository root. It requires `ffmpeg` and `ffprobe` on
-PATH and permission to start local HTTP servers and the exporter's browser. CI runs it after
-the normal smoke render. All source media is generated locally; there are no external requests
-except a possible first-time browser download by the adapter.
-
-The suite calls only Setcast's `Exporter` interface: `render`, `still`, and `withRenderSession`.
-Remotion is the default adapter. Use `--gl swangle` for software WebGL on headless machines,
-as CI does; `--gl` accepts the output graphics-backend values supported by the selected adapter. To test a replacement and compare its representative theme
-stills against Remotion:
+Run both suites from the repository root with FFmpeg, ffprobe and the
+[pinned browser](../../docs/development.md#first-checkout) installed. The tests generate
+their own media, start loopback servers and launch the selected browser. Remotion may
+download its own browser on first use.
 
 ```sh
-vp run export-acceptance --out examples/demo/out/remotion-reference
-vp run export-acceptance --adapter ./packages/renderer-browser/src/export/index.ts --out examples/demo/out/custom --reference examples/demo/out/remotion-reference
+vp run export-acceptance --adapter ./packages/renderer-browser/src/export/index.ts --out examples/demo/out/browser-acceptance
+vp run export-acceptance --gl swangle --out examples/demo/out/remotion-acceptance
 ```
+
+The CLI defaults to browser. **This test runner defaults to Remotion.** Use `--gl swangle`
+for headless Remotion where hardware WebGL is unavailable. The suite calls `render`,
+`still` and `withRenderSession` through the Setcast `Exporter` interface. To compare a
+second run with a prior run, add `--reference PATH_TO_PRIOR_OUTPUT`.
 
 The adapter argument is a local module exporting those three functions. Reference comparisons
 require separate output directories and the same Chromium version, fonts, OS, and graphics

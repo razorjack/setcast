@@ -1,9 +1,8 @@
 # Evidence and decisions behind the DJ mix model
 
-Status: research and decision record, 9 October 2026. The implemented offline contract is
-[DJ mix model and authoring format](dj-mix-model.md). The implementation follows that contract;
-deferred capture capabilities remain outside scope. This record explains what supports the design, what remains uncertain,
-and which recommendations were deliberately rejected.
+This record from 9 October 2026 explains why Setcast separates plays, contributions and
+listings. The [mix reference](dj-mix-model.md) defines current authoring behavior. Use
+[the journal guide](live-input.md#session-journal-and-replay) for live capture and replay.
 
 ## Inputs and their authority
 

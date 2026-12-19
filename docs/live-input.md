@@ -9,11 +9,9 @@ setcast live --theme relief
 setcast live path/to/live-project --port 3210
 ```
 
-From the checkout:
-
-```sh
-node packages/cli/bin/setcast.js live examples/live
-```
+From the checkout, run `vp exec setcast live examples/live`. If you plan to
+[replay the session](#session-journal-and-replay), record a separate stereo master, leave
+sensitivity at 1 and visual delay at 0, and start the journal before the first cue.
 
 Open the printed localhost URL in current Chrome. Choose the audio interface and click
 **Start input**. The browser calls its permission “microphone” access even when the source
@@ -136,14 +134,15 @@ refresh the device list and start again. Browser permissions, device names and I
 change; a missing configured device must be reselected. No automatic fallback to another
 input occurs.
 
-Whole-set visualizers such as `overview` are omitted with a warning. Audio routes work;
-there are no live track identities or annotations. **Tempo (BPM)**, **Tap tempo** and
-**Downbeat now** drive the beat/bar variables and modulation. Clear BPM to disable the
-manual grid. Optional [assisted beat tracking](live-beat-tracking.md) estimates tempo and phase;
-it starts disabled and requires explicit adoption before changing that grid. Cue routes rest at their baseline, and
-play-scoped routes have no panels to affect. `--set-progress` stays
-at zero; CSS that derives motion exclusively from progress will not advance. Precomputed
-`--travel-*` variables are unavailable. Background drift still follows elapsed time.
+Live audio drives the visualizers and modulation routes. [Cues](live-performance.md#cues)
+restart `since:<kind>` reactions and can hold a section for `in:<section>` or `when`.
+The stage has no future annotations, spans or credited plays. Countdown, custom span and
+play-scoped routes therefore cannot respond. Whole-set visualizers such as `overview`
+are omitted with a warning. `--set-progress` stays at zero and `--travel-*` is unavailable.
+
+Use **Tempo (BPM)**, **Tap tempo** and **Downbeat now** to set the beat and bar grid.
+Clear BPM to disable it. [Assisted tracking](live-beat-tracking.md) suggests a grid
+only when enabled and requires explicit adoption.
 
 Continuous tempo following, live drop detection, DJ hardware adapters, audio recording and direct
 streaming are not implemented. A local process can send cues and credits through
@@ -187,8 +186,7 @@ blackout, bar-aligned fades and MIDI. Those actions also enter the journal for r
 
 **Start journal** writes a version 1 `session-*.jsonl` file beside live.yaml. The journal
 records credits entered with **Log track now** or sent as [live events](live-events.md), cues, and
-scene changes. A manual credit is
-replay metadata and adds no live track panel. A cue changes the live stage at once, with or
+scene changes. Credits appear in replay only. A cue reaches the stage when its sample is displayed, with or
 without a journal (see [cues](live-performance.md#cues)). Starting the journal clears the cues on
 stage, so start it before the set. **Finish journal** writes an end marker. Starting or stopping the input ends the current
 journal; reconnect with a new journal. Completed lines are flushed to disk. An abrupt window
@@ -201,7 +199,7 @@ Scene writes are serialized and bounded. If saving falls behind or fails, journa
 with a notice while input capture continues. Keep the journal and its journal-scene directories
 together. It does not contain audio.
 
-Each line after the header is one JSON event with a `type` and a `sample`, the capture sample
+Each line after the header is one JSON object with a `type` and a `sample`, the capture sample
 counted from the journal's origin. A cue line has a `kind`: `drop`, `breakdown`, `buildup`,
 `rewind`, `section_end`, or a namespaced kind with two nonempty parts and at most 100 characters,
 such as `vj:strobe`, whose namespace is not a built-in annotation kind. A namespaced cue may carry
@@ -209,7 +207,7 @@ such as `vj:strobe`, whose namespace is not a built-in annotation kind. A namesp
 live session checks the same rules before a cue reaches the stage, so a cue the journal would
 reject is refused instead:
 
-```json
+```jsonl
 {"type":"cue","sample":96000,"kind":"drop"}
 {"type":"cue","sample":120000,"kind":"vj:strobe"}
 {"type":"cue","sample":144000,"kind":"vj:wash","data":{"color":"amber"}}
@@ -225,8 +223,8 @@ unknown. **Log track now** and a credit [event](live-events.md) write the same s
 An event's journal line holds the `journalSample` its response reported; the response's `sample`
 is that number plus the header's `originSample`.
 
-Journals written before namespaced cues read and replay as before. Events must keep their
-order: a line whose sample is below the previous one is rejected.
+Journals written before namespaced cues read and replay as before. Samples must stay in
+order. The reader rejects a line whose sample is below the previous one.
 
 Record the mixer master separately, then align journal time zero explicitly:
 
@@ -243,7 +241,7 @@ scene dimensions/FPS determine output dimensions/FPS. Manual tempo phase is shif
 capture clock. Scene changes alter theme, title, art, visualizers, modulation and tempo.
 `--theme` replaces the recorded scene sequence with one theme for the whole export.
 
-Credits and the last scene before a trimmed start carry forward to time zero. Events beyond
+Credits and the last scene before a trimmed start carry forward to time zero. Journal entries beyond
 the master duration are omitted. A cue that maps before the master's start is not replayed, so a
 section cued before it is absent from the replay until the next section cue; choose a master that
 starts before the first section cue you want to keep. Replay writes each cue as an annotation of
@@ -254,7 +252,7 @@ also fills any recording prefix before the journal. Same-sample credit or scene 
 the final value. The resulting project shows normal finite credits and clock behavior, so it
 is a polished replay rather than an exact record of every live-screen pixel.
 
-The prototype rejects nondefault capture sensitivity or visual delay because it cannot yet
+Replay rejects nondefault capture sensitivity or visual delay because it cannot yet
 reproduce those settings from the master without an explicit policy. Channel routing and the
 master recording must describe the same stereo mix. There is no automatic clock-drift
 correction, waveform alignment or reconciliation of missing events. Edit the generated
@@ -283,19 +281,12 @@ The automated synthetic-input check is:
 node packages/renderer-browser/bench/player.ts --seconds 120 --out examples/demo/out/player-check
 ```
 
-It checks theme changes, operator transfer, journal continuity, tempo controls, capture restart,
-bounded feature caching and capture status. A 120-second Chromium run passed with zero dropped
-analysis samples and all 16 theme selections. A one-hour synthetic run kept capture running
-with fixed PCM capacity and at most 1707 cached features (limit 2048). It skipped one
-1024-sample analysis packet near the start under concurrent load, with no further skips.
-That run preceded final UI polish; a final 120-second check covers the performance controls,
-with zero dropped analysis samples and bounded feature caching.
-Later configurable one-hour and two-hour synthetic workloads passed with zero observed drops,
-repeated scene/announcement changes, capture restarts and forced GPU recovery. Their revisions,
-measurements and limits are recorded in [qualification-2026-10-23.md](qualification-2026-10-23.md).
-Physical interface routing, end-to-end latency, OBS integration and long-session hardware
-stability remain unqualified. Use the checklist in
-[player-development-plan.md](player-development-plan.md) with the intended hardware.
+This checks theme changes, operator transfer, journal continuity, tempo controls, capture
+restart and bounded feature caching. [Longer synthetic tests](qualification-2026-10-23.md)
+include successful recovery runs and software-rendering failures. The
+[Fedora separate-operator test](research/linux-qualification-2026-11-01/live-qualification.md)
+still dropped samples during scene changes. Run the [hardware checklist](development.md#hardware-checklist)
+on the intended equipment before relying on physical routing, latency or OBS capture.
 
 ## Projection geometry
 

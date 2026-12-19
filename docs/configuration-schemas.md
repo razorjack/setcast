@@ -1,9 +1,8 @@
 # Configuration schemas for editors and tools
 
-Setcast generates JSON Schemas from the same input contracts used by its loaders. Use them for
-field completion, defaults, allowed values and structural diagnostics while editing YAML or
-building configuration tools. Generation uses the installed core version and registered visualizer
-schemas. It does not probe media, load React, open a server or contact a schema service.
+Generate a schema for completion and structural checks in your editor. Run
+[`validate`](#validate-a-project-before-rendering) to check actual files, the timeline and
+renderer support. Neither step renders a frame.
 
 ```sh
 setcast schema project > setcast.schema.json
@@ -31,6 +30,7 @@ after upgrading Setcast; these are local artifacts, not URLs for a hosted schema
 | `setcast schema` or `setcast schema project` | Recorded `setcast.yaml` input |
 | `setcast schema live` | Live `live.yaml` input, also used by saved scene directories |
 | `setcast schema visualizer` | One visualizer block or an ordered list of blocks |
+| `setcast schema effect` | One effect block or an ordered list of blocks |
 | `setcast schema venue` | Version 1 portable venue document |
 | `setcast schema test-pattern` | Version 1 portable camera test-pattern document |
 | `setcast schema midi` | Version 1 portable MIDI mapping profile |
@@ -49,14 +49,14 @@ entry names itself. `setcast schema <kind> --project <dir>` additionally loads t
 that project's `setcast.yaml` and adds their visualizer and effect schemas to the `project`,
 `live`, `visualizer` and `effect` schemas. `--config portrait.yaml` reads that recorded
 configuration in `<dir>` instead, and `--live` reads `live.yaml` (a missing `live.yaml` lists no
-packages, as in `setcast live`). `--config` and `--live` together are a usage error, and either
-without `--project` is one too:
+packages, as in `setcast live`). Both flags require `--project`. Choose only one per command.
 
 ```sh
 setcast schema project --project path/to/project --config portrait.yaml > portrait.schema.json
 setcast schema live --project path/to/live-project --live > live.schema.json
 ```
- The schema API also accepts explicit catalogs
+
+The schema API also accepts explicit catalogs
 (`configurationSchema(kind, { visualizers, effects })`) or uses schemas registered by an embedding
 host. See [plugin packages](plugins.md).
 

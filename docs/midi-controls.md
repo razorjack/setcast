@@ -1,9 +1,10 @@
 # Portable MIDI controls
 
-MIDI mappings belong to the live output session. A project can provide repeatable controller
-setup in `live.yaml`, and the operator can transfer it between machines as a versioned JSON
-profile. Scene recall does not replace mappings or reconnect the input. The output window
-continues to own MIDI when the controls move to the operator window.
+Use MIDI to set [performance levels](live-performance.md), recall scenes or fire cues.
+Start with [Learn](#learning-transfer-and-persistence) to map a controller in the browser,
+or check a repeatable mapping into `live.yaml`. Export a JSON profile to move it to
+another machine. The output window keeps the MIDI connection when you switch scenes or
+move controls to the operator window.
 
 ## Project setup
 

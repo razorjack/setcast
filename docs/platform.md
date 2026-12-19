@@ -1,59 +1,19 @@
-# Configure and extend Setcast
+# Extend Setcast or embed it in a host
 
-Setcast shares a scene model across recorded projects, live input, browser playback and two
-exporters. Start with YAML and CSS when customizing a show. Use the core APIs when embedding
-Setcast or building a visualizer into a host. Browser is the default exporter;
-`renderer: remotion` selects the optional compatibility adapter.
+Choose the smallest change that fits the job.
 
-This guide maps the implemented contracts. Visualizers and effects from local package directories
-and installed npm packages are supported through `plugins:`; see [plugin packages](plugins.md).
-Setcast does not discover packages automatically or provide a hosted configuration service.
-
-## Configuration before code
-
-A recorded project uses `setcast.yaml`; live input uses `live.yaml`. Assets belong inside the
-project directory. A recorded project can hold variants beside `setcast.yaml`, such as
-`portrait.yaml` for a 9:16 cut; commands that load a recorded project select one with
-`--config portrait.yaml`, and its paths resolve from the project directory as before. A custom `theme: ./theme.css`, appended `css: ./overrides.css`, visualizer
-blocks and modulation routes cover most appearance changes without JavaScript.
-
-Generate editor schemas from the installed version and validate a project before opening output:
-
-```sh
-setcast schema live > live.schema.json
-setcast validate examples/live-projection --live --json
-```
-
-[Configuration schemas](configuration-schemas.md) describe the commands, structured validation
-report and reusable `configurationSchema` / `validateProject` APIs. JSON Schema covers authoring
-structure; project loading also checks references, assets and finite timelines. Rendering still
-needs working fonts, decoders and graphics. Regenerate editor schemas after upgrading Setcast.
-
-[Renderer capabilities](renderer-diagnostics.md) can be queried without starting a browser:
-`setcast capabilities --renderer browser --json`. Each adapter also exports a lightweight
-`/capabilities` entry for hosts and configuration tools. This describes support, not machine readiness.
-`setcast doctor --renderer browser --require video,gpu,resume --json` runs small machine checks.
-Adapters export `diagnose(options)` from `/diagnostics`; its versioned report keeps optional
-failures separate from the features the caller requires. Neither command reads a project.
-
-Project YAML has no `version` or `$schema` key. Portable venue, camera-pattern and MIDI documents
-have their own versioned envelopes. Validation reports and journals also have separate contracts;
-a version number from one document does not describe another.
-
-| What to configure | Contract and guide |
+| I want to… | Start here |
 | --- | --- |
-| Credits, participation, sections and cues | [Finite DJ mix model](dj-mix-model.md) |
-| Appearance, layout and audio response | [Theme/component CSS contract](theme-plugin-contract.md) |
-| Modulation routes: audio, bands, annotations and tempo as CSS variables | [Modulation](modulation.md) |
-| Logo, identity, rotating messages and announcements | [Branding](branding.md) |
-| Live input routing and replay journal | [Live input](live-input.md) |
-| Intensity, brightness, blackout and tempo | [Live performance](live-performance.md) |
-| Scene progression and energy matching | [Live scene progression](live-performance.md#automatic-scene-progression) |
-| Assisted tempo estimates and explicit adoption | [Live beat tracking](live-beat-tracking.md) |
-| Controller assignments and portable profiles | [MIDI controls](midi-controls.md) |
-| One-projector geometry and masks | [Projector setup](projector-setup.md) |
-| Framing, grayscale, detail and motion patterns | [Camera setup](camera-setup.md) |
-| Independent offline export | [Browser renderer](browser-renderer.md) |
+| Change the look of one project | [Override CSS](themes.md#make-a-small-css-change) or [route a signal](modulation.md) |
+| Share a design across projects | [Extend a theme](theme-plugins.md) |
+| Draw a new layer or treatment | [Visualizer](visualizer-plugins.md), [overlay](visualizer-plugins.md#overlays) or [effect](effect-plugins.md) |
+| Read another tracklist format | [Importer](plugins.md#importers) |
+| Drive a running session from another program | [Local events](live-events.md) |
+| Automate export | [Node script](library.md) |
+| Build a custom player or editor | [Architecture](architecture.md), [input schemas](configuration-schemas.md) and [renderer diagnostics](renderer-diagnostics.md) |
+
+Use [plugin packages](plugins.md) with the stock CLI. The direct registration example
+below assumes you control the host and its browser bundles.
 
 ## Keep appearance, setup and performance distinct
 
@@ -78,36 +38,18 @@ Portable setup profiles configure existing capabilities. Importing one does not 
 access or start capture. A configured MIDI profile also does not overwrite the browser's saved
 profile; explicit export preserves changes made during that session.
 
-## Package boundaries for hosts
+## Host responsibilities
 
-| Entry point | Owns |
-| --- | --- |
-| `@setcast/core` | Pure schemas, timeline, audio/beat math, modulation, registries and configuration contracts |
-| `@setcast/core/react` | Frame context, hooks, media wrappers, stage/components and visualizer registration |
-| `@setcast/core/media` | Browser/Node media probes without React or Node-only imports |
-| `@setcast/core/node` | Project loading, asset resolution, validation, analysis and scene persistence |
-| `@setcast/renderer-remotion` | Remotion-specific rendering and readiness bindings |
-| `@setcast/renderer-browser` | Recorded/live players, independent preview and offline export |
+[Public entry points](architecture.md#package-boundaries) separate Node project loading
+from browser drawing. A host must deliver explicit `RenderFrame` time even after seeks,
+remounts and worker changes. Use [Setcast hooks and media bindings](theme-plugin-contract.md)
+for time, analysis and readiness. Keep operational messages outside the composition.
 
-A script loads and renders a project through these entry points and the renderer adapter's
-`/export` entry; [library use](library.md) has a complete example and lists what the CLI otherwise
-does for it. `loadProject` reads `setcast.yaml`, another file in the project directory
-(`configFile`) or a configuration object (`config`).
-
-Only the Remotion adapter imports Remotion. Core, themes and visualizer code use Setcast-owned
-contracts. Pure APIs do not open a browser or select a device. Node loaders return resolved data;
-browser components consume it through the frame and renderer bindings.
-
-`RenderFrame` owns frame number, FPS, absolute time, audio features, timeline state, composition
-and modulation. Read it through Setcast hooks. Motion must be reproducible after backward seeks,
-out-of-order export jobs and scene remounts. Do not derive scene motion from wall-clock timers,
-CSS animation progress or mutable particle history. A stateful effect needs an explicit replay
-or checkpoint design before it can satisfy this contract.
-
-Use Setcast `Img`, `Video`, `useAsset` and `useFontsReady` for media readiness. Renderer bindings
-hold incomplete frames until assets are ready. The same principle applies to GPU context
-restoration: resource recovery may wait on wall time, but the restored picture uses the current
-explicit frame time. Operational diagnostics belong in the host UI, outside the scene.
+Generate [schemas](configuration-schemas.md) for the loaded catalogs and validate through
+the loaders. Recorded mix input accepts `version: 1` and defaults to it. Live YAML,
+journal lines, setup profiles and diagnostic reports have distinct contracts. A version
+from one does not describe another. Put editor schema associations in a comment or editor
+settings, never a `$schema` YAML key.
 
 ## Add a visualizer to an embedding host
 
@@ -159,13 +101,6 @@ For GPU effects, use the public `ShaderCanvas`, `Shader<C>` and `GpuCanvasConfig
 [GPU visualizer authoring](gpu-visualizer.md#shared-canvas-for-visualizer-authors) documents bounded
 buffers, premultiplied output, absolute-time uniforms, context recovery and a complete shader
 example. A registered visualizer's schema also needs its literal `name` field.
-
-The stock CLI loads explicitly configured plugin packages, local directories or installed npm
-packages, through `plugins:`. The shared package layout, host peers, stylesheets,
-project-specific catalogs, asset declarations and lifecycle rules are
-specified in [plugin packages](plugins.md); the kind-specific contracts are in
-[visualizer packages](visualizer-plugins.md) and [effect packages](effect-plugins.md). Embedding
-hosts can still register visualizers directly using the example above.
 
 ## Verify a platform extension
 

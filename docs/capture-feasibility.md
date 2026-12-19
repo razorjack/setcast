@@ -1,4 +1,8 @@
-# Capture without the JPEG round trip
+# Early native capture experiments
+
+> Historical measurements from October 2026. For the current implementation see the
+> [browser exporter](browser-renderer.md). The [decision record](renderer-replacement-log.md)
+> links the follow-up experiments and their limitations.
 
 Research date: 2026-10-12. No renderer, theme, configuration or dependency changes.
 

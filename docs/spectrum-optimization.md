@@ -37,8 +37,7 @@ capture, compositor work, asset readiness and encoding remain separate costs. In
 this result does not explain or qualify the intermittent long SwiftShader stalls documented in
 [software qualification](software-qualification-plan.md).
 
-Validation passed: exact comparison in both runtimes, input/result ownership across out-of-order
-queries, ready with 571 tests, both exporter acceptance suites, and all GPU visualizer/live checks.
-The real-master frame at 15:30 retains decoded-pixel MD5 `96a12d9d5f875e7163dcd96c1e5831c8`.
-These checks establish the tested numerical and rendering behavior; sustained software overload
-remains a separate unresolved qualification issue.
+Both runtimes matched exactly, including out-of-order queries and result ownership.
+Both exporters and GPU checks passed. The real-master frame at 15:30 retained decoded-pixel
+MD5 `96a12d9d5f875e7163dcd96c1e5831c8`. See the [earlier coefficient measurement](renderer-scheduling.md#shared-fft-coefficient-cache-2026-10-23)
+for the previous optimization.

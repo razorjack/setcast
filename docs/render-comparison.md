@@ -95,16 +95,12 @@ The initial two-pair, two-second exercise checked both adapter orders and decode
 frame count was rejected, and invalid options/existing output directories failed before capture.
 These are harness checks under ordinary workstation load, not performance qualification.
 
-## Remaining benchmark work
+## From an installed comparison to a speed claim
 
-This implements the first part of phase 0 in the [replacement plan](renderer-replacement-plan.md).
-It compares installed adapters only. The first [current-upstream exercise](research/remotion-539-2026-10-29/README.md) is retained. Chunk-overlap timing,
-controlled background-load attribution beyond the sampled process tree, the
-full scene matrix, long workloads and matched-quality comparisons remain outstanding. Keep
-that scope explicit before using results to decide whether the replacement is faster.
-
-The runtime-observation integration check rendered and fully decoded both one-second outputs.
-It observed Chromium 156.0.8078.4 and streaming libx264 for browser export, Chromium 149.0.7790.0
-and image-sequence libx264 for Remotion, two workers each, and Apple M1 Pro Metal for both.
-Remotion reported `parallelEncoding: false`. This validates reporting on this machine; it is not
-a speed or cross-platform result.
+This runner compares the installed adapters. For a comparison with an upstream release,
+isolate its dependency pins, verify the observed capture path and follow the
+[benchmark protocol](renderer-replacement-plan.md). The [macOS](research/current-upstream-2026-11-01/README.md)
+and [Linux](research/linux-qualification-2026-11-01/performance-table.md) studies include
+workload-level results. Neither met the first-export target. The original
+[runtime exercise](research/remotion-539-2026-10-29/README.md) is useful for identifying
+transport differences and reproducing failure checks.

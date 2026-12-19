@@ -1,8 +1,9 @@
 # Modulation
 
-A modulation route turns a signal from the audio, the mix timeline, the tempo or a live control
-into a CSS custom property on the stage root. A theme or a `css:` file reads it as `--mod-<target>`, so a design can
-react to the music without code.
+A route connects a signal to a visual property. For example, the first route below
+maps bass energy to a zoom factor between 1 and 1.06 during a drop. The theme reads
+`var(--mod-bg-zoom)`. For your own target, [add a CSS rule](themes.md#make-a-small-css-change)
+that uses it.
 
 ```yaml
 modulation:

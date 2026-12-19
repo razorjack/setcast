@@ -187,7 +187,8 @@ separate operator windows, cancellation and decoded export verification. Run eac
 a clean revision and retain the report with its source artifacts. The checked-in summary records
 the local run settings; custom durations can be written into a copy of the supplied preset.
 
-Physical mixers, MIDI controllers, cameras, projectors, Linux/Windows drivers, actual driver resets
-and multi-hour software rendering remain separate qualification work. Sampled audio does not
-prove every sample; full video decoding does not verify every scene pixel. Browser readiness
-and diagnostic update rates do not measure physical display or camera behavior.
+These measurements cover the specified local workloads. Sampled audio cannot establish
+alignment at every moment, and decoding all frames cannot verify every pixel. For later
+[platform results](rendering-and-live-roadmap.md#r2-platform-coverage), [software stalls](software-qualification-plan.md)
+and [physical equipment checks](development.md#hardware-checklist), use the linked reports
+and procedures.

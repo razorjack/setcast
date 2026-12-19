@@ -92,16 +92,15 @@ Local JSON reports, MP4s and the case manifest are in
 Both exporter acceptance suites, same-page frame seeking, resume recovery and installed-package
 smoke passed. Browser acceptance matched the previous theme reference stills exactly; delayed
 logo readiness also passed. GPU checks passed for all three visuals, including shuffled seeks,
-fresh workers, forced failures and live input. The ready check passed all 506 tests, lint, types,
-the Remotion dependency check and smoke rendering.
+fresh workers, forced failures and live input.
 
 The SwiftShader GPU check uses the same offline scheduling flag. Its performance measurement
 now includes JPEG screenshot readback after readiness, reported as `captureFrameMs`. Readiness
 alone can finish while drawing is still in flight, so the former `prepareMs` metric did not
 measure completed software rendering and cannot establish export or live throughput.
 
-Hardware/platform qualification remains local to the machine above; Linux and Windows drivers
-and sustained multi-hour thermal behavior are not qualified.
+These measurements cover the tested machine. See [platform results](rendering-and-live-roadmap.md#r2-platform-coverage)
+for subsequent Linux and Windows checks.
 
 ## Shared FFT coefficient cache, 2026-10-23
 
@@ -120,11 +119,11 @@ include every repetition, not only the median.
 Reproduce from the repository root:
 
 ```sh
-git show 5aedace:packages/core/src/audio/spectrum.ts > /tmp/setcast-reference-spectrum.ts
+git show 5aedace:packages/core/src/spectrum.ts > /tmp/setcast-reference-spectrum.ts
 node scripts/spectrum-bench.ts --reference /tmp/setcast-reference-spectrum.ts
 ```
 
 The benchmark requires exact equality for 256 windows, including both file edges, before timing.
-Existing transform tests, all 521 tests and ready passed. Both exporter acceptance suites passed.
+Transform tests and both exporter acceptance suites passed.
 A branded 1080p GPU frame from the real master also matched the pre-change decoded pixels exactly
 (`96a12d9d5f875e7163dcd96c1e5831c8`, FFmpeg raw-frame MD5).

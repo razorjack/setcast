@@ -1,19 +1,12 @@
 # Theme packages
 
-A plugin package can provide themes. A project then names a package theme exactly like a built-in
-one: `theme: foundry` in `setcast.yaml`, `live.yaml` or a saved scene, and `--theme foundry` on
-the command line. The stage root gets the class `theme-foundry`. A package theme brings what a
-built-in theme brings: its stylesheet with fonts and textures, a default modulation patch, default
-visualizers and effects, and default tracklist counts.
+Use a theme package when you want to share a look across projects. The example below
+adds `foundry`, a variation on `sterile-tech`. It inherits the parent's stylesheet,
+fonts and defaults. Setcast [retargets the parent class](#retargeting) to `.theme-foundry`.
 
-A package theme can also **extend** another theme, a built-in or a theme of any listed package. It
-then starts from its parent's look and changes only what it declares, so a variation of
-`sterile-tech` is a few lines of CSS rather than a copy of its stylesheet and fonts.
-
-This page covers packaging a theme, `extends`, what a derived theme inherits, the retargeting rule
-for the parent's class, and how to check a theme over real art. Everything packages share (entries
-in `plugins:`, layout, peers, names, scenes and the loader's errors) is in
-[plugin packages](plugins.md); the CSS a theme styles is the [theme contract](theme-plugin-contract.md).
+A package theme works in `setcast.yaml`, `live.yaml`, saved scenes and `--theme`.
+For one project you can also [override CSS directly](themes.md#make-a-small-css-change).
+See [package loading](plugins.md) and [theme selectors](theme-plugin-contract.md).
 
 ## A complete local package
 
@@ -149,7 +142,7 @@ cascade layer: it is the theme.
 
 Start every rule with `.theme-<name>`, the class the stage root gets, and keep time out of CSS
 animation and transition: the [theme contract](theme-plugin-contract.md) lists the classes, data
-attributes and custom properties a theme styles, and "Themes and the user's art" in `AGENTS.md`
+attributes and custom properties a theme styles, and [the theme review guide](theme-development.md)
 describes the tools that keep a theme legible over any art (`data-background`, exposure correction
 with `--bg-correction`, the art's hues, `--bg-luma-behind` and `--bg-detail-behind`).
 

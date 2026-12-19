@@ -1,8 +1,7 @@
 # Theme and plugin contract
 
-Setcast's offline domain is a finite `MixDocument`. The YAML authoring contract and its
-validation rules are in [dj-mix-model.md](dj-mix-model.md). This replaces the unreleased
-single-track contract; there are no compatibility aliases.
+For a first override, see [themes](themes.md). This reference covers frame data, selectors
+and timing. The [mix model](dj-mix-model.md) defines the recorded input.
 
 A theme is a stylesheet that styles the classes, attributes and custom properties below, plus
 defaults for modulation, visualizers, effects and the tracklist. Besides the built-in themes, a
@@ -34,14 +33,14 @@ nearest timestamp group in original annotation order. Scope is `'mix'` by defaul
 `{play: 'play-id'}`. Local history can be queried even during a contribution gap. Mix drops
 with participants are indexed at the mix scope and at each participant's scope; other mix
 annotations are not propagated. Last includes the query instant, next is strictly later.
-`sinceAnnotation` and `untilAnnotation` return seconds, or Infinity for an absent cue. They
+`sinceAnnotation` and `untilAnnotation` return seconds, or Infinity for an absent annotation. They
 choose the first annotation in a tied group and accept an optional fourth argument, a run,
 which restricts local visual reactions to that run. Persistent local sections also reset at
 a run's end. Descriptive tags never affect any of these rules.
 
 `ResolvedProject.mix` holds the document, and `ResolvedProject.presentation` is the resolved
 `playlist` or `dj` mode. `loadProject(dir, {themes, probeDuration})` validates assets, calls the
-renderer-owned `probeDuration(audioPath, projectDir)` function, and compiles the timeline before
+caller-supplied `probeDuration(audioPath, projectDir)` function, and compiles the timeline before
 returning. Theme CSS and the visualizer configuration remain outside the domain document.
 
 The renderer supplies `RenderFrame` through `FrameProvider`:
@@ -63,6 +62,9 @@ waveforms and history describe the mixed master only. There is no per-play audio
 Media still uses Setcast's `Img`, `Video`, `useAsset` and renderer readiness bindings.
 
 ## CSS state
+
+See [visualizer styling hooks](visualizers.md#styling-hooks) for individual drawings and
+[theme development](theme-development.md) for layout and art checks.
 
 `Stage` wraps the theme's `.setcast.sc-stage` in `.sc-output`. The outer wrapper owns an
 isolated stacking context and the performance dimmer; themes continue to style `.setcast` and
@@ -156,7 +158,7 @@ A theme with `requiresImage: true` requires a project image and permits only ima
 Stage variables include `--current-plays`, `--set-progress`, `--section-time`,
 `--since-drop`, `--until-drop`, `--since-breakdown`, `--until-breakdown`,
 `--since-buildup`, `--until-buildup`, `--since-rewind`, `--until-rewind`,
-`--drop-intensity`, and `--drop-participants`. Seconds cap at 60, including absent cues.
+`--drop-intensity`, and `--drop-participants`. Seconds cap at 60, including absent annotations.
 `--beat` and `--bar` remain optional tempo phases, not inferred hardware state.
 `--travel-bass` and `--travel-high` are the running sum of each band's energy since the start of
 the set, in seconds at full energy, so they grow by at most 1 a second and never decrease. Motion
@@ -165,13 +167,13 @@ them only when the theme or project CSS contains `var(--travel-`, because comput
 whole set before rendering.
 
 Every `.sc-panel` has `data-play`, `data-focused`, `data-returning`, its own optional
-`data-deck`, `data-section`, `data-tail`, and space-separated `data-tags`. Its cue variables are
-local, including cues propagated by a shared drop. It also has `--since-entry` and `--until-exit`
+`data-deck`, `data-section`, `data-tail`, and space-separated `data-tags`. Its annotation variables are
+local, including annotations propagated by a shared drop. It also has `--since-entry` and `--until-exit`
 from the uninterrupted run. Metadata changes between adjacent intervals do not reset them.
 `--play-order` is the play's input position and never changes for a play, so themes can derive
 stable per-play variety from it, such as a tilt of `calc(sin(var(--play-order)) * 2deg)`.
 `--drop-flash`, `--rewind-flash`, and `--tension` are recomputed on panels, so mix-level
-flashes are not accidentally inherited as local cues. With a tracklist, a panel also has
+flashes are not accidentally inherited as local reactions. With a tracklist, a panel also has
 `data-listed`: `true` while the list shows a row for its play, `false` for a play without a
 listing or one whose row has left the list's window.
 
@@ -223,7 +225,7 @@ predict loaded decks. `Background` uses the first focused play's art, falling ba
 project art, with an immediate change when focus changes. It never invents a previous track.
 
 Overview marks use `data-type="listing"` for editorial listings and the annotation kind for
-cues. Shared drops are `data-type="drop"`, with their participants in the document.
+musical marks. Shared drops are `data-type="drop"`, with their participants in the document.
 Existing visualizer classes, media wrappers, font loading and master-audio contracts remain.
 
 ## Tracklist
@@ -274,7 +276,7 @@ so a theme shows it by setting `display`.
 A current row also carries what its panel knows about the run: the contribution's `data-tail` and
 `data-tags`, and the run's `--since-entry` and `--until-exit`. A theme can ease a row's highlight
 in and out with them instead of switching it with `data-state`, or set apart a row that a tease
-lights up early (`[data-tags~='tease']`). Mix cues such as `--drop-flash` reach rows from the
+lights up early (`[data-tags~='tease']`). Mix variables such as `--drop-flash` reach rows from the
 stage, as they reach the rest of the list.
 
 When a new listing group starts, the list glides to it over 0.8 seconds. `--row-offset` is a
@@ -294,7 +296,7 @@ Keep a row's ornaments inside it for the same reason as a DJ slot's. A theme can
 0..1 through a row's listing span, from its time to the next listing group or the mix end.
 In DJ mode an older row can still be current after its listing span has ended; its progress is 1.
 `--since-listing` and `--until-listing` on the root count seconds since the current listing group
-and until the next, capped at 60 like every other cue.
+and until the next, capped at 60 like the other timing variables.
 
 base.css places the list at the top right (`--tracklist-top`, `--tracklist-width`; the full width
 in portrait) and gives it a plain look in `@layer fallback`, from `--font-mono`, `--fg`, `--fg-dim`

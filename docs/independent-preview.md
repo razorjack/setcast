@@ -1,8 +1,8 @@
-# Independent renderer preview
+# Inspect and export a range
 
-`setcast preview` opens audible playback and an exact-frame inspector using
-the browser export renderer. Browser preview is the default. Explicit `renderer: remotion` or
-`--renderer remotion` selects Studio when the optional compatibility adapter is installed.
+Use `preview` to step through a blend, compare a frame with a reference image or export
+a range while editing. For an uninterrupted listen with theme and artwork controls, try
+[play](browser-playback.md). Explicit `--renderer remotion` opens Studio instead.
 
 ```sh
 setcast preview path/to/project --renderer browser
@@ -173,14 +173,8 @@ Installed-package smoke bundles both preview entries and, with `--browser`, expo
 six frames through the installed preview API. Shared export-driver changes also require
 both exporter acceptance suites and the same-page frame-order bench.
 
-Further work: live hardware and other operating systems remain separate qualification tasks.
-GPU timing remains a future addition. Audible playback checks verify browser media state and frame selection, not
-physical speaker/display latency or output routing.
-
-Validated locally: `vp run ready` (467 tests, dependency ban and Remotion smoke), both exporter
-acceptance suites, the preview and frame-order Chromium benches, and `vp run package-smoke
---browser`. Desktop and narrow screenshots were inspected. Physical hardware and other operating
-systems were not qualified in this change.
+These checks verify browser media state and frame selection. Physical audio routing and
+speaker or display latency need [hardware tests](development.md#hardware-checklist).
 
 The export workflow check is `node packages/renderer-browser/bench/preview-exports.ts --out NEW_DIR`.
 It exercises the actual UI, request rejection, decoded direct-export agreement, last-frame inclusion,

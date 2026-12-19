@@ -1,7 +1,7 @@
-# Mixer driven projection
+# Mixer-driven projection
 
-Run `node packages/cli/bin/setcast.js live examples/live-projection` from the repository root.
-Select the mixer input, put output fullscreen on the projector, and open Operator window.
+Run `vp exec setcast live examples/live-projection` from the repository root.
+Select the mixer input, put output fullscreen on the projector, and open **Operator window**.
 Large spokes follow the spectrum, bass expands the ring, and the center trace shows stereo motion.
 There is no automatic flashing. Scene progression starts only when you run a curated sequence.
 
@@ -16,3 +16,5 @@ See [one-projector setup](../../docs/projector-setup.md). Multi-projector output
 The logo and name sit bottom left. For an ident between sets, set `position: center` and
 `size: 3` in Branding controls, save the scene, and recall it from a scene pad or MIDI note.
 Announcements typed in the operator controls appear bottom right.
+
+[Input setup](../../docs/live-input.md) · [Performance controls](../../docs/live-performance.md) · [Projection](../../docs/projector-setup.md)

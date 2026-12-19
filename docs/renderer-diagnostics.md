@@ -1,13 +1,15 @@
 # Renderer capabilities and setup diagnostics
 
-Browser `alpha` and `prores` features describe the opt-in
-[ProRes 4444 output](compositing-output.md). `doctor --renderer browser --require alpha,prores`
-checks browser capture and an actual PNG → ProRes → RGBA probe, including partial alpha and PCM
-audio. ProRes failures remain optional for the default H.264 requirement. The additive
-`videoFormats` capability field describes codec/container/audio/alpha combinations; legacy
-`videoCodec` and `audioCodec` fields continue to describe H.264/AAC defaults. Cache diagnostics
-check the default H.264 path; using ProRes with stored chunks additionally requires its encoder
-and ffprobe, which the export itself checks.
+| Question | Command |
+| --- | --- |
+| Does the adapter support this feature? | `setcast capabilities` |
+| Can this computer run it? | `setcast doctor --require video` |
+| Does the project use valid settings and assets? | [`setcast validate my-set`](configuration-schemas.md) |
+
+Use `--json` for a machine-readable report. The first two commands ignore project YAML.
+Pass `--renderer remotion` to check the optional adapter.
+
+## Declared support
 
 `setcast capabilities --renderer browser` describes the Setcast adapter's declared support.
 Add `--json` for a versioned descriptor. Omit `--renderer` to select browser, the default.
@@ -21,7 +23,7 @@ These lightweight entries are usable by configuration tools without importing a 
 
 The descriptor covers Setcast's current API, not the underlying library's full feature set.
 Both adapters support PNG/JPEG/WebP stills and H.264 + AAC in MP4/MOV/MKV. Browser export adds
-resume; both adapters support hardware encoding when a compatible device works. Declared GPU support
+resume, cache and ProRes. Both adapters support hardware encoding when a compatible device works. Declared GPU support
 means Setcast can render WebGL 2 visualizers, not that a hardware GPU is present or fast enough.
 `concurrency.max: null` means the adapter delegates its upper limit to the runtime, not unlimited
 workers. Graphics backend names describe accepted settings, not tested drivers.
@@ -51,6 +53,15 @@ for WebGL 2 visualizers, and `resume` for the browser export checkpoint prerequi
 `hardwareEncoding` is the selected adapter's hardware H.264 path, separate from WebGL graphics.
 Unsupported requirements produce a report with status 1. Invalid flags produce a usage error
 with status 2. Interruption or an unexpected runtime error returns status 1.
+
+Browser `alpha` and `prores` features describe the opt-in
+[ProRes 4444 output](compositing-output.md). `doctor --renderer browser --require alpha,prores`
+checks browser capture and an actual PNG → ProRes → RGBA probe, including partial alpha and PCM
+audio. ProRes failures remain optional for the default H.264 requirement. The additive
+`videoFormats` capability field describes codec/container/audio/alpha combinations; legacy
+`videoCodec` and `audioCodec` fields continue to describe H.264/AAC defaults. Cache diagnostics
+check the default H.264 path; using ProRes with stored chunks additionally requires its encoder
+and ffprobe, which the export itself checks.
 
 `--gl` selects the same accepted backend as export. `--timeout` is 1–60 seconds, default 15,
 for individual browser probes and subprocess calls. On a browser timeout or interruption the

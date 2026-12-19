@@ -10,10 +10,10 @@ visualizer:
   gain: 1.2
 ```
 
-This page covers what is specific to visualizers. Local and installed packages, trust, the
-package layout, peers, stylesheets, names, media fields, saved scenes, restarts, stored work and
-the loader's errors are shared with effects and described in [plugin packages](plugins.md). One
-package can provide visualizers and effects together.
+Start with the bar below, or build a [lower third](#overlays) that uses credits and
+annotations. For the shared package format, trust model and asset handling, read
+[plugin packages](plugins.md). For configuration without code, see the
+[built-in visualizers](visualizers.md).
 
 ## A complete local package
 

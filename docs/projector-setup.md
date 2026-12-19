@@ -4,7 +4,7 @@ Setcast can correct a live output for one flat projection area. Four corners set
 source crop trims the image before correction, and up to eight rectangular black masks cover
 fixed areas of the output frame. These settings belong to the venue, not the scene.
 
-Start with `setcast live examples/live-projection` from the repository root, or run
+Start with `vp exec setcast live examples/live-projection` from the repository root, or run
 `setcast live` in your own live project. Use **Operator window** to keep controls on the laptop.
 In **Output setup**, choose the projector and enter fullscreen. If display selection is
 unavailable, move the output window to the projector manually and enter fullscreen there.

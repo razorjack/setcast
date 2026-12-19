@@ -1,37 +1,23 @@
 # Render from a script
 
-A Node script can load a project and render it through the same package entry points the CLI
-uses. Use this when shell composition is not enough: a host that renders several variants in one
-process, a custom tool that builds the configuration itself, or a job runner that reports its own
-progress. Everything here works on a recorded project; live input stays in `setcast live`.
+Use the [runnable example](../examples/library/render.mjs) to render variants, construct a
+configuration in memory or report progress from your own job runner. It uses public package
+entry points. For live audio, use [`setcast live`](live-input.md).
 
-The complete example is [`examples/library/render.mjs`](../examples/library/render.mjs). Package
-smoke runs it from freshly installed tarballs in CI.
+## Run the example
 
-## Prerequisites
-
-- Node 26.7.0 or later.
-- The packages the script imports:
-
-  ```sh
-  npm install @setcast/core @setcast/themes @setcast/renderer-browser
-  ```
-
-  npm and pnpm install their `react` and `react-dom` peers automatically.
-- Pinned Chromium for the browser exporter. With the CLI installed, run `setcast browser-install`.
-  Without it, call `installBrowser()` from `@setcast/renderer-browser/export` once.
-- FFmpeg on `PATH` for video export. Stills do not need it.
-
-Run the example in a copy of the repository:
+Use a [prepared checkout](development.md#first-checkout) with the pinned Node version,
+Chromium and FFmpeg. The workspace supplies `@setcast/core`, `@setcast/themes` and
+`@setcast/renderer-browser`. Setcast is pre-release. The example runs from source and
+the [package checks](development.md#installed-packages) also exercise local tarballs.
 
 ```sh
-vp install
-vp run demo-assets
 node examples/library/render.mjs examples/demo --range 0:30-0:35 --out examples/demo/out/library.mp4
 ```
 
-From an installed project, copy `render.mjs` next to your `node_modules` and run
+For a standalone installation, put `render.mjs` next to the installed packages and run
 `node render.mjs <project-dir> [--config portrait.yaml] [--range 0:30-0:40] [--out set.mp4]`.
+Without the CLI, call `installBrowser()` from `@setcast/renderer-browser/export` once.
 
 ## The script, step by step
 

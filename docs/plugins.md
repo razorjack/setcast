@@ -1,12 +1,9 @@
 # Plugin packages
 
-Setcast loads visualizers, effects, themes and tracklist importers from plugin packages that a
-project lists in `plugins:`. A **plugin package** (package, for short) is either a directory in or
-beside your project or an npm package you installed. Each package provides one or more
-**plugins**: visualizers, effects, themes and importers that the project then uses like built-ins.
-A visualizer or effect may bring a stylesheet, so it looks right without any CSS from the project.
-An overlay, such as a lower third or a countdown, is a visualizer that draws information instead of
-audio; see [overlays](visualizer-plugins.md#overlays).
+List a local directory or an installed npm package under `plugins:`. One package can
+provide any combination of visualizers, effects, themes and tracklist importers.
+Only load packages you trust. Their code can run when Setcast reads a project, including
+during validation.
 
 ```yaml
 plugins:
@@ -19,13 +16,10 @@ effects:
     warmth: 0.8
 ```
 
-This page describes everything packages share: how Setcast finds and trusts them, their layout,
-the definition and the drawings, peers, stylesheets, names, media, scenes and saved scenes,
-[importers](#importers), restarts, stored work and every error the loader reports. The
-kind-specific contracts are in [visualizer packages](visualizer-plugins.md),
-[effect packages](effect-plugins.md) and [theme packages](theme-plugins.md); the effect page
-starts with a tutorial that builds a complete effect as a local package. The **host** is the
-Setcast installation that runs a command, as opposed to the packages it loads.
+For a working example, build a [visualizer](visualizer-plugins.md#a-complete-local-package),
+[effect](effect-plugins.md) or [derived theme](theme-plugins.md#a-complete-local-package).
+For a new tracklist format see [importers](#importers). A lower third or countdown is
+an [overlay](visualizer-plugins.md#overlays) and uses the visualizer API.
 
 ## Entries in `plugins:`
 
@@ -431,13 +425,14 @@ project, then switch the effect again.
 
 ## Stored work
 
-`setcast render --resume` and `--cache` reuse earlier work only when nothing that affects the
-output has changed. A package's identity is a hash of every file in it (excluding `node_modules`),
-plus the compiled browser bundle and the plugins' declared media. Editing any file of the package,
-including a stylesheet, invalidates stored chunks of projects that list it. A project that lists
-any plugin package, in its own `plugins:` or a recorded scene's, never receives the built-in
-partial reuse for announcement text edits: the page imports every listed package, and a package
-may read any field of the project. Stored work is not shared across machines.
+[Resume and cache](browser-renderer.md#resume-an-interrupted-export) include bundled package
+contents, compiled browser code and declared media in job identity. The package digest
+excludes `node_modules`. Editing a bundled package's stylesheet can invalidate stored chunks.
+
+A bundled visualizer or effect can inspect any field of the project, even in a recorded
+scene. Setcast disables partial reuse after announcement text edits when the bundle
+includes such plugins. Theme-only and importer-only packages do not ship drawing code.
+Stored work stays local to the machine.
 
 ## Loader errors
 

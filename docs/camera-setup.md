@@ -1,6 +1,7 @@
 # Camera and display test patterns
 
-Open **Camera test patterns** in the live operator and enable **Show test pattern**. The output
+Start [live input](live-input.md) with the [backdrop preset](../examples/live-backdrop) or your
+own project. Open **Camera test patterns** and enable **Show test pattern**. The output
 shows one diagnostic image in place of the scene. Settings are separate from scene content:
 recalling a scene preserves them, and saved scenes and journal replay omit them. Restarting the
 player never activates a pattern automatically.

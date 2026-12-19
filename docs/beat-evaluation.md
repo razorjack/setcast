@@ -1,8 +1,8 @@
 # Beat-analysis evaluation
 
-Run the same core evidence tracker against reproducible onset inputs before changing live
-behavior. The workbench separates lock coverage from correctness. A locked estimate on an
-unlabeled recording is not counted as correct.
+The [live tracker](live-beat-tracking.md) can lock to the wrong beat. Measure how often
+it locks separately from whether those locks match independently checked labels.
+Unlabeled recordings establish coverage only. Start with the synthetic corpus.
 
 ```sh
 node scripts/beat-evaluation.ts \

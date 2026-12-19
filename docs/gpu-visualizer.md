@@ -28,6 +28,8 @@ The presets have no credits or clock and a dark background. Start input and sele
 channels as usual. Performance intensity scales their audio response; brightness and blackout
 still apply to the entire output.
 
+For spectrum, meters, scopes and image lighting, see [all visualizers](visualizers.md).
+
 ## Shared controls
 
 - `seed`: integer from 0 to 4294967295, default 1. Selects the arrangement without runtime randomness.
